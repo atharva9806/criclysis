@@ -19,11 +19,12 @@ type Phrase = {
   digits: number;
 };
 
-// Same decimals as the pipeline's sentence (analyze._format_value).
+// Decimals follow the pipeline's sentence (analyze._format_value), except balls
+// per dismissal, which gets one decimal so a gap such as 12.8 against 14.2 shows.
 const BATTING: Record<string, Phrase> = {
   strike_rate: { unit: (v) => `${v} runs per 100 balls`, better: "score faster", worse: "score more slowly", digits: 1 },
   average: { unit: (v) => `${v} runs per dismissal`, better: "make more runs before getting out", worse: "get out more cheaply", digits: 1 },
-  balls_per_dismissal: { unit: (v) => `${v} balls per dismissal`, better: "last longer before getting out", worse: "get out sooner", digits: 0 },
+  balls_per_dismissal: { unit: (v) => `${v} balls per dismissal`, better: "last longer before getting out", worse: "get out sooner", digits: 1 },
 };
 
 const BOWLING: Record<string, Phrase> = {

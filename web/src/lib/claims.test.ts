@@ -75,6 +75,15 @@ describe("plain-language claims", () => {
     );
   });
 
+  it("gives balls per dismissal one decimal, so a small gap still shows", () => {
+    // JJ Bumrah, men's ODIs, same build: 12.83 against 14.33, 24th percentile.
+    const entry = { ...kohliDeathAvg, dimensionKey: "entry", subject: "New at the crease (first 15 balls)", subjectKey: "new", metric: "balls_per_dismissal", value: 12.83, baseline: 14.33, percentile: 24 };
+    expect(plainClaim(entry)).toBe(
+      "When new at the crease (first 15 balls), they get out sooner: 12.8 balls per dismissal, against 14.3 overall. " +
+        "That drop is bigger than 76% of comparable batters show here.",
+    );
+  });
+
   it("names every kind of situation in plain words", () => {
     const s = (dimensionKey: string, subject: string, subjectKey: string) => claimSituation({ dimensionKey, subject, subjectKey });
     expect(s("vs_type", "Slow left-arm orthodox", "sla")).toBe("Against slow left-arm orthodox bowling");

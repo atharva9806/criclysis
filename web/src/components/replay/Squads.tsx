@@ -1,6 +1,7 @@
 "use client";
 
 import type { TraitRow } from "@/lib/contract/db";
+import { plainClaim } from "@/lib/claims";
 import type { SquadMember } from "@/lib/replay/matchup";
 import Link from "next/link";
 import { Flag } from "../broadcast/Flag";
@@ -26,7 +27,7 @@ function ordinal(n: number): string {
 function Trait({ t }: { t: TraitRow }) {
   const strength = t.kind === "strength";
   return (
-    <p className="flex gap-1.5 text-xs leading-snug" title={t.text}>
+    <p className="flex gap-1.5 text-xs leading-snug" title={plainClaim(t)}>
       <span aria-hidden className={strength ? "text-positive" : "text-negative"}>
         {strength ? "▲" : "▼"}
       </span>

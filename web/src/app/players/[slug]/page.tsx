@@ -19,6 +19,7 @@ import { PlayerPhoto } from "@/components/PlayerPhoto";
 import { Flag } from "@/components/broadcast/Flag";
 import { TeamBand } from "@/components/broadcast/TeamBand";
 import { Badge, Stat, StatGrid } from "@/components/ui";
+import { plainClaim } from "@/lib/claims";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 
@@ -193,7 +194,7 @@ function Claims({ title, claims, kind, empty }: { title: string; claims: TraitRo
                   <span>100</span>
                 </p>
               </div>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{t.text}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{plainClaim(t)}</p>
               <p className="mt-3 flex flex-wrap gap-1.5">
                 <Badge>{plural(t.balls, "ball")}</Badge>
                 <Badge>{capitalise(t.confidence)} confidence</Badge>

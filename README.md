@@ -19,17 +19,18 @@ player profiles**, **201 teams** and **382 venues**, with data through
 
 ## Screenshots
 
-> Taken from the live site on 9 Nov 2026, on the full dataset (data through
-> 2 Nov 2026). The numbers on the site move as the daily refresh adds matches.
+> Taken from the live site on 24 Dec 2026, on the full dataset (data through
+> 21 Dec 2026). The numbers on the site move as the daily refresh adds matches.
+> Player photos come from Wikimedia Commons and carry their credit on the site.
 
 | | |
 |---|---|
-| ![Home page: headline counts for the current build, a Men/Women switch and featured replays](docs/screenshots/home.png) | ![Player page for Virat Kohli: career by format and the ODI analysis](docs/screenshots/player.png) |
+| ![Home page: headline counts for the current build with a Men/Women switch, then the leading ODI run scorers and wicket takers as cards with photo, flag and team](docs/screenshots/home.webp) | ![Player page for Virat Kohli: photo with its credit, ODI career numbers, and strengths and weaknesses against comparable players](docs/screenshots/player.webp) |
 | Home | Player profile |
-| ![Replay of the 2023 ODI World Cup final before the first ball: scoreboard, projected score and par, and a matchup card](docs/screenshots/replay.png) | ![Method page: data and licence, coverage table and sources](docs/screenshots/method.png) |
+| ![Replay of the 2023 ODI World Cup final before the first ball: scoreboard, projected score and par, and a matchup card](docs/screenshots/replay.webp) | ![Method page: how the numbers are made, starting with the data and its licence](docs/screenshots/method.webp) |
 | Replay with projection, par and matchup | Method page |
-| ![India's men's T20I team page in dark mode: record overall, at home, away and by innings](docs/screenshots/team-dark.png) | ![The replay page on a 360-pixel-wide phone screen in dark mode](docs/screenshots/replay-mobile-dark.png) |
-| Team page, dark mode | Replay on a phone, dark mode |
+| ![India's men's T20I team page in light mode: record, results by year and the form guide](docs/screenshots/team-light.webp) | ![The replay page on a 360-pixel-wide phone screen](docs/screenshots/replay-mobile-dark.webp) |
+| Team page, light mode | Replay on a phone |
 
 ## What it does
 
@@ -87,9 +88,12 @@ How the models work, and how well: [docs/WINPROB.md](docs/WINPROB.md).
 
 ### 4. A clean, accessible, responsive UI
 
-- One design system: teal accents on neutral surfaces.
-- Dark mode follows the system setting, with a toggle that doesn't flash on
-  load.
+- One design system in a sports-broadcast style: condensed display type, team
+  colours and country flags ([flag-icons](https://github.com/lipis/flag-icons),
+  MIT), and a pink accent.
+- Player photos from Wikimedia Commons, each shown with its credit.
+- Dark by default, with a light mode; the choice is remembered and doesn't
+  flash on load.
 - A Men/Women switch kept in the URL (`?gender=women`), so a filtered view can
   be shared.
 - Pages work from 360 pixels wide.

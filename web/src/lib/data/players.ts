@@ -16,7 +16,7 @@ import type {
   TraitRow,
   YearRow,
 } from "@/lib/contract/db";
-import { FORMAT_KEYS, formatKey as toFormatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
+import { FORMAT_KEYS, formatKey as toFormatKey, type Fmt, type FormatKey, type Gender, type PlayerPhoto } from "@/lib/contract/pipeline";
 import { batRates, bowlRates, toSplitRow } from "@/lib/metrics";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
@@ -24,6 +24,26 @@ import { fmtOfKey, formatKeysFor, toTraitRow } from "./rows";
 
 type PlayerDbRow = typeof players.$inferSelect;
 type CareerDbRow = typeof careerStats.$inferSelect;
+
+type PhotoColumns = {
+  photoThumbUrl: string | null;
+  photoPageUrl: string | null;
+  photoAuthor: string | null;
+  photoLicense: string | null;
+  photoLicenseUrl: string | null;
+};
+
+/** The photo_* columns as a PlayerPhoto, or null unless the image, its page and the credit are all there. */
+export function toPlayerPhoto(p: PhotoColumns): PlayerPhoto | null {
+  if (!p.photoThumbUrl || !p.photoPageUrl || !p.photoLicense) return null;
+  return {
+    thumbUrl: p.photoThumbUrl,
+    pageUrl: p.photoPageUrl,
+    author: p.photoAuthor || "Unknown author",
+    license: p.photoLicense,
+    licenseUrl: p.photoLicenseUrl,
+  };
+}
 
 export function toPlayerHeader(p: PlayerDbRow): PlayerHeader {
   return {
@@ -42,6 +62,7 @@ export function toPlayerHeader(p: PlayerDbRow): PlayerHeader {
     debut: p.debut,
     lastPlayed: p.lastPlayed,
     sampleBalls: p.sampleBalls,
+    photo: toPlayerPhoto(p),
   };
 }
 
@@ -338,7 +359,8 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
   const [res, countRes] = await Promise.all([
     db.execute<Record<string, unknown>>(sql`
       ${filtered}
-      SELECT p.slug, p.name, p.gender, p.country, p.teams, p.role, p.last_played, r.* ${from}
+      SELECT p.slug, p.name, p.gender, p.country, p.teams, p.role, p.last_played,
+        p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, r.* ${from}
       ORDER BY ${order[sort]}, p.name ASC, p.id ASC
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`),
     db.execute<{ total: number }>(sql`${filtered} SELECT count(*)::int AS total ${from}`),
@@ -352,6 +374,13 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
     teams: (r.teams as string[]) ?? [],
     role: (r.role as string | null) ?? null,
     lastPlayed: (r.last_played as string | null) ?? null,
+    photo: toPlayerPhoto({
+      photoThumbUrl: r.photo_thumb_url as string | null,
+      photoPageUrl: r.photo_page_url as string | null,
+      photoAuthor: r.photo_author as string | null,
+      photoLicense: r.photo_license as string | null,
+      photoLicenseUrl: r.photo_license_url as string | null,
+    }),
     formatKeys: r.fks as FormatKey[],
     matches: r.matches as number | null,
     batInnings: r.bat_innings as number | null,
@@ -390,6 +419,46 @@ async function loadLeaders(fk: FormatKey, metric: "runs" | "wickets", limit: num
   return rows.map((r) => ({ ...r, value: r.value ?? 0 }));
 }
 
+/** A leader with what a player card needs: teams, role and photo. Presentational; not part of the contract. */
+export type LeaderCard = LeaderRow & { teams: string[]; role: string | null; photo: PlayerPhoto | null };
+
+/** As loadLeaders, with each player's teams, role and photo for the home page's player cards. */
+async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit: number): Promise<LeaderCard[]> {
+  const col = metric === "runs" ? careerStats.runs : careerStats.wickets;
+  const rows = await db
+    .select({
+      slug: players.slug,
+      name: players.name,
+      country: players.country,
+      teams: players.teams,
+      role: players.role,
+      photoThumbUrl: players.photoThumbUrl,
+      photoPageUrl: players.photoPageUrl,
+      photoAuthor: players.photoAuthor,
+      photoLicense: players.photoLicense,
+      photoLicenseUrl: players.photoLicenseUrl,
+      value: col,
+      innings: metric === "runs" ? careerStats.batInnings : careerStats.bowlInnings,
+      balls: metric === "runs" ? careerStats.balls : careerStats.bowlBalls,
+    })
+    .from(careerStats)
+    .innerJoin(players, eq(players.id, careerStats.playerId))
+    .where(and(eq(careerStats.formatKey, fk), isNotNull(col)))
+    .orderBy(sql`${col} DESC NULLS LAST`, asc(players.name))
+    .limit(Math.min(Math.max(limit, 1), 50));
+  return rows.map((r) => ({
+    slug: r.slug,
+    name: r.name,
+    country: r.country,
+    teams: r.teams ?? [],
+    role: r.role,
+    photo: toPlayerPhoto(r),
+    value: r.value ?? 0,
+    innings: r.innings,
+    balls: r.balls,
+  }));
+}
+
 /** Players by slug, for pages that only need names and links. */
 async function loadPlayerNames(slugs: string[]): Promise<{ slug: string; name: string }[]> {
   if (!slugs.length) return [];
@@ -401,4 +470,5 @@ export const getPlayerSummary = cached("getPlayerSummary", loadPlayerSummary);
 export const getPlayerHeader = cached("getPlayerHeader", loadPlayerHeader);
 export const listPlayers = cached("listPlayers", loadPlayers);
 export const getLeaders = cached("getLeaders", loadLeaders);
+export const getLeaderCards = cached("getLeaderCards", loadLeaderCards);
 export const getPlayerNames = cached("getPlayerNames", loadPlayerNames);

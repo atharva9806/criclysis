@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decide which steps of the daily refresh can run (ARCHITECTURE §3.1, §5.4).
+# Decide which steps of the data refresh can run (ARCHITECTURE §3.1, §5.4).
 #
 #   FORCE=false DO_IMPORT=true HAS_DATABASE_URL=true HAS_REVALIDATE_SECRET=true \
 #   SITE_URL=https://example.org scripts/ci/refresh-plan.sh
@@ -20,7 +20,7 @@
 #                     web/drizzle/meta/_journal.json exists. It does not wait
 #                     for the import: it is idempotent and also runs when the
 #                     archives are unchanged, so a migrate run dropped by the
-#                     concurrency group is caught up the next day
+#                     concurrency group is caught up by the next run
 #   import            imports are allowed, the DATABASE_URL secret is set, and
 #                     every part of a complete v2 build exists: build_mode is
 #                     "genders", winprob, replays, fingerprint, golden and

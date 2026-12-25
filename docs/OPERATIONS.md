@@ -5,7 +5,7 @@ who is not a database or CI specialist. Every step uses free tiers.
 
 **The moving parts:**
 
-- **GitHub Actions** runs the daily refresh (`.github/workflows/refresh.yml`).
+- **GitHub Actions** runs the data refresh every 6 hours (`.github/workflows/refresh.yml`).
   It downloads Cricsheet's files, builds the dataset with the Python pipeline,
   checks it, and loads it into the database.
 - **Neon** hosts the PostgreSQL database (free tier, 0.5 GB storage cap).
@@ -62,7 +62,7 @@ with many short visits.
 
 ### Step 3: Run the first refresh
 
-1. Open the repository's **Actions** tab and choose **Daily data refresh** on
+1. Open the repository's **Actions** tab and choose **Data refresh** on
    the left.
 2. Choose **Run workflow**, tick **force**, leave **import** ticked, and
    confirm.
@@ -104,11 +104,18 @@ its cached pages, so new matches appear straight away.
 
 ---
 
-## 2. The daily refresh, step by step
+## 2. The refresh, step by step
 
-The workflow runs every day at **04:23 UTC**. GitHub often starts scheduled
-runs late, so expect it some time after that. You can also start it by hand:
-**Actions → Daily data refresh → Run workflow**.
+The workflow runs every 6 hours, at **00:23, 06:23, 12:23 and 18:23 UTC**.
+GitHub often starts scheduled runs late, and skips one now and then when it is
+busy, so expect each some time after that. You can also start it by hand:
+**Actions → Data refresh → Run workflow**.
+
+Most runs find Cricsheet's files unchanged and finish in under two minutes,
+after the "unchanged" check; only a run that finds new files builds and
+imports. Each run downloads the three archives in full: cricsheet.org sends
+no `ETag`, `Last-Modified` or `Content-Length` for them (checked on 25 Dec
+2026), so there is no cheaper way to tell whether they changed.
 
 ### Inputs (manual runs only)
 
@@ -136,7 +143,7 @@ Then:
 | 3 | Fetch the Cricsheet archives | `python -m pipeline fetch --refresh --no-mirror --formats test odi t20i`: three zips plus the people register, from cricsheet.org only | never |
 | 4 | Fingerprint the archives | `python -m pipeline fingerprint`: a checksum of the downloaded files | never |
 | 5 | Compare with the last import | `npm run check-fingerprint`: prints `changed` or `unchanged` against the last complete import | import is off, force is on, or no `DATABASE_URL` |
-| 6 | Build men's and women's data | `python -m pipeline build --genders male female` | the files are unchanged |
+| 6 | Build men's and women's data | `python -m pipeline build --genders male female --photos`, between restoring and saving the weekly player-photo cache (`.cache/photos`). Photo counts and any Wikidata or Commons failure go to the run summary; a photo outage never fails the step | the files are unchanged |
 | 7 | Fit the win-probability models | `python -m pipeline winprob --genders male female` | unchanged |
 | 8 | Export replays | `python -m pipeline replays --all --genders male female` | unchanged |
 | 9 | **Check the replays against the build** | `python -m pipeline verify-replays --data data/out` | unchanged |
@@ -176,7 +183,7 @@ shares the refresh's queue, so a migration never runs during an import.
 **Inactivity.** GitHub turns off scheduled workflows in a public repository
 after 60 days without activity in the repository. The site keeps serving its
 last import and `/api/health` reports `stale`. To resume, open **Actions →
-Daily data refresh**, choose **Enable workflow**, then **Run workflow** once.
+Data refresh**, choose **Enable workflow**, then **Run workflow** once.
 
 ---
 
@@ -282,12 +289,12 @@ is urgent unless `/api/health` returns `ok: false`.
 
 ### A refresh run failed
 
-1. Open **Actions → Daily data refresh** and the failed run. Look at the
+1. Open **Actions → Data refresh** and the failed run. Look at the
    **Refresh plan** table in the summary, then at the first red step.
 2. By step:
    - **Fetch** failed: cricsheet.org was unreachable, or its `robots.txt`
      disallowed the download. Wait and choose **Re-run jobs**, or let the
-     next day's run retry.
+     next scheduled run retry.
    - **Build, winprob or replays** failed: usually a pipeline bug or a new
      quirk in Cricsheet's data. The log names the match. Fix the code on a
      branch, merge it, then **Run workflow** (with **force** if Cricsheet's
@@ -440,7 +447,7 @@ npm run test:replays  # replay engine vs the fixture's matches and player files
 ```bash
 python -m pipeline --help
 python -m pipeline fetch --formats test odi t20i
-python -m pipeline build --genders male female
+python -m pipeline build --genders male female   # add --photos for Wikimedia photos (needs query.wikidata.org and commons.wikimedia.org)
 python -m pipeline winprob --genders male female
 python -m pipeline replays --all --genders male female
 python -m pipeline verify-replays --data data/out

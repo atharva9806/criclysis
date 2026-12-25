@@ -11,7 +11,7 @@
  *
  * REPLAY_DATA_DIR selects the build directory (relative to the working
  * directory, like WINPROB_FILE for test:golden); the default is
- * fixtures/data-out. The daily refresh runs it on the full build.
+ * fixtures/data-out. The scheduled refresh runs it on the full build.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";

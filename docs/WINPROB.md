@@ -15,7 +15,7 @@ The site evaluates the same exported model through a TypeScript port,
 [`web/src/lib/winprob/model.ts`](../web/src/lib/winprob/model.ts).
 
 The numbers in this file are from the 9 Nov 2026 build (GitHub Actions run
-42620030605). The models are refitted on every daily refresh that finds new
+42620030605). The models are refitted on every refresh that finds new
 data. Each build's full validation, including the calibration tables, is
 stored in `winprob.json` under `formats.<formatKey>.validation`. The site's
 Method page (`/method`) reads it from the database and shows it.
@@ -108,8 +108,8 @@ Before a target exists, the model averages over the possible final totals:
    weighted by how likely each total is.
 
 **Par score** is the smallest first-innings total at which the side batting
-first has at least a 50% chance. As of the 9 Nov 2026 build (refreshed
-daily), par is **258** in men's ODIs, **233** in women's ODIs, **150** in
+first has at least a 50% chance. As of the 9 Nov 2026 build,
+par is **258** in men's ODIs, **233** in women's ODIs, **150** in
 men's T20Is and **114** in women's T20Is.
 
 **Ground par.** Each ground's par is shifted by how much more or less teams
@@ -159,7 +159,7 @@ on the usable matches from that date on, which it never saw.
 - Every chase ball state is scored, and every 6th first-innings ball state.
   Tied matches are skipped.
 
-As of the 9 Nov 2026 build (refreshed daily):
+As of the 9 Nov 2026 build:
 
 | formatKey | Usable matches | Train (before 2023) | Holdout (2023 on) | Half-life | Chase Brier (baseline) | Chase skill | First-innings Brier | Par |
 |---|---|---|---|---|---|---|---|---|
@@ -202,7 +202,7 @@ port that reproduces Python's rounding (round half to even) and truncation.
 - `winprob.json` carries 60 "golden" states per model with Python's exact
   outputs. `npm run test:golden` checks the port against them, with a
   tolerance of 1e-9 for probabilities and 1e-6 for runs.
-- The daily refresh runs this test against the freshly built `winprob.json`
+- The data refresh runs this test against the freshly built `winprob.json`
   before anything is imported. In the 9 Nov 2026 build the largest difference
   across all four models was 2.2e-16.
 

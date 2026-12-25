@@ -134,7 +134,7 @@ async function LeaderBoards({ fk, fmt }: { fk: FormatKey; fmt: Fmt }) {
 const ENTRIES = [
   { href: "/teams", gendered: true, title: "Teams", body: "Records in every format, head to head, venues, the toss and scoring by phase." },
   { href: "/players", gendered: true, title: "Players", body: "Career records, and strengths and weaknesses measured against comparable players." },
-  { href: "/live", gendered: true, title: "Live and replays", body: "Results from the daily Cricsheet refresh, and real matches replayed ball by ball." },
+  { href: "/live", gendered: true, title: "Live and replays", body: "Results from Cricsheet, checked every 6 hours, and real matches replayed ball by ball." },
   { href: "/method", gendered: false, title: "Method", body: "Where the data comes from, the sample thresholds, and how the win model is validated." },
 ];
 
@@ -198,7 +198,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                 <time dateTime={meta.dataAsOf} className="font-semibold text-fg">
                   {date(meta.dataAsOf)}
                 </time>
-                , refreshed daily from Cricsheet.
+                . Cricsheet is checked for new matches every 6 hours.
               </p>
             ) : meta ? (
               <>
@@ -223,7 +223,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                   </ul>
                 ) : null}
                 <p className="mt-4 text-xs text-muted">
-                  Refreshed daily from Cricsheet (
+                  Refreshed from Cricsheet every 6 hours (
                   <a href="https://creativecommons.org/licenses/by/4.0/" className="link">
                     CC BY 4.0
                   </a>
@@ -278,7 +278,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               )}
             </Section>
 
-            <Section id="latest" title="Latest results" sub={meta ? `From the daily Cricsheet import; matches up to ${date(meta.dataAsOf)}.` : undefined}>
+            <Section id="latest" title="Latest results" sub={meta ? `From the latest Cricsheet import; matches up to ${date(meta.dataAsOf)}.` : undefined}>
               <Suspense key={gender} fallback={<CardGridSkeleton label="Loading results" />}>
                 <LatestResults gender={gender} />
               </Suspense>

@@ -519,11 +519,11 @@ Field details:
 
 ## 3. Import and refresh
 
-### 3.1 Daily workflow (`.github/workflows/refresh.yml`)
+### 3.1 Refresh workflow (`.github/workflows/refresh.yml`)
 
 The step numbers below are the ones the comments in `refresh.yml` cite. Steps 4 (`npm ci`) and 7 (`db:migrate`) are split: their first halves run early, before the fetch.
 
-1. **Triggers:** `schedule: "23 4 * * *"` (UTC) plus `workflow_dispatch` with inputs `force` (bool, default false) and `import` (bool, default true). Scheduled runs import and never force. Concurrency group `refresh`, no cancelling. Timeout 90 minutes.
+1. **Triggers:** `schedule: "23 */6 * * *"` (UTC; daily `"23 4 * * *"` until 25 Dec 2026) plus `workflow_dispatch` with inputs `force` (bool, default false) and `import` (bool, default true). Scheduled runs import and never force. Concurrency group `refresh`, no cancelling. Timeout 90 minutes.
    - **Plan.** `scripts/ci/refresh-plan.sh` runs first. It decides which steps may run (`fingerprint`, `build_mode`, `winprob`, `replays`, `golden`, `migrate`, `check_fingerprint`, `import`, `revalidate`, `node`) and writes a table of reasons to the run summary. `build_mode` is `genders` now that `build --genders` exists, so the legacy single-gender build steps in the workflow are switched off.
    - **Early web steps.** `npm ci`, then `npm run db:migrate` (idempotent). Migrate runs on every run that may import, even when the archives turn out to be unchanged; it is skipped when `import=false` or the `DATABASE_URL` secret is missing.
 2. `python -m pipeline fetch --refresh --no-mirror --formats test odi t20i` fetches from cricsheet.org. The mirror has no women's data, no Afghanistan matches, and stops at 2026-06-28 (R2).

@@ -12,7 +12,7 @@ import { Ground } from "@/components/broadcast/Ground";
 
 export const metadata: Metadata = {
   title: "Latest results and replays · Criclysis",
-  description: "The latest international results from Cricsheet's daily files, and real matches replayed ball by ball with win probability.",
+  description: "The latest international results from Cricsheet's public files, checked every 6 hours, and real matches replayed ball by ball with win probability.",
 };
 
 const FORMATS: { value?: Fmt; label: string }[] = [{ label: "All formats" }, { value: "test", label: "Tests" }, { value: "odi", label: "ODIs" }, { value: "t20i", label: "T20Is" }];
@@ -80,7 +80,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
           <PageHeader
             eyebrow="Live"
             title="Latest results, and real matches replayed"
-            sub="There is no live-score feed here. New internationals arrive from Cricsheet's public files, refreshed once a day, and any match with ball-by-ball data can be replayed."
+            sub="There is no live-score feed here. New internationals arrive from Cricsheet's public files, checked every 6 hours, and any match with ball-by-ball data can be replayed."
             actions={<GenderToggle gender={gender} href={(g) => genderHref("/live", g, { format })} />}
           />
         </div>
@@ -118,8 +118,8 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
           </h2>
           <div className="mt-2 max-w-3xl space-y-2 text-sm leading-relaxed text-muted">
             <p>
-              Criclysis uses no live-score service and scrapes no websites. A scheduled job downloads Cricsheet&apos;s public match files every day and
-              refreshes the database, so a finished international usually appears within about a day.
+              Criclysis uses no live-score service and scrapes no websites. A scheduled job downloads Cricsheet&apos;s public match files every 6 hours and
+              refreshes the database, so a match appears here within hours of Cricsheet publishing it.
             </p>
             <p>
               Replays step through a real match one delivery at a time. Win probability, projected score and par come from a model fitted to Cricsheet

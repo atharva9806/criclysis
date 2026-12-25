@@ -25,7 +25,7 @@ export function RouteError({ error, retry, reset, what = "this page" }: Props) {
         </svg>
         <h1 className="mt-3 text-heading">Something went wrong loading {what}.</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          The database may be busy or in the middle of the daily refresh. Nothing is shown rather than a partial or stale figure. Try again in a moment.
+          The database may be busy or in the middle of a data refresh. Nothing is shown rather than a partial or stale figure. Try again in a moment.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={() => (retry ?? reset)?.()} className="btn-primary">

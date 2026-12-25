@@ -11,7 +11,7 @@ import { EmptyState, Stat } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Method and data · Criclysis",
-  description: "Where Criclysis's numbers come from: Cricsheet data and licence, the daily refresh, how strengths and weaknesses are measured, and how the win-probability model is validated.",
+  description: "Where Criclysis's numbers come from: Cricsheet data and licence, the refresh every 6 hours, how strengths and weaknesses are measured, and how the win-probability model is validated.",
 };
 
 // Rendered per request (data cached under the dataset tag), so the build never needs the database.
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const TOC: [string, string][] = [
   ["data", "Data and licence"],
-  ["live", "Daily refresh and “live”"],
+  ["live", "Refresh and “live”"],
   ["traits", "Strengths and weaknesses"],
   ["winprob", "Win probability"],
 ];
@@ -302,15 +302,16 @@ export default async function MethodPage() {
         </div>
       </Section>
 
-      <Section id="live" title="Daily refresh and what &ldquo;live&rdquo; means">
+      <Section id="live" title="The refresh and what &ldquo;live&rdquo; means">
         <Prose>
           <p>
             Criclysis has <strong>no live-score API</strong>, uses no API keys and scrapes no websites. &ldquo;Live&rdquo; means two things:
           </p>
           <ol className="list-decimal space-y-2 pl-5">
             <li>
-              <strong>A daily refresh.</strong> A scheduled GitHub Action downloads Cricsheet&apos;s public daily files, rebuilds every aggregate and the
-              win-probability models, and updates the database in small, hash-checked steps. A finished international usually appears within about a day.
+              <strong>A refresh every 6 hours.</strong> A scheduled GitHub Action downloads Cricsheet&apos;s public files four times a day. When they have
+              changed, it rebuilds every aggregate and the win-probability models, and updates the database in small, hash-checked steps. A match appears
+              here within hours of Cricsheet publishing it.
               If any step fails, the site keeps serving the previous build.
             </li>
             <li>

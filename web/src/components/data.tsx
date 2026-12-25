@@ -106,7 +106,7 @@ export function NoGenderData({ gender, what, menHref }: { gender: Gender; what: 
         ) : null
       }
     >
-      The dataset loaded here has no {word} internationals yet. They appear after the daily Cricsheet refresh imports them.
+      The dataset loaded here has no {word} internationals yet. They appear after the next Cricsheet refresh imports them.
     </EmptyState>
   );
 }

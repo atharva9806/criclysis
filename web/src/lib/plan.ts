@@ -223,6 +223,19 @@ function toMap(metrics: PlanMetric[], bat: boolean, kinds: PlanBar[], phases: Pl
   return views.length ? { x, y, views } : null;
 }
 
+const VERDICT = {
+  batting: { x: { up: "scores faster", down: "scores more slowly" }, y: { up: "makes more runs before getting out", down: "gets out more cheaply" } },
+  bowling: { x: { up: "gives away fewer runs", down: "gives away more runs" }, y: { up: "takes wickets more often", down: "takes wickets less often" } },
+};
+
+/** What a dot on the map means: "Kohli scores faster but gets out more cheaply than usual." */
+export function mapVerdict(p: MapPoint, map: PlanMap, name: string, discipline: "batting" | "bowling"): string {
+  const w = VERDICT[discipline];
+  const [sx, sy] = [versusOverall(p.x, map.x), versusOverall(p.y, map.y)];
+  const said = [sx && w.x[sx > 0 ? "up" : "down"], sy && w.y[sy > 0 ? "up" : "down"]].filter((v): v is string => Boolean(v));
+  return said.length ? `${name} ${said.join(sx * sy < 0 ? " but " : " and ")} than usual.` : `About the same as usual for ${name}.`;
+}
+
 /** One side of the dossier, or null when it has neither a claim nor a split to show. */
 export function planSide(d: PlayerDossier, discipline: "batting" | "bowling", name: string, label: (r: SplitRow) => string, phaseOrder: string[]): PlanSide | null {
   const bat = discipline === "batting" ? d.batting : null;

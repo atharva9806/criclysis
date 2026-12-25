@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { num } from "@/lib/format";
 import { possessive } from "@/lib/names";
-import type { MapPoint, PlanMap, PlanMetric } from "@/lib/plan";
+import { mapVerdict, type MapPoint, type PlanMap, type PlanMetric } from "@/lib/plan";
 import { Label, PLAIN, TONE } from "./bits";
 
 const WORDS = {
@@ -26,12 +26,6 @@ const WORDS = {
     intro: (n: string) => `Top right is where ${n} is most dangerous: hard to score off and taking wickets often. Bottom left is where to score.`,
   },
 } as const;
-
-const VERDICT: Record<MapPoint["zone"], string> = {
-  avoid: "Better than usual on both.",
-  attack: "Worse than usual on both.",
-  mixed: "Mixed: not clearly better or worse than usual.",
-};
 
 const fill = (z: MapPoint["zone"]) => (z === "mixed" ? PLAIN : TONE[z]);
 
@@ -137,7 +131,7 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
           <p className="mt-2 min-h-[4.3rem] text-sm leading-relaxed sm:min-h-11" aria-live="polite">
             {at ? (
               <>
-                <b className="font-semibold">{at.label}:</b> {num(at.x, map.x.digits)} {map.x.label.toLowerCase()} and {num(at.y, map.y.digits)} {map.y.label.toLowerCase()}. {VERDICT[at.zone]}
+                <b className="font-semibold">{at.label}:</b> {num(at.x, map.x.digits)} {map.x.label.toLowerCase()} and {num(at.y, map.y.digits)} {map.y.label.toLowerCase()}. {mapVerdict(at, map, name, discipline)}
               </>
             ) : (
               <span className="text-muted">Tap a dot to see what it is.</span>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CareerRow, PlayerDossier, SplitRow, TraitRow } from "@/lib/contract/db";
 import { toSplitRow } from "@/lib/metrics";
-import { bannerStats, mainSide, planSide, signedPct } from "./plan";
+import { bannerStats, mainSide, mapVerdict, planSide, signedPct } from "./plan";
 
 const claim = (over: Partial<TraitRow>): TraitRow => ({
   kind: "weakness",
@@ -137,6 +137,21 @@ describe("the threat map", () => {
       [3, "swing", "mixed"],
     ]);
     expect(m.views[0].missing).toEqual(["never"]);
+  });
+
+  it("says in words what a dot means", () => {
+    const m = plan(dossier({}, { vsType: types, byPhase: [] })).map!;
+    const [fast, slow, swing] = m.views[0].points;
+    expect([fast, slow, swing].map((p) => mapVerdict(p, m, "Kohli", "batting"))).toEqual([
+      "Kohli scores faster and makes more runs before getting out than usual.",
+      "Kohli scores more slowly and gets out more cheaply than usual.",
+      "Kohli scores faster but gets out more cheaply than usual.",
+    ]);
+    const level = { ...fast, x: m.x.overall!, y: m.y.overall! };
+    expect(mapVerdict(level, m, "Kohli", "batting")).toBe("About the same as usual for Kohli.");
+    expect(mapVerdict({ ...level, y: 20 }, m, "Kohli", "batting")).toBe("Kohli gets out more cheaply than usual.");
+    const bowl = { ...m, x: { ...m.x, overall: 5, higherIsBetter: false }, y: { ...m.y, overall: 40, higherIsBetter: false } };
+    expect(mapVerdict({ ...fast, x: 6, y: 30 }, bowl, "Bumrah", "bowling")).toBe("Bumrah gives away more runs but takes wickets more often than usual.");
   });
 
   it("keeps the phases in a view of their own", () => {

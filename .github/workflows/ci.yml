@@ -42,6 +42,8 @@ jobs:
           fi
       - name: Refresh plan tests
         run: scripts/ci/tests/test_refresh_plan.sh
+      - name: Refresh gate tests
+        run: scripts/ci/tests/test_refresh_gate.sh
       - name: Smoke script tests
         run: scripts/ci/tests/test_smoke.sh
 

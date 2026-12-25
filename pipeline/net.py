@@ -200,6 +200,44 @@ def get(url: str, *, binary: bool = False, use_cache: bool = True,
     raise FetchError(f"could not fetch {url}: {last_error}")
 
 
+def head(url: str, *, timeout: float | None = None,
+         retries: int | None = None) -> dict[str, str]:
+    """Ask for ``url``'s headers only (an HTTP HEAD request): no body is sent.
+
+    The same rules as :func:`get`: robots.txt, the User-Agent, the per-host
+    delay and backoff. Nothing is cached. Header names come back lower-case.
+    ``Accept-Encoding`` is left out so the answer describes the file itself.
+
+    Raises :class:`Blocked` when robots.txt disallows the URL and
+    :class:`FetchError` when the request fails after all retries.
+    """
+    if not allowed(url):
+        raise Blocked(
+            f"robots.txt at {_host(url)} disallows {url} for user-agent "
+            f"{NET.user_agent!r}. Nothing was requested."
+        )
+    delay = crawl_delay(url)
+    last_error: Exception | None = None
+    for attempt in range(NET.max_retries if retries is None else max(1, retries)):
+        if attempt:
+            wait = NET.backoff_base ** attempt
+            log.info("retry %d for HEAD %s in %.0fs", attempt, url, wait)
+            time.sleep(wait)
+        _throttle(_host(url), delay)
+        try:
+            req = urllib.request.Request(
+                url, method="HEAD", headers={"User-Agent": NET.user_agent, "Accept": "*/*"})
+            with urllib.request.urlopen(req, timeout=timeout or NET.timeout) as resp:
+                return {k.lower(): v for k, v in resp.headers.items()}
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            if exc.code in (401, 403, 404, 405, 410):
+                raise FetchError(f"HEAD {url} returned HTTP {exc.code}") from exc
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+    raise FetchError(f"could not HEAD {url}: {last_error}")
+
+
 def download(url: str, dest: Path, *, use_cache: bool = True) -> Path:
     """Download a (potentially large) file to ``dest``."""
     if use_cache and dest.exists() and dest.stat().st_size > 0:

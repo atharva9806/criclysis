@@ -6,6 +6,7 @@
     python -m pipeline replays   --all --genders male female
     python -m pipeline verify-replays   # every replay against the rest of data/out
     python -m pipeline fingerprint --out data/out/fingerprint.json
+    python -m pipeline probe     --out data/probe.json   # headers only: anything new?
     python -m pipeline fixtures  --out fixtures/data-out
     python -m pipeline all       # fetch then build
 
@@ -125,6 +126,28 @@ def cmd_verify_replays(args) -> int:
     return 0
 
 
+def cmd_probe(args) -> int:
+    """Ask Cricsheet whether its archives changed, without downloading them.
+
+    Always exits 0 once it has an answer to report, even "unreachable": the
+    hourly workflow reads the status from the JSON and decides what to do.
+    """
+    import json
+    from .probe import probe
+    result = probe(args.formats)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
+    if result["status"] == "ok":
+        log.info("probe: ok, marker %s", result["marker"])
+    else:
+        log.warning("probe: %s%s", result["status"],
+                    f" ({result['error']})" if result["error"] else "")
+    for name, fields in result["archives"].items():
+        log.info("  %s: %s", name, ", ".join(f"{k}={v}" for k, v in fields.items()))
+    return 0
+
+
 def cmd_fingerprint(args) -> int:
     from .export import write_json
     from .fingerprint import fingerprint
@@ -229,6 +252,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_formats(p_fp, choices=tuple(FORMATS))
     p_fp.add_argument("--out", default=str(WEB_DATA_DIR / "fingerprint.json"))
     p_fp.set_defaults(func=cmd_fingerprint)
+
+    p_pr = sub.add_parser("probe", help="ask Cricsheet whether its archives changed (headers only)")
+    add_formats(p_pr, choices=tuple(FORMATS))
+    p_pr.add_argument("--out", default="data/probe.json")
+    p_pr.set_defaults(func=cmd_probe)
 
     p_fx = sub.add_parser("fixtures", help="write the small deterministic fixture dataset")
     p_fx.add_argument("--out", default="fixtures/data-out")

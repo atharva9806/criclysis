@@ -66,8 +66,10 @@ balls or taken 5 wickets, in at least one format.
   by the batter's hand. Bowling styles are known for 5,650 players.
 - **Form:** the last 10 innings with the bat and with the ball, next to the
   career figures.
-- **Compare** puts two players side by side; **Strategy** builds a scouting
-  plan from a player's claims.
+- **Compare** puts two players side by side; **Strategy** turns a player's
+  claims into a scouting plan you can tap through: where to attack, a threat
+  map of every phase and bowling type, and charts against the player's own
+  overall figures.
 
 ### 3. "Live" without an API
 

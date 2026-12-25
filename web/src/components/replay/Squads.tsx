@@ -2,6 +2,7 @@
 
 import type { TraitRow } from "@/lib/contract/db";
 import { plainClaim } from "@/lib/claims";
+import { shortName } from "@/lib/names";
 import type { SquadMember } from "@/lib/replay/matchup";
 import Link from "next/link";
 import { Flag } from "../broadcast/Flag";
@@ -24,10 +25,10 @@ function ordinal(n: number): string {
   return `${v}${s}`;
 }
 
-function Trait({ t }: { t: TraitRow }) {
+function Trait({ t, who }: { t: TraitRow; who: string }) {
   const strength = t.kind === "strength";
   return (
-    <p className="flex gap-1.5 text-xs leading-snug" title={plainClaim(t)}>
+    <p className="flex gap-1.5 text-xs leading-snug" title={plainClaim(t, who)}>
       <span aria-hidden className={strength ? "text-positive" : "text-negative"}>
         {strength ? "▲" : "▼"}
       </span>
@@ -84,8 +85,8 @@ export default function Squads({
                   </p>
                   {hasContext && (p.strength || p.weakness) ? (
                     <div className="mt-1 space-y-0.5">
-                      {p.strength && <Trait t={p.strength} />}
-                      {p.weakness && <Trait t={p.weakness} />}
+                      {p.strength && <Trait t={p.strength} who={shortName(p.name)} />}
+                      {p.weakness && <Trait t={p.weakness} who={shortName(p.name)} />}
                     </div>
                   ) : hasContext ? (
                     <p className="mt-0.5 text-xs text-muted">{p.inDataset ? "No strength or weakness clears the sample threshold." : "No career record in this dataset."}</p>

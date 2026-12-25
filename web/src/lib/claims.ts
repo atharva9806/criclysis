@@ -12,6 +12,8 @@ import type { TraitRow } from "@/lib/contract/db";
 import { num } from "@/lib/format";
 
 type Phrase = {
+  /** The measure on its own, e.g. "Runs per 100 balls". */
+  name: string;
   /** The figure with its unit, e.g. "149.1 runs per 100 balls". */
   unit: (v: string) => string;
   better: string;
@@ -22,15 +24,15 @@ type Phrase = {
 // Decimals follow the pipeline's sentence (analyze._format_value), except balls
 // per dismissal, which gets one decimal so a gap such as 12.8 against 14.2 shows.
 const BATTING: Record<string, Phrase> = {
-  strike_rate: { unit: (v) => `${v} runs per 100 balls`, better: "score faster", worse: "score more slowly", digits: 1 },
-  average: { unit: (v) => `${v} runs per dismissal`, better: "make more runs before getting out", worse: "get out more cheaply", digits: 1 },
-  balls_per_dismissal: { unit: (v) => `${v} balls per dismissal`, better: "last longer before getting out", worse: "get out sooner", digits: 1 },
+  strike_rate: { name: "Runs per 100 balls", unit: (v) => `${v} runs per 100 balls`, better: "scores faster", worse: "scores more slowly", digits: 1 },
+  average: { name: "Runs per dismissal", unit: (v) => `${v} runs per dismissal`, better: "makes more runs before getting out", worse: "gets out more cheaply", digits: 1 },
+  balls_per_dismissal: { name: "Balls per dismissal", unit: (v) => `${v} balls per dismissal`, better: "lasts longer before getting out", worse: "gets out sooner", digits: 1 },
 };
 
 const BOWLING: Record<string, Phrase> = {
-  economy: { unit: (v) => `${v} runs per over`, better: "give away fewer runs", worse: "give away more runs", digits: 2 },
-  average: { unit: (v) => `${v} runs per wicket`, better: "take wickets more cheaply", worse: "pay more for each wicket", digits: 1 },
-  strike_rate: { unit: (v) => `a wicket every ${v} balls`, better: "take wickets more often", worse: "take wickets less often", digits: 1 },
+  economy: { name: "Runs per over", unit: (v) => `${v} runs per over`, better: "gives away fewer runs", worse: "gives away more runs", digits: 2 },
+  average: { name: "Runs per wicket", unit: (v) => `${v} runs per wicket`, better: "takes wickets more cheaply", worse: "pays more for each wicket", digits: 1 },
+  strike_rate: { name: "Balls per wicket", unit: (v) => `a wicket every ${v} balls`, better: "takes wickets more often", worse: "takes wickets less often", digits: 1 },
 };
 
 const PHASE_WORDS: Record<string, string> = {
@@ -94,24 +96,56 @@ export function claimSituation(t: Pick<TraitRow, "dimensionKey" | "subject" | "s
   }
 }
 
+export type ClaimParts = {
+  /** "At the death (overs 41-50)" */
+  situation: string;
+  /** "scores faster" */
+  does: string;
+  /** "Runs per 100 balls" */
+  measure: string;
+  /** "149.1 runs per 100 balls" */
+  here: string;
+  /** The three figures at the measure's own precision: "149.1", "94.7", "104.0". */
+  value: string;
+  overall: string | null;
+  typical: string | null;
+  /** "That gain is bigger than 96% of comparable batters make here." */
+  rank: string;
+};
+
 /**
- * "At the death (overs 41-50), they score faster: 149.1 runs per 100 balls,
- * against 94.7 overall. That gain is bigger than 96% of comparable batters
- * make here."
- *
- * The share is rounded down, so the sentence never claims more than the
- * percentile does. A metric this module doesn't know keeps the stored text.
+ * The pieces of a claim in everyday words, or null for a measure this module
+ * doesn't know. The share is rounded down, so the text never claims more than
+ * the percentile does.
  */
-export function plainClaim(t: TraitRow): string {
+export function claimParts(t: TraitRow): ClaimParts | null {
   const phrase = (t.discipline === "batting" ? BATTING : BOWLING)[t.metric];
-  if (!phrase) return t.text;
+  if (!phrase) return null;
   const strength = t.kind === "strength";
-  const here = phrase.unit(num(t.value, phrase.digits));
-  const overall = t.baseline !== null && Number.isFinite(t.baseline) ? `, against ${num(t.baseline, phrase.digits)} overall` : "";
+  const figure = (v: number | null) => (v !== null && Number.isFinite(v) ? num(v, phrase.digits) : null);
   const who = t.discipline === "batting" ? "batters" : "bowlers";
   const share = Math.max(0, Math.min(99, Math.floor(strength ? t.percentile : 100 - t.percentile)));
-  const rank = strength
-    ? `That gain is bigger than ${share}% of comparable ${who} make here.`
-    : `That drop is bigger than ${share}% of comparable ${who} show here.`;
-  return `${claimSituation(t)}, they ${strength ? phrase.better : phrase.worse}: ${here}${overall}. ${rank}`;
+  return {
+    situation: claimSituation(t),
+    does: strength ? phrase.better : phrase.worse,
+    measure: phrase.name,
+    here: phrase.unit(num(t.value, phrase.digits)),
+    value: num(t.value, phrase.digits),
+    overall: figure(t.baseline),
+    typical: figure(t.cohortMedian),
+    rank: strength ? `That gain is bigger than ${share}% of comparable ${who} make here.` : `That drop is bigger than ${share}% of comparable ${who} show here.`,
+  };
+}
+
+/**
+ * "At the death (overs 41-50), Kohli scores faster: 149.1 runs per 100 balls,
+ * against 94.7 overall. That gain is bigger than 96% of comparable batters
+ * make here." `who` is the player's name as running text uses it
+ * (lib/names.ts shortName). A measure this module doesn't know keeps the
+ * stored text.
+ */
+export function plainClaim(t: TraitRow, who: string): string {
+  const p = claimParts(t);
+  if (!p) return t.text;
+  return `${p.situation}, ${who} ${p.does}: ${p.here}${p.overall ? `, against ${p.overall} overall` : ""}. ${p.rank}`;
 }

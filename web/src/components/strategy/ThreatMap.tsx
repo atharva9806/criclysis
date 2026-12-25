@@ -27,11 +27,22 @@ const WORDS = {
   },
 } as const;
 
+const VERDICT: Record<MapPoint["zone"], string> = {
+  avoid: "Better than usual on both.",
+  attack: "Worse than usual on both.",
+  mixed: "Mixed: not clearly better or worse than usual.",
+};
+
 const fill = (z: MapPoint["zone"]) => (z === "mixed" ? PLAIN : TONE[z]);
 
-/** Places a measure on 0-1 so that further right (or up) is always better for the player. */
+/**
+ * Places a measure on 0-1 so that further right (or up) is always better for
+ * the player. It always spans at least 10% either side of the overall figure,
+ * so near-identical figures don't look far apart.
+ */
 function scale(m: PlanMetric, values: number[]): (v: number) => number {
-  const all = [...values, m.overall ?? values[0]];
+  const centre = m.overall ?? values[0];
+  const all = [...values, 0.9 * centre, 1.1 * centre];
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const pad = (hi - lo || 1) * 0.16;
@@ -52,10 +63,13 @@ const size = (balls: number, most: number) => Math.round(Math.max(26, 46 * Math.
  */
 export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: string; discipline: "batting" | "bowling" }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [viewKey, setViewKey] = useState(map.views[0].key);
+  const view = map.views.find((v) => v.key === viewKey) ?? map.views[0];
   const w = WORDS[discipline];
-  const x = scale(map.x, map.points.map((p) => p.x));
-  const y = scale(map.y, map.points.map((p) => p.y));
-  const most = Math.max(...map.points.map((p) => p.balls));
+  const x = scale(map.x, view.points.map((p) => p.x));
+  const y = scale(map.y, view.points.map((p) => p.y));
+  const most = Math.max(...view.points.map((p) => p.balls));
+  const at = view.points.find((p) => p.key === picked);
   const cx = 100 * x(map.x.overall!);
   const cy = 100 * y(map.y.overall!);
   const toggle = (k: string) => setPicked(picked === k ? null : k);
@@ -65,7 +79,24 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
       <h2 id={`${discipline}-map`} className="section-title">
         {possessive(name)} threat map
       </h2>
-      <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">{w.intro(name)} Tap a dot or a name to match them up. A bigger dot means more balls.</p>
+      <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">{w.intro(name)} A bigger dot means more balls.</p>
+      {map.views.length > 1 ? (
+        <div className="segmented mt-4" role="group" aria-label="Show on the map">
+          {map.views.map((v) => (
+            <button
+              key={v.key}
+              type="button"
+              aria-pressed={v.key === view.key}
+              onClick={() => {
+                setViewKey(v.key);
+                setPicked(null);
+              }}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_1fr]">
         <div className="card p-3 sm:p-5">
           <p className="label mb-2" aria-hidden="true">
@@ -80,7 +111,7 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
             <span className={`${corner} bottom-2 left-2 sm:bottom-3 sm:left-3`}>▼ {w.attack}</span>
             <span className={`${corner} left-2 top-2 text-muted sm:left-3 sm:top-3`}>{w.topLeft}</span>
             <span className={`${corner} bottom-2 right-2 text-right text-muted sm:bottom-3 sm:right-3`}>{w.bottomRight}</span>
-            {[...map.points]
+            {[...view.points]
               .sort((a, b) => b.balls - a.balls)
               .map((p) => {
                 const d = size(p.balls, most);
@@ -103,6 +134,15 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
           <p className="label mt-2 text-right" aria-hidden="true">
             {w.right} →
           </p>
+          <p className="mt-2 min-h-[4.3rem] text-sm leading-relaxed sm:min-h-11" aria-live="polite">
+            {at ? (
+              <>
+                <b className="font-semibold">{at.label}:</b> {num(at.x, map.x.digits)} {map.x.label.toLowerCase()} and {num(at.y, map.y.digits)} {map.y.label.toLowerCase()}. {VERDICT[at.zone]}
+              </>
+            ) : (
+              <span className="text-muted">Tap a dot to see what it is.</span>
+            )}
+          </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
             The lines cross at {possessive(name)} overall figures: {num(map.x.overall, map.x.digits)} {map.x.label.toLowerCase()} and {num(map.y.overall, map.y.digits)} {map.y.label.toLowerCase()}.
           </p>
@@ -114,7 +154,7 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
             <span className="text-right">{map.y.label}</span>
           </div>
           <ul>
-            {map.points.map((p) => (
+            {view.points.map((p) => (
               <li key={p.key} className="border-t border-line first:border-t-0">
                 <button
                   type="button"
@@ -143,9 +183,9 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
               </li>
             ))}
           </ul>
-          {map.missing.length ? (
+          {view.missing.length ? (
             <p className="border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
-              Not on the map, because {name} {discipline === "batting" ? "has not got out there" : "has no wicket there"}: {map.missing.join(", ")}.
+              Not on the map, because {name} {discipline === "batting" ? "has not got out there" : "has no wicket there"}: {view.missing.join(", ")}.
             </p>
           ) : null}
         </div>

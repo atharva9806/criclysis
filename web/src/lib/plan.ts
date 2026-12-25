@@ -67,11 +67,13 @@ export type PlanBar = { key: string; label: string; balls: number; values: Recor
 export type PlanChart = { key: string; title: string; shape: "bars" | "columns"; rows: PlanBar[] };
 
 export type MapPoint = { key: string; n: number; label: string; balls: number; x: number; y: number; zone: "attack" | "avoid" | "mixed" };
+export type MapView = { key: "kind" | "phase"; label: string; points: MapPoint[]; missing: string[] };
 /**
- * Every phase and bowling type (or batter's hand) by scoring rate and by how
- * hard the player is to get out (or how often they take wickets).
+ * The splits by scoring rate and by how hard the player is to get out (or how
+ * often they take wickets). Phases and bowling types are separate views: the
+ * death overs' scoring rate would squeeze the bowling types into one spot.
  */
-export type PlanMap = { x: PlanMetric; y: PlanMetric; points: MapPoint[]; missing: string[] };
+export type PlanMap = { x: PlanMetric; y: PlanMetric; views: MapView[] };
 
 export type PlanSide = {
   discipline: "batting" | "bowling";
@@ -196,15 +198,11 @@ export function versusOverall(v: number, m: PlanMetric): -1 | 0 | 1 {
   return v > m.overall === m.higherIsBetter ? 1 : -1;
 }
 
-/** The map needs both overall figures, for its centre, and at least three points to be worth drawing. */
-function toMap(metrics: PlanMetric[], rows: PlanBar[], xKey: string, yKey: string): PlanMap | null {
-  const x = metrics.find((m) => m.key === xKey);
-  const y = metrics.find((m) => m.key === yKey);
-  if (!x || !y || x.overall === null || y.overall === null) return null;
+function toView(key: MapView["key"], label: string, rows: PlanBar[], x: PlanMetric, y: PlanMetric): MapView {
   const points: MapPoint[] = [];
   const missing: string[] = [];
   for (const r of rows) {
-    const [vx, vy] = [r.values[xKey], r.values[yKey]];
+    const [vx, vy] = [r.values[x.key], r.values[y.key]];
     if (vx === null || vy === null) {
       missing.push(r.label);
       continue;
@@ -213,7 +211,16 @@ function toMap(metrics: PlanMetric[], rows: PlanBar[], xKey: string, yKey: strin
     const zone = score.every((s) => s > 0) ? "avoid" : score.every((s) => s < 0) ? "attack" : "mixed";
     points.push({ key: r.key, n: points.length + 1, label: r.label, balls: r.balls, x: vx, y: vy, zone });
   }
-  return points.length >= 3 ? { x, y, points, missing } : null;
+  return { key, label, points, missing };
+}
+
+/** The map needs both overall figures, for its centre, and a view needs at least two points to compare. */
+function toMap(metrics: PlanMetric[], bat: boolean, kinds: PlanBar[], phases: PlanBar[]): PlanMap | null {
+  const x = metrics.find((m) => m.key === (bat ? "strikeRate" : "economy"));
+  const y = metrics.find((m) => m.key === (bat ? "average" : "strikeRate"));
+  if (!x || !y || x.overall === null || y.overall === null) return null;
+  const views = [toView("kind", GROUP_LABEL[bat ? "bowling" : "batter"], kinds, x, y), toView("phase", GROUP_LABEL.overs, phases, x, y)].filter((v) => v.points.length > 1);
+  return views.length ? { x, y, views } : null;
 }
 
 /** One side of the dossier, or null when it has neither a claim nor a split to show. */
@@ -246,7 +253,7 @@ export function planSide(d: PlayerDossier, discipline: "batting" | "bowling", na
       { key: "phase", title: "Through the innings", shape: "columns" as const, rows: phaseBars },
       { key: "kind", title: bat ? "Against each type of bowling" : "Against right- and left-handers", shape: "bars" as const, rows: kindBars },
     ].filter((c) => c.rows.length),
-    map: bat ? toMap(metrics, [...phaseBars, ...kindBars], "strikeRate", "average") : toMap(metrics, [...phaseBars, ...kindBars], "economy", "strikeRate"),
+    map: toMap(metrics, bat !== null, kindBars, phaseBars),
   };
 }
 

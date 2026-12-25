@@ -130,16 +130,25 @@ describe("the threat map", () => {
 
   it("puts better-on-both in the danger zone and worse-on-both in the attack zone", () => {
     const m = plan(dossier({}, { vsType: types, byPhase: [] })).map!;
-    expect(m.points.map((p) => [p.n, p.label, p.zone])).toEqual([
+    expect(m.views.map((v) => v.label)).toEqual(["Type of bowling"]);
+    expect(m.views[0].points.map((p) => [p.n, p.label, p.zone])).toEqual([
       [1, "fast", "avoid"],
       [2, "slow", "attack"],
       [3, "swing", "mixed"],
     ]);
-    expect(m.missing).toEqual(["never"]);
+    expect(m.views[0].missing).toEqual(["never"]);
+  });
+
+  it("keeps the phases in a view of their own", () => {
+    const m = plan(dossier({}, { vsType: types })).map!;
+    expect(m.views.map((v) => [v.key, v.points.map((p) => p.label)])).toEqual([
+      ["kind", ["fast", "slow", "swing"]],
+      ["phase", ["powerplay", "death"]],
+    ]);
   });
 
   it("is left out without a centre or enough points", () => {
-    expect(plan(dossier({}, { vsType: types.slice(0, 2), byPhase: [] })).map).toBeNull();
+    expect(plan(dossier({}, { vsType: types.slice(0, 1), byPhase: [] })).map).toBeNull();
     expect(plan(dossier({}, { attack: [], avoid: [], vsType: types, byPhase: [] })).map).toBeNull();
   });
 });

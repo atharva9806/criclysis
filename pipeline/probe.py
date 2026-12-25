@@ -57,13 +57,15 @@ def probe(formats: Iterable[str],
           head: Callable[..., dict[str, str]] = net.head) -> dict:
     """Ask Cricsheet for each archive's headers.
 
-    Returns ``{"status", "marker", "archives", "error"}``. ``status`` is
+    Returns ``{"status", "marker", "archives", "error"}``, plus ``received``
+    (the header names seen) once every archive has answered. ``status`` is
     ``ok`` (marker set), ``no-validators`` (the server answered without an
     ``ETag`` or ``Last-Modified``), ``unreachable`` or ``blocked`` (robots.txt
     disallows the request). Network trouble never raises: the workflow treats
     an unanswered probe as "nothing to decide this hour".
     """
     archives: dict[str, dict[str, str | None]] = {}
+    received: set[str] = set()
     for fmt in formats:
         url = archive_url(fmt)
         try:
@@ -73,6 +75,9 @@ def probe(formats: Iterable[str],
         except net.FetchError as exc:
             return {"status": "unreachable", "marker": None, "archives": archives, "error": str(exc)}
         archives[ALL_FORMATS[fmt]["archive"]] = {f: headers.get(f) for f in FIELDS}
+        received.update(headers)
     m = marker(archives)
+    # The names (not values) of every header received, so a run's log shows
+    # what the server does send when it sends none of FIELDS.
     return {"status": "ok" if m else "no-validators", "marker": m,
-            "archives": archives, "error": None}
+            "archives": archives, "error": None, "received": sorted(received)}

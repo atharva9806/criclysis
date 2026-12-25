@@ -145,6 +145,8 @@ def cmd_probe(args) -> int:
                     f" ({result['error']})" if result["error"] else "")
     for name, fields in result["archives"].items():
         log.info("  %s: %s", name, ", ".join(f"{k}={v}" for k, v in fields.items()))
+    if result.get("received"):
+        log.info("  headers received: %s", ", ".join(result["received"]))
     return 0
 
 

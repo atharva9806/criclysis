@@ -13,8 +13,9 @@ real ball-by-ball data.
 3. **Live tracking without any API.**
    - No live-score API, no API keys and no paid plans, ever.
    - "Live" means two things:
-     (a) a scheduled GitHub Action downloads Cricsheet's public daily files and
-     refreshes the database, so new internationals appear within about a day;
+     (a) a scheduled GitHub Action downloads Cricsheet's public files every 6
+     hours and refreshes the database, so new internationals appear within
+     hours of Cricsheet publishing them;
      (b) a replay engine plays real historical matches ball by ball, with
      win probability, projected and par scores, matchup cards and player
      strengths and weaknesses.
@@ -47,7 +48,7 @@ real ball-by-ball data.
 | `fixtures/` | Committed builds for local work and CI: `data-out/` (110 men's matches, v2) and `data-out-v1/` (older men's sample for importer tests) |
 | `scripts/ci/` | CI helpers: refresh plan, smoke test and routes, log redaction, build-volume summary, and their tests |
 | `docs/` | `ARCHITECTURE.md` (design and output contract), `DATA_SOURCES.md` (sources, licences, coverage), `WINPROB.md` (win-probability method and validation), `OPERATIONS.md` (setup, refresh, recovery, local development), `screenshots/` |
-| `.github/workflows/` | CI (`ci.yml`), plus the daily data refresh (`refresh.yml`) |
+| `.github/workflows/` | CI (`ci.yml`), plus the data refresh every 6 hours (`refresh.yml`) |
 
 ## Working conventions
 

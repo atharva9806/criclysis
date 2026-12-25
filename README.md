@@ -6,21 +6,22 @@ from open ball-by-ball data.**
 Criclysis turns [Cricsheet](https://cricsheet.org)'s public ball-by-ball
 records into team records, player strengths and weaknesses measured against
 comparable players, and replays of real matches with a validated
-win-probability model. A GitHub Action rebuilds everything from Cricsheet
-every day, so new internationals appear within about a day. "Live" here means
-that daily refresh plus a replay engine; there is no live-score API, no API
+win-probability model. A GitHub Action checks Cricsheet every 6 hours and
+rebuilds everything when it has new matches, so a match appears within hours
+of Cricsheet publishing it. "Live" here means that refresh plus a replay
+engine; there is no live-score API, no API
 key and no paid service.
 
 **Live site: [criclysis.vercel.app](https://criclysis.vercel.app)**
 
-As of the 9 Nov 2026 build (refreshed daily): **10,009 matches**, **5,329
+As of the 9 Nov 2026 build: **10,009 matches**, **5,329
 player profiles**, **201 teams** and **382 venues**, with data through
 2 Nov 2026.
 
 ## Screenshots
 
 > Taken from the live site on 24 Dec 2026, on the full dataset (data through
-> 21 Dec 2026). The numbers on the site move as the daily refresh adds matches.
+> 21 Dec 2026). The numbers on the site move as the refresh adds matches.
 > Player photos come from Wikimedia Commons and carry their credit on the site.
 
 | | |
@@ -70,7 +71,8 @@ balls or taken 5 wickets, in at least one format.
 
 ### 3. "Live" without an API
 
-- **Daily refresh.** At 04:23 UTC a GitHub Action downloads Cricsheet's
+- **Refresh every 6 hours.** Four times a day (from 00:23 UTC, though GitHub
+  often starts scheduled runs late) a GitHub Action downloads Cricsheet's
   archives, rebuilds the dataset, checks it and imports it. If Cricsheet's
   files haven't changed, the build and import are skipped.
 - **Replay engine.** Every one of the 10,009 matches can be replayed ball by
@@ -108,8 +110,8 @@ How the models work, and how well: [docs/WINPROB.md](docs/WINPROB.md).
 
 ```mermaid
 flowchart LR
-    A["Cricsheet<br/>ball-by-ball JSON<br/>(CC BY 4.0)"] -->|"daily, 04:23 UTC"| B
-    subgraph B["GitHub Actions: daily refresh"]
+    A["Cricsheet<br/>ball-by-ball JSON<br/>(CC BY 4.0)"] -->|"every 6 hours"| B
+    subgraph B["GitHub Actions: data refresh"]
         direction TB
         B1["Python pipeline (standard library only):<br/>fetch and build"] --> B2["Fit the four<br/>win-probability models"]
         B2 --> B3["Export replays"]
@@ -145,11 +147,11 @@ The design and its trade-offs are in
 | Styling and charts | Tailwind CSS 4.1.17, Recharts 3.10 |
 | Database | PostgreSQL (Neon free tier in production, 16 in CI), Drizzle ORM 0.45.2, drizzle-kit 0.31.10, node-postgres 8.20.0 |
 | Tests and lint | Vitest 3.2, ESLint 9.39.4, Python `unittest` |
-| Hosting and CI | Vercel (web), Neon (database), GitHub Actions (CI and daily refresh), Node.js 22 |
+| Hosting and CI | Vercel (web), Neon (database), GitHub Actions (CI and the data refresh), Node.js 22 |
 
 ## Validation
 
-As of the 9 Nov 2026 build (GitHub Actions run 42620030605; refreshed daily):
+As of the 9 Nov 2026 build (GitHub Actions run 42620030605):
 
 | Check | Result |
 |---|---|
@@ -179,7 +181,7 @@ first-innings scores and calibration: [docs/WINPROB.md](docs/WINPROB.md).
   which period it covers.
 - **Players are keyed by Cricsheet's person id,** never by name, so two
   players who share a name stay separate.
-- **Replay checks.** Every daily build checks every replay's innings totals,
+- **Replay checks.** Every refresh build checks every replay's innings totals,
   wickets, extras and bowler figures against the statistics, in Python and in
   TypeScript, before importing.
 - **Parity test.** The win-probability code runs in Python (fitting) and
@@ -230,7 +232,7 @@ access to cricsheet.org.
 | `data/` | Bowling-style reference files; generated output goes to `data/out/` (not committed) |
 | `scripts/ci/` | Refresh plan, smoke test, log redaction and build-size summary |
 | `docs/` | [Architecture](docs/ARCHITECTURE.md), [data sources](docs/DATA_SOURCES.md), [win probability](docs/WINPROB.md), [operations](docs/OPERATIONS.md) |
-| `.github/workflows/` | `ci.yml` and the daily `refresh.yml` |
+| `.github/workflows/` | `ci.yml` and the data refresh, `refresh.yml` |
 
 ## Testing and CI
 
@@ -246,7 +248,7 @@ Every pull request and push to `main` runs four jobs (`.github/workflows/ci.yml`
    starts the production server, requests every page and API route, and
    checks that `/api/revalidate` rejects a wrong secret.
 
-The daily refresh (`.github/workflows/refresh.yml`) adds the checks that need
+The data refresh (`.github/workflows/refresh.yml`) adds the checks that need
 the full corpus: the replay checks and the golden test. How it runs, and what
 to do when it fails: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 

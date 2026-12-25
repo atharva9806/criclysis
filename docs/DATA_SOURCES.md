@@ -2,7 +2,7 @@
 
 This file records where every field on Criclysis comes from, under what
 licence, and what the data does *not* cover. Counts are from the 9 Nov 2026
-build (GitHub Actions run 42620030605); the data is refreshed daily.
+build (GitHub Actions run 42620030605); the data is refreshed every 6 hours.
 
 In short:
 
@@ -41,7 +41,7 @@ Every delivery on the site comes from [Cricsheet](https://cricsheet.org).
 
 ### Coverage: read this before trusting a career total
 
-As of the 9 Nov 2026 build (refreshed daily): 10,009 matches, 201 teams and
+As of the 9 Nov 2026 build: 10,009 matches, 201 teams and
 382 venues, with data through 2 Nov 2026.
 
 | formatKey | Matches | Deliveries | Players | Venues | First match | Last match |
@@ -75,7 +75,7 @@ file), never by name. Two cricketers who share a name stay separate.
 `pipeline/sources/cricsheet.py` lists one fallback mirror in `MIRRORS`: GitHub
 Release copies of the men's archives. It is not used, for three reasons:
 
-- The daily refresh passes `--no-mirror`, so it downloads from cricsheet.org
+- The data refresh passes `--no-mirror`, so it downloads from cricsheet.org
   only.
 - The mirror is incomplete. It has no women's archives, no Afghanistan
   matches, and its latest match is 2026-06-28 (`docs/ARCHITECTURE.md` §7 R2).
@@ -150,7 +150,7 @@ The Method page shows the same per-format count from the current build.
 ## 3. Player photos: Wikidata and Wikimedia Commons
 
 Photos are optional decoration on the player page, never data. `build
---photos` (`pipeline/photos.py`), which the daily refresh runs, finds them by
+--photos` (`pipeline/photos.py`), which the data refresh runs, finds them by
 id only:
 
 1. Cricsheet's people register gives each player's ESPNcricinfo ids

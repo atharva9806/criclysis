@@ -1,8 +1,12 @@
-name: Daily data refresh
+name: Data refresh
 
 # Live tracking without any API (CLAUDE.md; docs/ARCHITECTURE.md §3.1).
-# Once a day this workflow downloads Cricsheet's public archives from
+# Every 6 hours this workflow downloads Cricsheet's public archives from
 # cricsheet.org, rebuilds data/out with the pipeline and upserts it into Neon.
+# Most runs find the archives unchanged and stop after the fingerprint check,
+# without building or importing. (A cheaper headers-only check was tried:
+# cricsheet.org sends no ETag, Last-Modified or Content-Length for the
+# archives, so there is nothing to compare without downloading them.)
 # There is no live-score API, no scraping, no key and no paid service. The
 # pipeline checks robots.txt before it downloads anything.
 #
@@ -26,19 +30,21 @@ name: Daily data refresh
 # dropped by a later dispatch or migrations push, and a waiting migrate run by
 # a later refresh. Nothing is lost: the refresh runs `db:migrate` (idempotent)
 # whenever imports are allowed, even when the archives are unchanged, and the
-# next day's run, or a manual "Run workflow", picks up the data.
+# next scheduled run, or a manual "Run workflow", picks up the data.
 #
 # Inactivity (§7 R6): GitHub automatically disables scheduled workflows in a
 # public repository after 60 days without repository activity. The site then
 # keeps serving its last import, /api/health reports `stale` once the data is
 # more than 72 hours old, and the "data as of" date stops moving. To resume,
-# open Actions > Daily data refresh, choose "Enable workflow", then
+# open Actions > Data refresh, choose "Enable workflow", then
 # "Run workflow" once to catch up. workflow_dispatch also runs a refresh at
 # any time.
 
 on:
   schedule:
-    - cron: "23 4 * * *" # 04:23 UTC every day
+    # 00:23, 06:23, 12:23 and 18:23 UTC. GitHub often starts scheduled runs
+    # late, or skips one when busy.
+    - cron: "23 */6 * * *"
   workflow_dispatch:
     inputs:
       force:

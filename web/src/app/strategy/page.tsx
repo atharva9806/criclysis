@@ -1,33 +1,19 @@
 import Link from "next/link";
-import type { SplitRow, TraitRow } from "@/lib/contract/db";
+import type { CareerRow, PlayerDossier, PlayerHeader, SplitRow, TraitRow } from "@/lib/contract/db";
+import type { FormatKey } from "@/lib/contract/pipeline";
 import { plainClaim } from "@/lib/claims";
-import { buildMatchupPlan, buildPlayerDossier, getDatasetMeta, listPlayers, listTeams } from "@/lib/data";
+import { buildMatchupPlan, buildPlayerDossier, getDatasetMeta, getPlayerHeader, listPlayers, listTeams } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
 import { FORMAT_LABEL, formatKeyLabel, int, planUnavailable, plural, splitLabel, type LabelContext } from "@/lib/format";
+import { displayName, possessive, shortName } from "@/lib/names";
 import { fmtParam, qs, str, type SearchParams } from "@/lib/params";
-import { MatchGrid, Muted, PageHeader, Section, Select, SplitTable } from "@/components/data";
-
-function Evidence({ title, claims, empty }: { title: string; claims: TraitRow[]; empty: string }) {
-  return (
-    <div className="card p-5">
-      <h3 className="sub-title">{title}</h3>
-      {claims.length ? (
-        <ul className="mt-3 space-y-3 text-sm">
-          {claims.map((c) => (
-            <li key={`${c.kind}-${c.rank}`}>
-              <p>{plainClaim(c)}</p>
-              <p className="text-xs text-muted">
-                Based on {plural(c.balls, "ball")} · {c.confidence} confidence
-              </p>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-3 text-sm text-muted">{empty}</p>
-      )}
-    </div>
-  );
-}
+import { bannerStats, mainSide, planSide } from "@/lib/plan";
+import { teamMark } from "@/lib/teams/flags";
+import { Flag } from "@/components/broadcast/Flag";
+import { TeamBand } from "@/components/broadcast/TeamBand";
+import { FormatTabs, MatchGrid, Muted, PageHeader, Section, Select, SplitTable } from "@/components/data";
+import { PlayerPhoto } from "@/components/PlayerPhoto";
+import PlayerPlan from "@/components/strategy/PlayerPlan";
 
 function KeyPlayers({ title, f, players }: { title: string; f: string; players: { playerId: string; name: string; slug: string | null; stat: string; traits: TraitRow[] }[] }) {
   return (
@@ -44,7 +30,7 @@ function KeyPlayers({ title, f, players }: { title: string; f: string; players: 
               )}
               <span className="text-muted"> · {p.stat}</span>
               {p.traits.map((t) => (
-                <p key={t.rank} className="mt-1 text-xs text-muted">{plainClaim(t)}</p>
+                <p key={t.rank} className="mt-1 text-xs text-muted">{plainClaim(t, shortName(p.name))}</p>
               ))}
             </li>
           ))}
@@ -68,13 +54,57 @@ export default async function StrategyPage({ searchParams }: { searchParams: Pro
       <PageHeader
         eyebrow="Strategy"
         title="Game plans from the record."
-        sub="Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."
+        // With a player chosen, the plan comes first; its own "How this plan is made" says the same.
+        sub={mode === "player" && str(sp.p) ? undefined : "Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."}
       />
       <nav className="segmented" aria-label="Mode">
         <Link href="/strategy?mode=player" aria-current={mode === "player" ? "true" : undefined}>Plan for a player</Link>
         <Link href="/strategy?mode=team" aria-current={mode === "team" ? "true" : undefined}>Plan for a match</Link>
       </nav>
       {mode === "player" ? <PlayerMode p={str(sp.p)} fmt={fmt} meta={meta} /> : <TeamMode team={str(sp.team)} opp={str(sp.opp)} fmt={fmt} minMatches={meta?.thresholds.teamMinMatches ?? 5} />}
+    </div>
+  );
+}
+
+/** Who the plan is for: the photo, the name, the format switch and a line of career numbers, on the team's colours. */
+function PlanBanner({ player, name, formatKey, careers, career, side }: { player: PlayerHeader; name: string; formatKey: FormatKey; careers: CareerRow[]; career: CareerRow | null; side: "batting" | "bowling" }) {
+  const team = player.teams.join(", ") || player.country;
+  const mark = teamMark(player.teams[0] ?? player.country ?? null);
+  const f = fmtOfKey(formatKey);
+  return (
+    <div className="mt-8 overflow-hidden rounded-panel">
+      <TeamBand mark={mark} label={`${name}, ${team ?? "team not recorded"}`}>
+        <div className="flex items-start gap-4 sm:gap-7">
+          <PlayerPhoto photo={player.photo} name={name} team={team} size="lg" tone="inherit" avatar={{ background: mark.deep, color: mark.on }} className="rise [&_img]:border-transparent" />
+          <div className="min-w-0 flex-1">
+            <p className="rise flex flex-wrap items-center gap-x-2.5 gap-y-1 font-display text-sm font-bold uppercase tracking-[0.08em]">
+              <Flag mark={mark} size="md" />
+              <span>{team ?? "Team not recorded"}</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatKeyLabel(formatKey)}</span>
+            </p>
+            <h2 className="rise rise-1 mt-2 font-display text-title text-balance break-words uppercase">{name}</h2>
+            <p className="rise rise-2 mt-2 text-sm">
+              <Link href={`/players/${player.slug}${qs({ f })}`} className="font-semibold underline underline-offset-4">
+                Full profile <span aria-hidden="true">→</span>
+              </Link>
+            </p>
+          </div>
+        </div>
+        <dl className="rise rise-2 mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10">
+          {bannerStats(career, side).map((x) => (
+            <div key={x.label}>
+              <dt className="font-display text-xs font-semibold uppercase tracking-[0.08em]">{x.label}</dt>
+              <dd className="score mt-1 text-[2rem]">{x.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {careers.length > 1 ? (
+          <div className="rise rise-3 theme-dark mt-6">
+            <FormatTabs formats={careers.map((c) => c.format)} active={f} href={(x) => `/strategy${qs({ mode: "player", p: player.slug, f: x })}`} label="Format of this plan" />
+          </div>
+        ) : null}
+      </TeamBand>
     </div>
   );
 }
@@ -90,11 +120,6 @@ async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnType<typeo
       dossier = await buildPlayerDossier(slug, fmt);
     } else suggestions = found.rows;
   }
-  const f = dossier ? fmtOfKey(dossier.formatKey) : null;
-  const ctx: LabelContext = { bowlingTypes: meta?.bowlingTypes ?? {}, phases: f ? (meta?.phases[f] ?? []) : [] };
-  const lab = (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, ctx);
-  const batEmpty = `Not enough balls yet: a record is shown once they have faced ${meta?.thresholds.minBallsSplit ?? 60} balls.`;
-  const bowlEmpty = `Not enough balls yet: a record is shown once they have bowled ${meta?.thresholds.minBallsBowledSplit ?? 90} balls.`;
 
   return (
     <>
@@ -102,14 +127,14 @@ async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnType<typeo
         <input type="hidden" name="mode" value="player" />
         <label className="field col-span-2 min-w-56 flex-1">
           Player
-          <input name="p" defaultValue={slug ?? ""} placeholder="Name or profile id" className="input" />
+          <input name="p" defaultValue={dossier ? displayName(dossier.player.name, dossier.player.fullName) : (slug ?? "")} placeholder="Name, e.g. Virat Kohli" className="input" />
         </label>
         <Select name="f" label="Format" value={fmt} options={[["", "Main format"], ["test", "Test"], ["odi", "ODI"], ["t20i", "T20I"]]} />
         <button type="submit" className="btn-primary col-span-2 md:col-span-1">Show the plan</button>
       </form>
 
       {!slug ? (
-        <div className="mt-6"><Muted>Pick a player to see how to bowl to them and how to bat against them, based on their record.</Muted></div>
+        <div className="mt-6"><Muted>Pick a player to see where to attack them and where to be careful, based on their record.</Muted></div>
       ) : !dossier ? (
         <div className="mt-6">
           {suggestions.length ? (
@@ -129,43 +154,83 @@ async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnType<typeo
           )}
         </div>
       ) : (
-        <>
-          <Section title={`${dossier.player.name}, ${formatKeyLabel(dossier.formatKey)}`} sub={<Link href={`/players/${dossier.player.slug}${qs({ f })}`} className="link">Full profile →</Link>}>
-            <p className="mb-4 max-w-3xl text-sm text-muted">
-              How to read this: a strength or weakness is a situation where the player does much better or much worse than their own
-              normal, by more than most comparable players do. Each one needs enough balls behind it before it is shown.
-            </p>
-            {dossier.batting ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <Evidence title="When they bat: where to attack them" claims={dossier.batting.attack} empty="No clear batting weakness in this format: none has enough balls behind it and a big enough difference." />
-                <Evidence title="When they bat: what to avoid" claims={dossier.batting.avoid} empty="No clear batting strength in this format: none has enough balls behind it and a big enough difference." />
-              </div>
-            ) : null}
-            {dossier.bowling ? (
-              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                <Evidence title="When they bowl: where to score off them" claims={dossier.bowling.weaknesses} empty="No clear bowling weakness in this format: none has enough balls behind it and a big enough difference." />
-                <Evidence title="When they bowl: where to be careful" claims={dossier.bowling.strengths} empty="No clear bowling strength in this format: none has enough balls behind it and a big enough difference." />
-              </div>
-            ) : null}
-          </Section>
-          {dossier.batting ? (
-            <Section title="Their batting record against each type of bowling, and in each part of the innings">
-              <div className="space-y-6">
-                <SplitTable rows={dossier.batting.vsType} label={lab} subjectHeader="Bowling type" empty={batEmpty} />
-                <SplitTable rows={dossier.batting.byPhase} label={lab} caption="Batting: phase" subjectHeader="Phase" empty={batEmpty} />
-              </div>
-            </Section>
-          ) : null}
-          {dossier.bowling ? (
-            <Section title="Their bowling record against right- and left-handed batters, and in each part of the innings">
-              <div className="space-y-6">
-                <SplitTable rows={dossier.bowling.byHand} label={lab} subjectHeader="Batter" empty={bowlEmpty} />
-                <SplitTable rows={dossier.bowling.byPhase} label={lab} caption="Bowling: phase" subjectHeader="Phase" empty={bowlEmpty} />
-              </div>
-            </Section>
-          ) : null}
-        </>
+        <Plan dossier={dossier} meta={meta} />
       )}
+    </>
+  );
+}
+
+async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<ReturnType<typeof getDatasetMeta>> }) {
+  const { player, career } = dossier;
+  const header = await getPlayerHeader(player.slug);
+  const phases = meta?.phases[fmtOfKey(dossier.formatKey)] ?? [];
+  const ctx: LabelContext = { bowlingTypes: meta?.bowlingTypes ?? {}, phases };
+  const lab = (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, ctx);
+  const name = shortName(player.name);
+  const title = displayName(player.name, player.fullName);
+  const order = phases.map((x) => x.key);
+  const batting = planSide(dossier, "batting", name, lab, order);
+  const bowling = planSide(dossier, "bowling", name, lab, order);
+  const sides = [batting, bowling].filter((s) => s !== null);
+  const start = mainSide(career, batting, bowling);
+  const inFormat = `in ${formatKeyLabel(dossier.formatKey).replace(/^[MW]/, (c) => c.toLowerCase())}s`;
+  const batEmpty = `Not enough balls yet: a record is shown once ${name} has faced ${meta?.thresholds.minBallsSplit ?? 60} balls.`;
+  const bowlEmpty = `Not enough balls yet: a record is shown once ${name} has bowled ${meta?.thresholds.minBallsBowledSplit ?? 90} balls.`;
+  const missing = !sides.length
+    ? `${title} has not batted or bowled enough ${inFormat} for a plan yet.`
+    : dossier.batting && !batting
+      ? `${name} has not faced enough balls ${inFormat} for a batting plan.`
+      : dossier.bowling && !bowling
+        ? `${name} has not bowled enough ${inFormat} for a bowling plan.`
+        : null;
+
+  return (
+    <>
+      <PlanBanner player={player} name={title} formatKey={dossier.formatKey} careers={header?.careers ?? []} career={career} side={start} />
+      {sides.length ? (
+        <PlayerPlan
+          key={`${player.slug}-${dossier.formatKey}`}
+          sides={sides}
+          start={start}
+          name={name}
+          fullTitle={title}
+          tables={{
+            batting: dossier.batting ? (
+              <>
+                <SplitTable rows={dossier.batting.byPhase} label={lab} caption={`${title} batting, by part of the innings`} subjectHeader="Part of the innings" empty={batEmpty} />
+                <SplitTable rows={dossier.batting.vsType} label={lab} caption={`${title} batting, by type of bowling`} subjectHeader="Bowling type" empty={batEmpty} />
+              </>
+            ) : undefined,
+            bowling: dossier.bowling ? (
+              <>
+                <SplitTable rows={dossier.bowling.byPhase} label={lab} caption={`${title} bowling, by part of the innings`} subjectHeader="Part of the innings" empty={bowlEmpty} />
+                <SplitTable rows={dossier.bowling.byHand} label={lab} caption={`${title} bowling, by the batter's hand`} subjectHeader="Batter" empty={bowlEmpty} />
+              </>
+            ) : undefined,
+          }}
+        />
+      ) : null}
+      {missing ? <div className="mt-6"><Muted>{missing}</Muted></div> : null}
+      {sides.length ? (
+        <details className="card mt-12 p-5 text-sm leading-relaxed">
+          <summary className="font-semibold">How this plan is made</summary>
+          <div className="mt-3 max-w-3xl space-y-3 text-muted">
+            <p>
+              A situation is listed only when {name} does much better or much worse there than {possessive(name)} own overall figure, by more
+              than most comparable players do, and with enough balls behind it. Every number comes from past matches. None of it is a
+              prediction.
+            </p>
+            <p>
+              “The plan in brief” leads with the strongest situation a captain can choose: the overs, or the type of bowler or batter. It leaves
+              out any situation that cuts both ways, such as one where a batter scores faster but also gets out more.
+            </p>
+            <p>
+              Runs per dismissal here counts only the times {name} got out while facing the ball, so it can differ a little from the batting
+              average on the profile page. <Link href="/method" className="link">More on the method</Link>
+            </p>
+          </div>
+        </details>
+      ) : null}
     </>
   );
 }

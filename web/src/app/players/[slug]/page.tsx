@@ -7,6 +7,7 @@ import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract
 import { getDatasetMeta, getPlayerHeader, getPlayerProfile } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
 import { DASH, FORMAT_LABEL, capitalise, date, formatKeyLabel, genderWord, int, num, plural, splitLabel, type LabelContext } from "@/lib/format";
+import { shortName } from "@/lib/names";
 import { fmtParam, qs, type SearchParams } from "@/lib/params";
 import { teamMark } from "@/lib/teams/flags";
 import { teamVars } from "@/lib/teams/colors";
@@ -143,7 +144,7 @@ function PercentileBar({ value, good }: { value: number; good: boolean }) {
   );
 }
 
-function Claims({ title, claims, kind, empty }: { title: string; claims: TraitRow[]; kind: "strength" | "weakness"; empty: string }) {
+function Claims({ title, claims, kind, empty, who }: { title: string; claims: TraitRow[]; kind: "strength" | "weakness"; empty: string; who: string }) {
   const good = kind === "strength";
   return (
     <div>
@@ -194,7 +195,7 @@ function Claims({ title, claims, kind, empty }: { title: string; claims: TraitRo
                   <span>100</span>
                 </p>
               </div>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{plainClaim(t)}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{plainClaim(t, who)}</p>
               <p className="mt-3 flex flex-wrap gap-1.5">
                 <Badge>{plural(t.balls, "ball")}</Badge>
                 <Badge>{capitalise(t.confidence)} confidence</Badge>
@@ -298,8 +299,8 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
             </Link>
           </p>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Claims title="Strengths" kind="strength" claims={p.strengths} empty="None in this format: no split clears the sample and percentile thresholds." />
-            <Claims title="Weaknesses" kind="weakness" claims={p.weaknesses} empty="None in this format: no split clears the sample and percentile thresholds." />
+            <Claims who={shortName(p.player.name)} title="Strengths" kind="strength" claims={p.strengths} empty="None in this format: no split clears the sample and percentile thresholds." />
+            <Claims who={shortName(p.player.name)} title="Weaknesses" kind="weakness" claims={p.weaknesses} empty="None in this format: no split clears the sample and percentile thresholds." />
           </div>
         </Section>
 

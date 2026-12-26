@@ -30,7 +30,7 @@ function allowed(agent: string, path: string): boolean {
 
 describe("robots.txt", () => {
   it("lets search engines crawl the canonical pages", () => {
-    for (const path of ["/", "/teams", "/teams/india-m", "/teams/india-m/vs/australia-m", "/players", "/players/v-kohli-ba607b88", "/matches", "/matches/1384439", "/live", "/method"]) {
+    for (const path of ["/", "/teams", "/teams/india-m", "/teams/india-m/vs/australia-m", "/players", "/players/v-kohli-ba607b88", "/matches", "/matches/1384439", "/live", "/method", "/fact-check"]) {
       expect(allowed("Googlebot", path), path).toBe(true);
     }
   });

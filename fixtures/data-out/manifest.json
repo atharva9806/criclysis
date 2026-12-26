@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "buildId": "2026-06-29T16:35:48+00:00-local",
-  "generated": "2026-06-29T16:35:48+00:00",
-  "fingerprint": "sha256:181590c4525c1e21cf308f73389f0a3dc7b57b96b60913bc6880906673998907",
-  "playerCount": 156,
+  "buildId": "2026-12-21T23:45:14+00:00-local",
+  "generated": "2026-12-21T23:45:14+00:00",
+  "fingerprint": "sha256:7b75d53ee9407d30f5302f9418f89e3d388e3e55437bd22783e0773dab411c16",
+  "playerCount": 163,
   "matchCount": 110,
   "formats": {
     "test-m": {
@@ -16,12 +16,12 @@
       "balls_per_innings": null,
       "white_ball": false,
       "matches": 20,
-      "deliveries": 35560,
-      "players": 106,
-      "venues": 13,
+      "deliveries": 37057,
+      "players": 117,
+      "venues": 17,
       "bowlersMissingStyle": 0,
       "firstDate": "2006-08-17",
-      "lastDate": "2026-01-04"
+      "lastDate": "2026-12-17"
     },
     "odi-m": {
       "formatKey": "odi-m",
@@ -33,12 +33,12 @@
       "balls_per_innings": 300,
       "white_ball": true,
       "matches": 40,
-      "deliveries": 20928,
-      "players": 130,
-      "venues": 31,
+      "deliveries": 21012,
+      "players": 139,
+      "venues": 29,
       "bowlersMissingStyle": 1,
       "firstDate": "2019-07-14",
-      "lastDate": "2025-12-06"
+      "lastDate": "2026-11-18"
     },
     "t20i-m": {
       "formatKey": "t20i-m",
@@ -50,12 +50,12 @@
       "balls_per_innings": 120,
       "white_ball": true,
       "matches": 50,
-      "deliveries": 11230,
-      "players": 142,
-      "venues": 34,
-      "bowlersMissingStyle": 1,
-      "firstDate": "2022-09-28",
-      "lastDate": "2026-03-05"
+      "deliveries": 11112,
+      "players": 141,
+      "venues": 35,
+      "bowlersMissingStyle": 2,
+      "firstDate": "2023-09-03",
+      "lastDate": "2026-12-02"
     }
   },
   "phases": {
@@ -220,7 +220,12 @@
       {
         "id": "playermeta",
         "used": true,
-        "note": "Bowling styles and batting hands from data/player_styles.csv and data/styles.csv, joined by Cricsheet id, or by name only where the name is unique, on one row, and the row's country is a team the player played for"
+        "note": "Bowling styles and batting hands from data/player_styles.csv and data/styles.csv, joined by Cricsheet id through Cricsheet's people register, or by name only where the name is unique, on one row, and the row's country is a team the player played for"
+      },
+      {
+        "id": "wikipedia",
+        "used": true,
+        "note": "Career records of 162 players from their English Wikipedia infoboxes (CC BY-SA 4.0), found through Wikidata's ESPNcricinfo player id (P2697) and compared with the ball-by-ball figures; shown only where they cover more matches and contradict nothing"
       },
       {
         "id": "fixture",
@@ -229,24 +234,202 @@
       }
     ],
     "enrichment": {
-      "players": 5335,
-      "register": false,
-      "resolvedById": 0,
-      "resolvedByName": 4396,
-      "rejected": 176,
-      "rejectedAmbiguousName": 83,
-      "rejectedDuplicateRows": 1,
-      "rejectedCountryMismatch": 92,
-      "withStyle": 3738,
-      "withHand": 4392
+      "players": 8501,
+      "register": true,
+      "resolvedById": 6729,
+      "resolvedByName": 66,
+      "rejected": 1,
+      "rejectedAmbiguousName": 1,
+      "rejectedDuplicateRows": 0,
+      "rejectedCountryMismatch": 0,
+      "withStyle": 5659,
+      "withHand": 6788
     },
     "dataset": "live",
     "identity": {
-      "ambiguousNames": 41,
-      "stylesSkippedAmbiguous": 83,
-      "resolvedById": 0,
-      "resolvedByName": 4396,
-      "rejected": 176
+      "ambiguousNames": 68,
+      "stylesSkippedAmbiguous": 1,
+      "resolvedById": 6729,
+      "resolvedByName": 66,
+      "rejected": 1
+    }
+  },
+  "quality": {
+    "records": {
+      "players": 162,
+      "formats": {
+        "odi": {
+          "agrees": 3,
+          "fuller": 84,
+          "only": 56
+        },
+        "t20i": {
+          "agrees": 2,
+          "fuller": 77,
+          "mixed": 1,
+          "only": 45,
+          "unusable": 2
+        },
+        "test": {
+          "agrees": 2,
+          "fuller": 89,
+          "only": 32,
+          "unusable": 3
+        }
+      },
+      "disagreements": [
+        {
+          "slug": "bj-dwarshuis-e1b9f3a9",
+          "name": "BJ Dwarshuis",
+          "gender": "male",
+          "format": "t20i",
+          "status": "mixed",
+          "url": "https://en.wikipedia.org/wiki/Ben_Dwarshuis",
+          "figures": {
+            "balls": [
+              185,
+              354
+            ]
+          },
+          "matches": [
+            10,
+            16
+          ]
+        }
+      ]
+    },
+    "checkedAt": "2026-12-26T09:56:03+00:00",
+    "checks": [
+      {
+        "key": "career",
+        "label": "Career totals equal the sum of the innings",
+        "kind": "arithmetic",
+        "checked": 332,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "years",
+        "label": "Career totals equal the sum of the years",
+        "kind": "arithmetic",
+        "checked": 332,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "rates",
+        "label": "Averages, strike rates and economy rates follow from the totals",
+        "kind": "arithmetic",
+        "checked": 332,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "index",
+        "label": "Player lists show the same figures as the profiles",
+        "kind": "arithmetic",
+        "checked": 332,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "innings",
+        "label": "Every innings belongs to a match on that date against that team",
+        "kind": "arithmetic",
+        "checked": 3047,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "sides",
+        "label": "Players' runs and wickets fit within their match totals",
+        "kind": "arithmetic",
+        "checked": 432,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "teams",
+        "label": "Team records equal a recount of the match list",
+        "kind": "arithmetic",
+        "checked": 14,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "floor",
+        "label": "No career record is lower than our own count",
+        "kind": "arithmetic",
+        "checked": 251,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "results",
+        "label": "Match totals agree with the stated result",
+        "kind": "source",
+        "checked": 98,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "targets",
+        "label": "The target is one more than the first innings",
+        "kind": "source",
+        "checked": 79,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "records",
+        "label": "Career tables on Wikipedia were read in full",
+        "kind": "records",
+        "checked": 396,
+        "failed": 2,
+        "examples": [
+          {
+            "detail": "no bowlAvg, fiveWickets, bestWickets",
+            "slug": "nithish-kumar-reddy-aad0c365",
+            "name": "Nithish Kumar Reddy",
+            "format": "odi"
+          },
+          {
+            "detail": "no hundreds, fifties",
+            "slug": "m-beardman-b5a12740",
+            "name": "M Beardman",
+            "format": "odi"
+          }
+        ]
+      }
+    ],
+    "coverage": {
+      "odi-m": {
+        "held": 40,
+        "official": 875,
+        "firstNumber": 4192,
+        "lastNumber": 5066,
+        "firstDate": "2019-07-14",
+        "lastDate": "2026-11-18",
+        "unnumbered": 0
+      },
+      "t20i-m": {
+        "held": 50,
+        "official": 2010,
+        "firstNumber": 2230,
+        "lastNumber": 4239,
+        "firstDate": "2023-09-03",
+        "lastDate": "2026-12-02",
+        "unnumbered": 0
+      },
+      "test-m": {
+        "held": 20,
+        "official": 839,
+        "firstNumber": 1814,
+        "lastNumber": 2652,
+        "firstDate": "2006-08-17",
+        "lastDate": "2026-12-17",
+        "unnumbered": 0
+      }
     }
   }
 }

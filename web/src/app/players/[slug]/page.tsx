@@ -6,7 +6,7 @@ import type { CareerRow, DismissalRow, InningsRow, SplitRow, TraitRow } from "@/
 import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
 import { getDatasetMeta, getPlayerHeader, getPlayerProfile } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
-import { leadDiscipline, type Discipline } from "@/lib/career";
+import { leadDiscipline, withFullRecord, type Discipline, type FullCareerRow } from "@/lib/career";
 import { DASH, FORMAT_LABEL, capitalise, date, formatKeyLabel, genderWord, int, num, plural, splitLabel, type LabelContext } from "@/lib/format";
 import { batRates, bowlRates, oversNotation } from "@/lib/metrics";
 import { shortName } from "@/lib/names";
@@ -48,6 +48,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 const overs = (balls: number | null) => (balls === null ? DASH : oversNotation(balls));
 const hs = (c: CareerRow) => (c.highest === null ? DASH : `${c.highest}${c.highestNotOut ? "*" : ""}`);
+/** A figure that covers only the matches with ball-by-ball data; the note under the tiles says so. */
+const DAGGER = "\u2020";
 
 /** Null when either count is unknown, so a missing figure never reads as 0. */
 const inningsStrikeRate = (i: InningsRow) =>
@@ -56,26 +58,28 @@ const inningsEconomy = (i: InningsRow) =>
   i.runsConceded === null || i.ballsBowled === null ? null : bowlRates({ runs: i.runsConceded, balls: i.ballsBowled, wickets: 0, dots: 0, fours: 0, sixes: 0 }).economy;
 
 /** The headline numbers for one format as scoreboard tiles, each with the sample behind it; the main discipline first. */
-function CareerTiles({ c, fk, lead }: { c: CareerRow; fk: FormatKey; lead: Discipline | null }) {
+function CareerTiles({ c, fk, lead }: { c: FullCareerRow; fk: FormatKey; lead: Discipline | null }) {
   const batted = (c.balls ?? 0) > 0;
   const bowled = (c.bowlBalls ?? 0) > 0;
+  const part = (k: keyof CareerRow) => c.partial?.has(k) ?? false;
+  const mark = (k: keyof CareerRow, v: string) => (part(k) && v !== DASH ? `${v}${DAGGER}` : v);
   const batting: ReactNode[] = [<Stat key="m" label="Matches" value={int(c.matches)} sample={formatKeyLabel(fk)} />];
   const bowling: ReactNode[] = [];
   if (batted) {
     batting.push(
-      <Stat key="r" label="Runs" value={int(c.runs)} sample={`${plural(c.batInnings ?? 0, "innings", "innings")}, ${int(c.notOuts)} not out`} />,
-      <Stat key="a" label="Batting average" value={num(c.batAvg)} sample={`runs per dismissal, ${plural(c.outs ?? 0, "dismissal")}`} />,
-      <Stat key="s" label="Strike rate" value={num(c.batSr)} sample={`runs per 100 balls, ${plural(c.balls ?? 0, "ball")}`} />,
-      <Stat key="h" label="Hundreds / fifties" value={`${int(c.hundreds)} / ${int(c.fifties)}`} sample={`highest score ${hs(c)}`} />,
+      <Stat key="r" label="Runs" value={mark("runs", int(c.runs))} sample={part("batInnings") ? "over the whole career" : `${plural(c.batInnings ?? 0, "innings", "innings")}, ${int(c.notOuts)} not out`} />,
+      <Stat key="a" label="Batting average" value={mark("batAvg", num(c.batAvg))} sample={c.outs === null ? "runs per dismissal" : `runs per dismissal, ${plural(c.outs, "dismissal")}`} />,
+      <Stat key="s" label="Strike rate" value={mark("batSr", num(c.batSr))} sample={`runs per 100 balls, ${plural(c.balls ?? 0, "ball")}`} />,
+      <Stat key="h" label="Hundreds / fifties" value={`${mark("hundreds", int(c.hundreds))} / ${mark("fifties", int(c.fifties))}`} sample={`highest score ${mark("highest", hs(c))}`} />,
     );
   }
   if (bowled) {
     bowling.push(
-      <Stat key="w" label="Wickets" value={int(c.wickets)} sample={`${plural(c.bowlInnings ?? 0, "innings", "innings")} bowled`} />,
-      <Stat key="ba" label="Bowling average" value={num(c.bowlAvg)} sample={`runs per wicket, ${plural(c.wickets ?? 0, "wicket")}`} />,
-      <Stat key="e" label="Economy rate" value={num(c.bowlEcon)} sample={`runs per over, ${plural(c.bowlBalls ?? 0, "ball")}`} />,
-      <Stat key="bs" label="Bowling strike rate" value={num(c.bowlSr, 1)} sample="balls per wicket" />,
-      <Stat key="b" label="Best figures" value={c.best ? `${c.best.wickets}/${c.best.runs}` : DASH} sample={`${plural(c.fiveWkts ?? 0, "five-wicket haul")}`} />,
+      <Stat key="w" label="Wickets" value={mark("wickets", int(c.wickets))} sample={part("bowlInnings") ? "over the whole career" : `${plural(c.bowlInnings ?? 0, "innings", "innings")} bowled`} />,
+      <Stat key="ba" label="Bowling average" value={mark("bowlAvg", num(c.bowlAvg))} sample={`runs per wicket, ${plural(c.wickets ?? 0, "wicket")}`} />,
+      <Stat key="e" label="Economy rate" value={mark("bowlEcon", num(c.bowlEcon))} sample={`runs per over, ${plural(c.bowlBalls ?? 0, "ball")}`} />,
+      <Stat key="bs" label="Bowling strike rate" value={mark("bowlSr", num(c.bowlSr, 1))} sample="balls per wicket" />,
+      <Stat key="b" label="Best figures" value={mark("best", c.best ? `${c.best.wickets}/${c.best.runs}` : DASH)} sample={part("fiveWkts") ? "wickets / runs" : `${plural(c.fiveWkts ?? 0, "five-wicket haul")}`} />,
     );
   }
   const tiles = lead === "bowling" ? [...bowling, ...batting] : [...batting, ...bowling];
@@ -215,7 +219,8 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
   if (!p || !fk) return <Muted>No format has enough data for analysis.</Muted>;
   const ctx: LabelContext = { bowlingTypes: meta?.bowlingTypes ?? {}, phases: meta?.phases[fmt] ?? [] };
   const t = meta?.thresholds;
-  const career = p.careers.find((c) => c.formatKey === fk) ?? null;
+  // Career averages are the whole career's; everything split up below covers the ball-by-ball matches.
+  const career = withFullRecord(p.careers, p.player.record, p.player.gender).find((c) => c.formatKey === fk) ?? null;
   const bat = (d: string) => p.splits.filter((s) => s.discipline === "batting" && s.dimension === d);
   const bowl = (d: string) => p.splits.filter((s) => s.discipline === "bowling" && s.dimension === d);
   const lab = (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, ctx);
@@ -601,7 +606,8 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const side = player.teams[0] ?? player.country ?? null;
   const team = player.teams.join(", ") || player.country;
   const mark = teamMark(side);
-  const career = fk ? (careers.find((c) => c.formatKey === fk) ?? null) : null;
+  const career = fk ? (withFullRecord(careers, player.record, player.gender).find((c) => c.formatKey === fk) ?? null) : null;
+  const held = careers.find((c) => c.formatKey === fk)?.matches ?? null;
   const several = careers.length > 1;
   const facts = [
     player.role,
@@ -686,6 +692,15 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               actions={<FormatTabs formats={careers.map((c) => c.format)} active={fmt} href={(f) => `/players/${slug}${qs({ f })}`} label="Format shown below" />}
             />
             <CareerTiles c={career} fk={fk} lead={leadDiscipline(player.role, [career])} />
+            {career.partial?.size ? (
+              <p className="mt-3 text-sm text-muted">
+                These are full career figures,{" "}
+                <a href="#overall" className="link">
+                  from Wikipedia
+                </a>
+                . Our ball-by-ball data has {int(held)} of the {int(career.matches)} matches: figures marked {DAGGER} and everything below cover only those.
+              </p>
+            ) : null}
           </section>
         ) : null}
 

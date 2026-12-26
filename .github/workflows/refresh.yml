@@ -187,17 +187,45 @@ jobs:
           key: player-photos-v${{ steps.photo-week.outputs.version }}-${{ steps.photo-week.outputs.week }}
           restore-keys: player-photos-v${{ steps.photo-week.outputs.version }}-
 
+      # Career records (§3.1 step 5). The build compares every career with the
+      # player's record on the English Wikipedia (pipeline/records.py), and
+      # the site shows that record where Cricsheet lacks matches. The answers
+      # are cached in .cache/records. The key rotates every day: the first run
+      # of a day starts from the newest earlier cache and asks again only for
+      # articles that may have changed. A Wikipedia outage means cached
+      # records; with nothing cached, the fact check below stops the run.
+      - name: Choose the career-record cache key
+        id: records-day
+        if: steps.check.outputs.unchanged != 'true' && steps.plan.outputs.build_mode == 'genders'
+        run: |
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          echo "version=$(python -c 'from pipeline.records import CACHE_VERSION; print(CACHE_VERSION)')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the career-record cache
+        id: records-cache
+        if: steps.check.outputs.unchanged != 'true' && steps.plan.outputs.build_mode == 'genders'
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/records
+          key: career-records-v${{ steps.records-day.outputs.version }}-${{ steps.records-day.outputs.day }}
+          restore-keys: career-records-v${{ steps.records-day.outputs.version }}-
+
       # §3.1 step 5. The `photos:` lines (counts, licences, and any Wikidata or
       # Commons failure) go to the run summary, failures also as warnings.
       - name: Build men's and women's data
         if: steps.check.outputs.unchanged != 'true' && steps.plan.outputs.build_mode == 'genders'
         run: |
           mkdir -p data
-          python -m pipeline build --genders male female --photos 2>&1 | tee data/build-log.txt
+          python -m pipeline build --genders male female --photos --records 2>&1 | tee data/build-log.txt
           {
             echo "### Player photos"
             grep -E ' photos: ' data/build-log.txt | sed -E 's/^[0-9:]+ +[A-Z]+ +//; s/^/- /' || echo "- No photos: lines in the build log."
+            echo "### Career records against Wikipedia"
+            grep -E ' records: ' data/build-log.txt | sed -E 's/^[0-9:]+ +[A-Z]+ +//; s/^/- /' || echo "- No records: lines in the build log."
           } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '(WARNING|ERROR) +records: ' data/build-log.txt \
+            | sed -E 's/^[0-9:]+ +[A-Z]+ +/::warning title=Career records::/' || true
           grep -E '(WARNING|ERROR) +photos: ' data/build-log.txt \
             | sed -E 's/^[0-9:]+ +[A-Z]+ +/::warning title=Player photos::/' || true
 
@@ -208,6 +236,14 @@ jobs:
         with:
           path: .cache/photos
           key: player-photos-v${{ steps.photo-week.outputs.version }}-${{ steps.photo-week.outputs.week }}
+
+      - name: Save the career-record cache
+        if: always() && steps.records-cache.outcome == 'success' && steps.records-cache.outputs.cache-hit != 'true' && hashFiles('.cache/records/records.json') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/records
+          key: career-records-v${{ steps.records-day.outputs.version }}-${{ steps.records-day.outputs.day }}
 
       - name: Build men's data (current pipeline)
         if: steps.check.outputs.unchanged != 'true' && steps.plan.outputs.build_mode == 'legacy'
@@ -233,6 +269,22 @@ jobs:
       - name: Check the replays against the build
         if: steps.check.outputs.unchanged != 'true' && steps.plan.outputs.replays == 'true'
         run: python -m pipeline verify-replays --data data/out
+
+      # The fact check (pipeline/audit.py): every career total, yearly figure,
+      # rate, team record and player list is worked out again from the innings
+      # and matches, and the career records must have been read in full. One
+      # wrong sum fails the run here, so the site keeps its last good data. The
+      # outcome goes into manifest.json, which the site shows on /fact-check.
+      - name: Fact-check the build
+        if: steps.check.outputs.unchanged != 'true' && steps.plan.outputs.build_mode == 'genders'
+        run: |
+          code=0
+          python -m pipeline audit --data data/out 2>&1 | tee data/audit-log.txt || code=$?
+          {
+            echo "### Fact check"
+            sed -E 's/^[0-9:]+ +[A-Z]+ +//; s/^/- /' data/audit-log.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
 
       - name: Summarise the build volume
         if: always() && steps.check.outputs.unchanged != 'true'

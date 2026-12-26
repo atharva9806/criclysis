@@ -104,6 +104,16 @@ describe("mapPlayer", () => {
     expect(withPhoto({ ...photo, license: "Public domain", licenseUrl: null }).photo_license_url).toBeNull();
   });
 
+  it("stores the career record as it is, and leaves the hash alone without one", () => {
+    const record = { source: "wikipedia", title: "Virat Kohli", formats: { t20i: { status: "fuller", matches: 125, hundreds: 1 } } };
+    const none = mapPlayer(kohli, kohliIndex);
+    const row = mapPlayer({ ...kohli, record }, kohliIndex);
+    expect(row.record).toEqual(record);
+    expect(row.content_hash).not.toBe(none.content_hash);
+    expect("record" in none).toBe(false);
+    expect(mapPlayer({ ...kohli, record: undefined }, kohliIndex).content_hash).toBe(none.content_hash);
+  });
+
   it("leaves the photo columns out, and the hash as before, when there is no photo", () => {
     const row = mapPlayer(kohli, kohliIndex);
     expect(Object.keys(row).filter((k) => k.startsWith("photo_"))).toEqual([]);
@@ -182,6 +192,44 @@ describe("mapPlayerFormat", () => {
     expect(pos.innings).toBe(odi.batting.byPosition["3"].innings);
     const hand = pf.splits.find((s) => s.discipline === "bowling" && s.dimension === "hand" && s.subject === "left");
     expect(hand).toMatchObject({ wickets: 2, outs: null, balls: 163 });
+  });
+
+  it("maps the ground, hand-by-phase, batting-order and bowling-by-venue splits, and does without them", () => {
+    // odi is a v1 payload, from before these splits: nothing is made up for it.
+    const added = ["groundAssist", "groundScoring", "handPhase", "batOrder"];
+    expect(pf.splits.some((s) => added.includes(s.dimension) || (s.discipline === "bowling" && s.dimension === "venue"))).toBe(false);
+
+    const bat = odi.batting.overall;
+    const bowl = odi.bowling.overall;
+    const small = { ...bowl, balls: 89 }; // under the display threshold of 90
+    const v2 = {
+      ...odi,
+      batting: { ...odi.batting, byGroundAssist: { spin: bat }, byGroundScoring: { low: bat } },
+      bowling: {
+        ...odi.bowling,
+        byHandPhase: { "left|death": bowl, "right|death": small },
+        byBatOrder: { top: bowl },
+        byVenue: { "Eden Gardens": bowl },
+        byGroundAssist: { pace: bowl },
+        byGroundScoring: { high: bowl },
+      },
+    };
+    const out = mapPlayerFormat("odi", v2, "male", thresholds);
+    const extra = out.splits.filter((s) => added.includes(s.dimension) || (s.discipline === "bowling" && s.dimension === "venue"));
+    expect(extra.map((s) => [s.discipline, s.dimension, s.subject])).toEqual([
+      ["batting", "groundAssist", "spin"],
+      ["batting", "groundScoring", "low"],
+      ["bowling", "handPhase", "left|death"],
+      ["bowling", "batOrder", "top"],
+      ["bowling", "venue", "Eden Gardens"],
+      ["bowling", "groundAssist", "pace"],
+      ["bowling", "groundScoring", "high"],
+    ]);
+    expect(extra[0]).toMatchObject({ balls: bat.balls, runs: bat.runs, outs: bat.outs, wickets: null });
+    expect(extra[2]).toMatchObject({ balls: bowl.balls, runs: bowl.runs, wickets: bowl.wickets, outs: null });
+    // The rest is untouched, and the change is seen as new statistics.
+    expect(out.splits).toHaveLength(pf.splits.length + 7);
+    expect(out.statsHash).not.toBe(pf.statsHash);
   });
 
   it("keeps the vsBowler name as the label when the pipeline provides one (v2)", () => {
@@ -345,12 +393,22 @@ describe("mapTeam and mapTeamSummary", () => {
     expect(row.detail.recentMatchIds).toEqual(["1", "2"]);
     expect(teamFormat.record).toBeDefined(); // input untouched
   });
+
+  it("keeps the recent window whole, null included, and adds nothing to an older build", () => {
+    const recent = { months: 24, from: "2018-01-01", to: "2020-01-01", record: record(3), battingVsType: [] };
+    const detail = (extra) => mapTeamSummary("example-w", "t20i", "female", { ...teamFormat, ...extra }).detail;
+    expect(detail({ recent }).recent).toEqual(recent); // its record stays: only the all-time one has columns
+    expect(detail({ recent: null }).recent).toBeNull();
+    expect("recent" in detail({})).toBe(false);
+  });
 });
 
 describe("mapVenue and mapWinModel", () => {
   it("maps a venue, turning empty strings into nulls", () => {
     const row = mapVenue("Lord's", { name: "Lord's", city: "London", country: "", formats: { "test-m": { matches: 1 } } });
     expect(row).toMatchObject({ key: "Lord's", city: "London", country: null, formats: { "test-m": { matches: 1 } } });
+    const formats = { "test-m": { matches: 1, ground: { assist: "spin", assistIndex: 1.2, scoring: null, scoringIndex: null } } };
+    expect(mapVenue("Lord's", { name: "Lord's", city: "", country: "", formats }).formats).toEqual(formats);
   });
 
   it("splits a win model into the fitted core and its other columns", () => {

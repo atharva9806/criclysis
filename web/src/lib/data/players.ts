@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { careerStats, dismissalCounts, innings, matches, players, profileDimensions, splits, traits, yearlyStats } from "@/db/schema";
@@ -64,6 +64,7 @@ export function toPlayerHeader(p: PlayerDbRow): PlayerHeader {
     lastPlayed: p.lastPlayed,
     sampleBalls: p.sampleBalls,
     photo: toPlayerPhoto(p),
+    record: p.record ?? null,
   };
 }
 
@@ -307,9 +308,43 @@ type ListResult = {
 };
 
 /**
- * /players: career_stats for the filtered formatKeys, summed per player
- * (§4.1: "All formats" uses SUM ... GROUP BY). Rates are recomputed from the
- * sums. Rate sorts only list players with a cohort-sized sample.
+ * One row per player and format for these formatKeys, with the fuller career
+ * record from Wikipedia over ours where it is shown: withFullRecord
+ * (lib/career.ts) in SQL, so the lists and leaders order players by the same
+ * figures their profiles show. bat_innings, balls and own_runs cover only the
+ * matches we have ball by ball; own_runs is the runs from those balls. A
+ * format we keep no record of is added when Wikipedia has one.
+ */
+function fullCareers(fks: readonly FormatKey[]): SQL {
+  const w = (key: string) => sql`(w->>${sql.raw(`'${key}'`)})::float8`;
+  const bat = sql`w->>'runs' IS NOT NULL`;
+  const bowl = sql`w->>'wickets' IS NOT NULL AND w->>'balls' IS NOT NULL`;
+  return sql`
+    SELECT p.id AS player_id, k.fk AS format_key, (w IS NOT NULL) AS full_record,
+      CASE WHEN w IS NULL THEN cs.matches ELSE ${w("matches")}::int END AS matches,
+      cs.bat_innings, cs.balls, cs.runs AS own_runs,
+      CASE WHEN ${bat} THEN ${w("runs")}::int ELSE cs.runs END AS runs,
+      CASE WHEN ${bat} AND NOT (w->>'batAvg' IS NULL AND ${w("runs")} = 0) THEN ${w("outs")}::int ELSE cs.outs END AS outs,
+      coalesce(${w("highest")}::int, cs.highest) AS highest,
+      coalesce(${w("hundreds")}::int, cs.hundreds) AS hundreds,
+      coalesce(${w("fifties")}::int, cs.fifties) AS fifties,
+      cs.bowl_innings,
+      CASE WHEN ${bowl} THEN ${w("wickets")}::int ELSE cs.wickets END AS wickets,
+      CASE WHEN ${bowl} THEN ${w("balls")}::int ELSE cs.bowl_balls END AS bowl_balls,
+      CASE WHEN NOT (${bowl}) OR w IS NULL THEN cs.runs_conceded WHEN ${w("balls")} = 0 THEN 0 ELSE ${w("bowlAvg")} * ${w("wickets")} END AS conceded
+    FROM players p
+    CROSS JOIN (VALUES ${sql.join(fks.map((fk) => sql`(${fk}::text)`), sql`, `)}) AS k(fk)
+    LEFT JOIN career_stats cs ON cs.player_id = p.id AND cs.format_key::text = k.fk
+    LEFT JOIN LATERAL (
+      SELECT f AS w FROM (SELECT p.record->'formats'->split_part(k.fk, '-', 1) AS f) x WHERE f->>'status' IN ('fuller', 'only', 'mixed')
+    ) r ON right(k.fk, 1) = CASE p.gender WHEN 'male' THEN 'm' ELSE 'w' END
+    WHERE cs.player_id IS NOT NULL OR w IS NOT NULL`;
+}
+
+/**
+ * /players: careers in the filtered formatKeys, summed per player (§4.1:
+ * "All formats" uses SUM ... GROUP BY). Rates are recomputed from the sums.
+ * Rate sorts only list players with a cohort-sized sample.
  */
 async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
   const pageSize = Math.min(Math.max(q.pageSize ?? 50, 1), 100);
@@ -351,20 +386,23 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
   // separate query (as in listMatches): count(*) OVER () next to LIMIT/OFFSET
   // returns no row, and so no total, for a page past the end.
   const filtered = sql`
-    WITH cs AS (
+    WITH full_careers AS (${fullCareers(fks)}), cs AS (
       SELECT player_id,
-        array_agg(format_key::text ORDER BY format_key) AS fks,
+        array_agg(format_key ORDER BY format_key) AS fks,
         CASE WHEN bool_and(matches IS NOT NULL) THEN sum(matches)::int END AS matches,
-        sum(bat_innings)::int AS bat_innings, sum(runs)::int AS runs, sum(balls)::int AS balls, sum(outs)::int AS outs,
+        sum(bat_innings)::int AS bat_innings, sum(runs)::int AS runs, sum(own_runs)::int AS own_runs, sum(balls)::int AS balls,
+        CASE WHEN bool_and(outs IS NOT NULL OR runs IS NULL) THEN sum(outs)::int END AS outs,
         max(highest) AS highest, sum(hundreds)::int AS hundreds, sum(fifties)::int AS fifties,
-        sum(wickets)::int AS wickets, sum(bowl_balls)::int AS bowl_balls, sum(runs_conceded)::int AS runs_conceded
-      FROM career_stats WHERE format_key IN ${fks} GROUP BY player_id
+        sum(wickets)::int AS wickets, sum(bowl_balls)::int AS bowl_balls,
+        CASE WHEN bool_and(conceded IS NOT NULL OR wickets IS NULL) THEN sum(conceded)::float8 END AS conceded,
+        bool_or(full_record) AS full_record
+      FROM full_careers GROUP BY player_id
     ), r AS (
       SELECT cs.*,
         CASE WHEN outs > 0 THEN runs::float8 / outs END AS bat_avg,
-        CASE WHEN balls > 0 THEN runs * 100::float8 / balls END AS bat_sr,
-        CASE WHEN wickets > 0 THEN runs_conceded::float8 / wickets END AS bowl_avg,
-        CASE WHEN bowl_balls > 0 THEN runs_conceded * 6::float8 / bowl_balls END AS econ
+        CASE WHEN balls > 0 THEN own_runs * 100::float8 / balls END AS bat_sr,
+        CASE WHEN wickets > 0 THEN conceded / wickets END AS bowl_avg,
+        CASE WHEN bowl_balls > 0 THEN conceded * 6::float8 / bowl_balls END AS econ
       FROM cs
     )`;
   const from = sql`FROM r JOIN players p ON p.id = r.player_id ${where.length ? sql`WHERE ${sql.join(where, sql` AND `)}` : sql``}`;
@@ -407,68 +445,51 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
     bowlBalls: r.bowl_balls as number | null,
     bowlAvg: r.bowl_avg as number | null,
     econ: r.econ as number | null,
+    fullRecord: r.full_record as boolean,
   }));
   return { rows, total: countRes.rows[0]?.total ?? 0, page, pageSize, minBalls };
-}
-
-/** Run or wicket leaders for one formatKey (index on format_key, runs/wickets DESC). */
-async function loadLeaders(fk: FormatKey, metric: "runs" | "wickets", limit: number): Promise<LeaderRow[]> {
-  const col = metric === "runs" ? careerStats.runs : careerStats.wickets;
-  const rows = await db
-    .select({
-      slug: players.slug,
-      name: players.name,
-      country: players.country,
-      value: col,
-      innings: metric === "runs" ? careerStats.batInnings : careerStats.bowlInnings,
-      balls: metric === "runs" ? careerStats.balls : careerStats.bowlBalls,
-    })
-    .from(careerStats)
-    .innerJoin(players, eq(players.id, careerStats.playerId))
-    .where(and(eq(careerStats.formatKey, fk), isNotNull(col)))
-    .orderBy(sql`${col} DESC NULLS LAST`, asc(players.name))
-    .limit(Math.min(Math.max(limit, 1), 50));
-  return rows.map((r) => ({ ...r, value: r.value ?? 0 }));
 }
 
 /** A leader with what a player card needs: teams, role and photo. Presentational; not part of the contract. */
 export type LeaderCard = LeaderRow & { teams: string[]; role: string | null; photo: PlayerPhoto | null };
 
-/** As loadLeaders, with each player's teams, role and photo for the home page's player cards. */
+/** Run or wicket leaders for one formatKey, by the career figures their profiles show, with each player's teams, role and photo. */
 async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit: number): Promise<LeaderCard[]> {
-  const col = metric === "runs" ? careerStats.runs : careerStats.wickets;
-  const rows = await db
-    .select({
-      slug: players.slug,
-      name: players.name,
-      country: players.country,
-      teams: players.teams,
-      role: players.role,
-      photoThumbUrl: players.photoThumbUrl,
-      photoPageUrl: players.photoPageUrl,
-      photoAuthor: players.photoAuthor,
-      photoLicense: players.photoLicense,
-      photoLicenseUrl: players.photoLicenseUrl,
-      value: col,
-      innings: metric === "runs" ? careerStats.batInnings : careerStats.bowlInnings,
-      balls: metric === "runs" ? careerStats.balls : careerStats.bowlBalls,
-    })
-    .from(careerStats)
-    .innerJoin(players, eq(players.id, careerStats.playerId))
-    .where(and(eq(careerStats.formatKey, fk), isNotNull(col)))
-    .orderBy(sql`${col} DESC NULLS LAST`, asc(players.name))
-    .limit(Math.min(Math.max(limit, 1), 50));
-  return rows.map((r) => ({
-    slug: r.slug,
-    name: r.name,
-    country: r.country,
-    teams: r.teams ?? [],
-    role: r.role,
-    photo: toPlayerPhoto(r),
-    value: r.value ?? 0,
-    innings: r.innings,
-    balls: r.balls,
+  const bat = metric === "runs";
+  const col = bat ? sql`c.runs` : sql`c.wickets`;
+  const res = await db.execute<Record<string, unknown>>(sql`
+    SELECT p.slug, p.name, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url,
+      ${col} AS value, c.matches, c.full_record,
+      ${bat ? sql`c.bat_innings` : sql`c.bowl_innings`} AS innings, ${bat ? sql`c.balls` : sql`c.bowl_balls`} AS balls
+    FROM (${fullCareers([fk])}) c JOIN players p ON p.id = c.player_id
+    WHERE ${col} IS NOT NULL
+    ORDER BY ${col} DESC, p.name ASC
+    LIMIT ${Math.min(Math.max(limit, 1), 50)}`);
+  return res.rows.map((r) => ({
+    slug: r.slug as string,
+    name: r.name as string,
+    country: (r.country as string | null) ?? null,
+    teams: (r.teams as string[]) ?? [],
+    role: (r.role as string | null) ?? null,
+    photo: toPlayerPhoto({
+      photoThumbUrl: r.photo_thumb_url as string | null,
+      photoPageUrl: r.photo_page_url as string | null,
+      photoAuthor: r.photo_author as string | null,
+      photoLicense: r.photo_license as string | null,
+      photoLicenseUrl: r.photo_license_url as string | null,
+    }),
+    value: r.value as number,
+    matches: r.matches as number | null,
+    // Our innings count covers fewer matches than a total from the full record.
+    innings: r.full_record ? null : (r.innings as number | null),
+    balls: r.full_record && bat ? null : (r.balls as number | null),
   }));
+}
+
+/** As loadLeaderCards, without the presentational fields. */
+async function loadLeaders(fk: FormatKey, metric: "runs" | "wickets", limit: number): Promise<LeaderRow[]> {
+  const cards = await loadLeaderCards(fk, metric, limit);
+  return cards.map(({ slug, name, country, value, matches, innings, balls }) => ({ slug, name, country, value, matches, innings, balls }));
 }
 
 /** Players by slug, for pages that only need names and links. */

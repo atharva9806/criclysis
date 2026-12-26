@@ -174,6 +174,8 @@ class Any(Spec):
 GENDER = Lit("male", "female")
 FMT = Lit("test", "odi", "t20i")
 FK = Str(FORMAT_KEY)
+GROUND_ASSIST = ("pace", "spin", "even")
+GROUND_SCORING = ("high", "par", "low")
 NUM = Num()
 NNUM = Null(Num())
 PCT = Num(0, 100)
@@ -183,6 +185,27 @@ FORMAT_SUMMARY = Obj({
     "innings_limit": Int(), "balls_per_innings": Null(Int()), "white_ball": Bool(),
     "matches": Int(), "deliveries": Int(), "players": Int(), "venues": Int(),
     "bowlersMissingStyle": Int(), "firstDate": Str(DATE), "lastDate": Str(DATE),
+})
+# Optional: the fact check (pipeline/audit.py, pipeline/records.py).
+RECORD_STATUS = ("agrees", "fuller", "behind", "differs", "conflict", "unusable", "only", "mixed")
+QUALITY = Obj({
+    "checkedAt?": Str(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00"),
+    "checks?": Arr(Obj({"key": Str(), "label": Str(), "kind": Lit("arithmetic", "source", "records"),
+                        "checked": Int(), "failed": Int(),
+                        "examples": Arr(Obj({"detail": Str(), "slug?": Str(), "name?": Str(),
+                                             "format?": FMT, "match?": Str(), "date?": Str(DATE),
+                                             "team?": Str()}))})),
+    "coverage?": Map(Obj({"held": Int(), "official": Int(), "firstNumber": Int(),
+                          "lastNumber": Int(), "firstDate": Str(DATE), "lastDate": Str(DATE),
+                          "unnumbered": Int()}), keys=FORMAT_KEY),
+    "records?": Obj({
+        "players": Int(),
+        "formats": Map(Map(Int(), allowed=RECORD_STATUS), allowed=("test", "odi", "t20i")),
+        "disagreements": Arr(Obj({
+            "slug": Str(), "name": Str(), "gender": GENDER, "format": FMT,
+            "status": Lit("differs", "conflict", "mixed"), "url": Str(r"https://en\.wikipedia\.org/wiki/\S+"),
+            "figures": Map(Tup(NUM, NUM)), "matches": Tup(Int(), Int())})),
+    }),
 })
 PHASE = Obj({"key": Str(), "from": Int(), "to": Int(), "label": Str()})
 MANIFEST = Obj({
@@ -209,6 +232,7 @@ MANIFEST = Obj({
                          # Added in the metadata-join fix (audit item 3).
                          "resolvedById?": Int(), "resolvedByName?": Int(), "rejected?": Int()}),
     }),
+    "quality?": QUALITY,
 })
 FINGERPRINT = Obj({
     "archives": Map(Obj({"files": Int(), "sha256": Str(r"[0-9a-f]{64}")})),
@@ -253,6 +277,8 @@ BATTING = Obj({
     **{k: Map(BAT_SPLIT) for k in (
         "byType", "byFamily", "byPhase", "byEntry", "byTypePhase", "byOpposition", "byCountry",
         "byVenue", "byHome", "byInningsNo", "byChase", "byPosition", "byYear")},
+    "byGroundAssist": Map(BAT_SPLIT, allowed=GROUND_ASSIST),
+    "byGroundScoring": Map(BAT_SPLIT, allowed=GROUND_SCORING),
     "dismissals": Map(Int()), "dismissedByType": Map(Int()),
     "vsBowler": Map(Obj({**BAT_SPLIT_FIELDS, "name": Str()}), keys=PERSON_ID),
     "innings": Arr(BAT_INNINGS),
@@ -262,7 +288,12 @@ BOWLING = Obj({
     "milestones": Obj({"best": Null(Obj({"wickets": Int(), "runs": Int()})),
                        "fiveWickets": Int(), "fourWickets": Int()}),
     **{k: Map(BOWL_SPLIT) for k in (
-        "byHand", "byPhase", "byOpposition", "byCountry", "byHome", "byInningsNo", "byYear")},
+        "byHand", "byPhase", "byOpposition", "byCountry", "byVenue", "byHome", "byInningsNo",
+        "byYear")},
+    "byHandPhase": Map(BOWL_SPLIT, keys=r"(right|left)\|[a-z_]+"),
+    "byBatOrder": Map(BOWL_SPLIT, allowed=("top", "middle", "tail")),
+    "byGroundAssist": Map(BOWL_SPLIT, allowed=GROUND_ASSIST),
+    "byGroundScoring": Map(BOWL_SPLIT, allowed=GROUND_SCORING),
     "wicketKinds": Map(Int()),
     "vsBatter": Map(Obj({**BOWL_SPLIT_FIELDS, "name": Str()}), keys=PERSON_ID),
     "innings": Arr(BOWL_INNINGS),
@@ -286,9 +317,22 @@ PLAYER_META = Obj({
     "teamIds": Arr(Str(TEAM_ID)), "debut": Str(f"({DATE})?"), "lastPlayed": Str(f"({DATE})?"),
     "gender": GENDER, "photo?": PHOTO,
 })
+# Optional: career figures from Wikipedia, per format, and how ours compare (pipeline/records.py).
+NINT = Null(Int())
+RECORD = Obj({
+    "source": Lit("wikipedia"), "title": Str(), "url": Str(r"https://en\.wikipedia\.org/wiki/\S+"),
+    "revision": Int(), "checked": Str(DATE), "asOf": Null(Str(DATE)),
+    "formats": Map(Obj({
+        "status": Lit(*RECORD_STATUS), "matches": NINT, "runs": NINT, "batAvg": NNUM, "outs": NINT,
+        "hundreds": NINT, "fifties": NINT, "highest": NINT, "highestNotOut": Bool(),
+        "balls": NINT, "wickets": NINT, "bowlAvg": NNUM, "fiveWickets": NINT,
+        "bestWickets": NINT, "bestRuns": NINT, "catches": NINT, "stumpings": NINT,
+        "reasons?": Arr(Str()), "differs?": Arr(Str()), "theirs?": Map(NUM),
+    }), allowed=("test", "odi", "t20i")),
+})
 PLAYER_FILE = Obj({
     "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "gender": GENDER, "meta": PLAYER_META,
-    "formats": Map(FORMAT_PAYLOAD, allowed=("test", "odi", "t20i")),
+    "formats": Map(FORMAT_PAYLOAD, allowed=("test", "odi", "t20i")), "record?": RECORD,
 })
 PLAYERS_INDEX = Obj({"players": Arr(Obj({
     "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "fullName": Str(), "gender": GENDER,
@@ -312,10 +356,31 @@ COHORTS = Map(Map(QUARTILES, allowed=(
     "batting.balls_per_dismissal", "bowling.average", "bowling.economy",
     "bowling.strike_rate", "bowling.dot_pct")), keys=FORMAT_KEY)
 FIRST_INNINGS = Obj({"n": Int(), "avg": NNUM})
+FAMILY = Obj({"balls": Int(), "runs": Int(), "wickets": Int()})
+GROUND_FIELDS = Obj({
+    "pace": FAMILY, "spin": FAMILY,
+    "assist": Null(Lit(*GROUND_ASSIST)), "scoring": Null(Lit(*GROUND_SCORING)),
+    "assistIndex": Null(Num(0)), "scoringIndex": Null(Num(0)),
+})
+
+
+class Ground(Spec):
+    """A GroundRating: an index and its label come together or not at all."""
+
+    def check(self, value, path, errors):
+        before = len(errors)
+        GROUND_FIELDS.check(value, path, errors)
+        if len(errors) > before:
+            return
+        for label, index in (("assist", "assistIndex"), ("scoring", "scoringIndex")):
+            if (value[label] is None) != (value[index] is None):
+                errors.append(f"{path}: {label} {value[label]!r} with {index} {value[index]!r}")
+
+
 VENUES = Obj({"venues": Map(Obj({
     "key": Str(), "name": Str(), "city": Str(), "country": Str(),
     "formats": Map(Obj({"matches": Int(), "runsPerOver": NUM, "ballsPerWicket": NNUM,
-                        "firstInnings": FIRST_INNINGS}), keys=FORMAT_KEY),
+                        "firstInnings": FIRST_INNINGS, "ground": Ground()}), keys=FORMAT_KEY),
 }))})
 
 TEAM_REF = Obj({"id": Str(TEAM_ID), "name": Str()})
@@ -351,11 +416,11 @@ RECORD5_FIELDS = {"matches": Int(), "won": Int(), "lost": Int(), "tied": Int(), 
 RECORD5 = Obj(RECORD5_FIELDS)
 PHASE_ROW = Obj({"phase": Str(), "label": Str(), "innings": Int(), "balls": Int(),
                  "runs": Int(), "wickets": Int(), "dots": Int(), "fours": Int(), "sixes": Int()})
-TEAM_FORMAT = Obj({
-    "formatKey": FK,
-    "span": Obj({"first": Str(DATE), "last": Str(DATE)}),
-    "record": RECORD5,
-    "byYear": Arr(Obj({"year": Str(r"\d{4}"), **RECORD5_FIELDS})),
+TYPE_ROW = Obj({"type": Lit("rf", "rfm", "rm", "lf", "lfm", "lm", "ob", "lb", "sla", "slc"),
+                "innings": Int(), "balls": Int(), "runs": Int(), "wickets": Int(),
+                "dots": Int(), "fours": Int(), "sixes": Int()})
+#: What a team file holds twice: over every match, and over the recent window.
+TEAM_SECTIONS = {
     "headToHead": Arr(Obj({"opponentId": Str(TEAM_ID), "opponent": Str(), "lastMatchId": Str(),
                            "lastDate": Str(DATE), **RECORD5_FIELDS})),
     "venueType": Obj({k: RECORD5 for k in ("home", "away", "neutral", "unknown")}),
@@ -363,9 +428,6 @@ TEAM_FORMAT = Obj({
     "toss": Obj({"won": Int(), "lost": Int(), "winPctWonToss": Null(PCT),
                  "winPctLostToss": Null(PCT),
                  "decisions": Obj({"bat": RECORD5, "field": RECORD5})}),
-    "venues": Arr(Obj({"venueKey": Str(), "name": Str(), "city": Str(), "country": Str(),
-                       "firstInnings": FIRST_INNINGS, "teamFirstInnings": FIRST_INNINGS,
-                       "record": RECORD5}), max_len=40),
     "phases": Obj({"batting": Arr(PHASE_ROW), "bowling": Arr(PHASE_ROW)}),
     "topBatters": Arr(Obj({"playerId": Str(PERSON_ID), "name": Str(), "slug": Null(Str()),
                            "innings": Int(), "runs": Int(), "balls": Int(), "outs": Int(),
@@ -373,7 +435,23 @@ TEAM_FORMAT = Obj({
     "topBowlers": Arr(Obj({"playerId": Str(PERSON_ID), "name": Str(), "slug": Null(Str()),
                            "innings": Int(), "balls": Int(), "runsConceded": Int(),
                            "wickets": Int(), "fiveWickets": Int()}), max_len=15),
+    "battingVsType": Arr(TYPE_ROW), "bowlingByType": Arr(TYPE_ROW),
+    "groundAssist": Obj({k: RECORD5 for k in GROUND_ASSIST}),
+    "groundScoring": Obj({k: RECORD5 for k in GROUND_SCORING}),
+    "firstInnings": Obj({"scored": FIRST_INNINGS, "conceded": FIRST_INNINGS}),
+}
+TEAM_FORMAT = Obj({
+    "formatKey": FK,
+    "span": Obj({"first": Str(DATE), "last": Str(DATE)}),
+    "record": RECORD5,
+    "byYear": Arr(Obj({"year": Str(r"\d{4}"), **RECORD5_FIELDS})),
+    **TEAM_SECTIONS,
+    "venues": Arr(Obj({"venueKey": Str(), "name": Str(), "city": Str(), "country": Str(),
+                       "firstInnings": FIRST_INNINGS, "teamFirstInnings": FIRST_INNINGS,
+                       "record": RECORD5}), max_len=40),
     "recentMatchIds": Arr(Str(), max_len=10),
+    "recent": Null(Obj({"months": Int(1), "from": Str(DATE), "to": Str(DATE),
+                        "record": RECORD5, **TEAM_SECTIONS})),
 })
 TEAMS_INDEX = Obj({"schemaVersion": Lit(2), "teams": Arr(Obj({
     "id": Str(TEAM_ID), "name": Str(), "gender": GENDER, "label": Str(),

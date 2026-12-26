@@ -259,13 +259,14 @@ describe.skipIf(!DB_URL)("importer, check-fingerprint and data layer against Pos
     expect(await data.buildMatchupPlan("australia-w", "india-w", "t20i")).toBeNull();
     const odi = await data.buildMatchupPlan("australia-w", "india-w", "odi");
     expect(odi.formatKey).toBe("odi-w");
-    expect(odi.recent.map((m) => m.formatKey)).toEqual(["odi-w"]);
+    // This build has no recent figures, so the plan covers all time and says so.
+    expect([odi.period, odi.hasRecent]).toEqual(["all", false]);
     // One team lacks the format; mixed genders.
     expect(await data.buildMatchupPlan("india-m", "england-m", "t20i")).toBeNull();
     expect(await data.buildMatchupPlan("india-m", "australia-w", "odi")).toBeNull();
     const t20 = await data.buildMatchupPlan("india-m", "australia-m", "t20i");
     expect(t20.formatKey).toBe("t20i-m");
-    expect(t20.headToHead?.opponentId).toBe("australia-m");
+    expect(t20.headToHead.all?.opponentId).toBe("australia-m");
   });
 
   it("counts only committed work when a run fails part-way", async () => {

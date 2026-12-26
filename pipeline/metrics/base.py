@@ -46,6 +46,11 @@ class BatSplit:
         if out:
             self.outs += 1
 
+    def merge(self, other: "BatSplit") -> None:
+        """Add another split's counts to this one."""
+        for name in self.__slots__:
+            setattr(self, name, getattr(self, name) + getattr(other, name))
+
     # -- derived -----------------------------------------------------------
     @property
     def average(self) -> float:
@@ -114,6 +119,11 @@ class BowlSplit:
             self.sixes += 1
         if wicket:
             self.wickets += 1
+
+    def merge(self, other: "BowlSplit") -> None:
+        """Add another split's counts to this one."""
+        for name in self.__slots__:
+            setattr(self, name, getattr(self, name) + getattr(other, name))
 
     # -- derived -----------------------------------------------------------
     @property

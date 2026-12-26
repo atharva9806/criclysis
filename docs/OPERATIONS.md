@@ -143,26 +143,27 @@ Then:
 | 3 | Fetch the Cricsheet archives | `python -m pipeline fetch --refresh --no-mirror --formats test odi t20i`: three zips plus the people register, from cricsheet.org only | never |
 | 4 | Fingerprint the archives | `python -m pipeline fingerprint`: a checksum of the downloaded files | never |
 | 5 | Compare with the last import | `npm run check-fingerprint`: prints `changed` or `unchanged` against the last complete import | import is off, force is on, or no `DATABASE_URL` |
-| 6 | Build men's and women's data | `python -m pipeline build --genders male female --photos`, between restoring and saving the weekly player-photo cache (`.cache/photos`). Photo counts and any Wikidata or Commons failure go to the run summary; a photo outage never fails the step | the files are unchanged |
+| 6 | Build men's and women's data | `python -m pipeline build --genders male female --photos --records`, between restoring and saving the weekly player-photo cache (`.cache/photos`) and the daily career-record cache (`.cache/records`). Counts and any Wikidata, Commons or Wikipedia failure go to the run summary; an outage never fails the step | the files are unchanged |
 | 7 | Fit the win-probability models | `python -m pipeline winprob --genders male female` | unchanged |
 | 8 | Export replays | `python -m pipeline replays --all --genders male female` | unchanged |
 | 9 | **Check the replays against the build** | `python -m pipeline verify-replays --data data/out` | unchanged |
-| 10 | Summarise the build volume | writes a size table to the run summary | unchanged |
-| 11 | Check the TypeScript win-probability port | `npm run test:golden` on the new `winprob.json` | unchanged |
-| 12 | **Check the TypeScript replay engine against the build** | `npm run test:replays` on the new build | unchanged |
-| 13 | Import into Postgres | `npm run import -- --data ../data/out`; the log is saved with the secret masked | unchanged, import off, or no `DATABASE_URL` |
-| 14 | Revalidate the site | `POST $SITE_URL/api/revalidate` with the shared secret | no import, or `REVALIDATE_SECRET` or `SITE_URL` missing |
-| 15 | Upload | with import on: `manifest.json`, `fingerprint.json` and the import report, kept 14 days; with import off: the whole build, kept 3 days | never |
+| 10 | **Fact-check the build** | `python -m pipeline audit --data data/out`: every total worked out again, and the career records from Wikipedia complete. One wrong sum fails the step | unchanged |
+| 11 | Summarise the build volume | writes a size table to the run summary | unchanged |
+| 12 | Check the TypeScript win-probability port | `npm run test:golden` on the new `winprob.json` | unchanged |
+| 13 | **Check the TypeScript replay engine against the build** | `npm run test:replays` on the new build | unchanged |
+| 14 | Import into Postgres | `npm run import -- --data ../data/out`; the log is saved with the secret masked | unchanged, import off, or no `DATABASE_URL` |
+| 15 | Revalidate the site | `POST $SITE_URL/api/revalidate` with the shared secret | no import, or `REVALIDATE_SECRET` or `SITE_URL` missing |
+| 16 | Upload | with import on: `manifest.json`, `fingerprint.json` and the import report, kept 14 days; with import off: the whole build, kept 3 days | never |
 
-**When the files are unchanged**, step 5 prints `unchanged`, steps 6–14 are
+**When the files are unchanged**, step 5 prints `unchanged`, steps 6–15 are
 skipped, and the run ends green with the notice "Unchanged, skipped".
 
 **Every step only runs if all earlier steps passed** (apart from the volume
 summary and the uploads, which always run). A failed fetch, build, replay
-check or golden test means the import never starts, and the site keeps
+check, fact check or golden test means the import never starts, and the site keeps
 serving its current data.
 
-**The two replay checks (steps 9 and 12)** run before the import. They replay
+**The two replay checks (steps 9 and 13)** run before the import. They replay
 every match and compare the result with the rest of the build:
 
 - each innings' runs, wickets, legal balls and penalty runs against
@@ -332,6 +333,20 @@ is urgent unless `/api/health` returns `ok: false`.
   data. Don't override it; import a real build.
 - **Budget guard (exit code 2).** See "The database is near Neon's cap".
 
+### The fact check failed
+
+`Fact-check the build` works every total out again and stops the refresh when
+one is wrong. The site keeps its last good data. The step's summary names the
+check and gives examples:
+
+- **A total, rate, team or index check:** a bug in the pipeline. Reproduce it
+  with `python -m pipeline build --records` and `python -m pipeline audit`.
+- **"Career tables on Wikipedia were read in full":** more than 1 table in 10
+  lacks a figure it should have. Wikipedia's infobox has probably changed its
+  parameter names; see `parse_article` in `pipeline/records.py`.
+- **"only N of M players have a career record":** Wikidata or Wikipedia was
+  down and nothing was cached. The next refresh tries again.
+
 ### The replay check failed
 
 The Python check prints up to 20 mismatches, for example
@@ -448,6 +463,8 @@ npm run test:replays  # replay engine vs the fixture's matches and player files
 python -m pipeline --help
 python -m pipeline fetch --formats test odi t20i
 python -m pipeline build --genders male female   # add --photos for Wikimedia photos (needs query.wikidata.org and commons.wikimedia.org)
+                                               # add --records for career records (needs query.wikidata.org and en.wikipedia.org)
+python -m pipeline audit                          # the fact check
 python -m pipeline winprob --genders male female
 python -m pipeline replays --all --genders male female
 python -m pipeline verify-replays --data data/out

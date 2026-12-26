@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type CSSProperties } from "react";
-import type { MatchRow } from "@/lib/contract/db";
 import { formatKey, type Fmt, type PhaseRow, type Record5 } from "@/lib/contract/pipeline";
 import { getDatasetMeta, getTeam } from "@/lib/data";
 import { FMTS, findTeam, pickFormat } from "../lookup";
@@ -16,6 +15,7 @@ import { FormatTabs, MatchGrid, Muted, RecordCells, RecordHeads, Section, TableW
 import { ChartFrame, ResultsByYear } from "@/components/charts/Charts";
 import { SectionSkeleton, TableSkeleton } from "@/components/Loading";
 import { Flag } from "@/components/broadcast/Flag";
+import { FormGuide } from "@/components/broadcast/FormGuide";
 import { TeamBand } from "@/components/broadcast/TeamBand";
 import { EmptyState, Stat, StatGrid } from "@/components/ui";
 
@@ -75,55 +75,6 @@ function RecordBar({ r }: { r: Pick<Record5, "matches" | "won" | "lost"> }) {
       <span className="wipe h-full" style={{ width: `${w}%`, background: "var(--chart-3)" }} />
       <span className="wipe h-full" style={{ width: `${l}%`, background: "var(--chart-2)" }} />
     </span>
-  );
-}
-
-type Outcome = { letter: "W" | "L" | "T" | "D" | "NR"; word: string };
-
-/** This side's result in a match, from the official result only. */
-function outcome(m: MatchRow, teamId: string): Outcome {
-  const r = m.result;
-  if (r.type === "win") return r.winnerId === teamId ? { letter: "W", word: "Won" } : { letter: "L", word: "Lost" };
-  if (r.type === "tie") return { letter: "T", word: "Tied" };
-  if (r.type === "draw") return { letter: "D", word: "Drawn" };
-  return { letter: "NR", word: "No result" };
-}
-
-const OUTCOME_TONE: Record<Outcome["letter"], string> = {
-  W: "bg-positive text-bg",
-  L: "bg-negative text-bg",
-  T: "bg-surface-3 text-fg",
-  D: "bg-surface-3 text-fg",
-  NR: "bg-surface-3 text-muted",
-};
-
-/** The last results as a broadcast form guide, newest first. */
-function FormGuide({ matches, teamId }: { matches: MatchRow[]; teamId: string }) {
-  if (!matches.length) return <p className="text-sm text-muted">No matches in this format.</p>;
-  return (
-    <ol className="grid grid-cols-5 gap-2" aria-label="Recent results, newest first">
-      {matches.map((m) => {
-        const o = outcome(m, teamId);
-        const opp = m.team1Id === teamId ? m.team2 : m.team1;
-        const mark = teamMark(opp);
-        return (
-          <li key={m.id}>
-            <Link href={`/matches/${m.id}`} className="group flex min-h-10 flex-col items-center gap-1.5 rounded-control p-1 hover:bg-surface-2">
-              <span className={`score grid h-10 w-full place-items-center rounded-[0.375rem] text-xl transition-transform motion-safe:group-hover:-translate-y-0.5 ${OUTCOME_TONE[o.letter]}`}>
-                <span aria-hidden="true">{o.letter}</span>
-              </span>
-              <span aria-hidden="true" className="flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-[0.04em] text-muted">
-                <Flag mark={mark} size="xs" />
-                {mark.code}
-              </span>
-              <span className="sr-only">
-                {o.word} against {opp}, {date(m.endDate)}
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 
@@ -355,7 +306,7 @@ async function TeamBody({ teamId, fmt, label }: { teamId: string; fmt: Fmt; labe
         )}
       </Section>
 
-      <Section id="players" title="Leading players" sub={`For ${t.team.label} only, in this format.`}>
+      <Section id="players" title="Leading players" sub={`For ${t.team.label} only, in the matches of this format with ball-by-ball data. Each player's page has the full career.`}>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {d.topBatters.length ? (
             <TableWrap caption="Top batters">

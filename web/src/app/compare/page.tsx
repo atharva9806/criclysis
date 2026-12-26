@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withFullRecord, type FullCareerRow } from "@/lib/career";
 import type { CareerRow, PlayerListRow, PlayerSummary } from "@/lib/contract/db";
 import { formatKey, type Fmt } from "@/lib/contract/pipeline";
 import { getLeaders, getPlayerSummary, listPlayers } from "@/lib/data";
@@ -21,20 +22,25 @@ async function resolve(value: string | undefined, fmt: Fmt | undefined): Promise
   return { query: value, summary: null, suggestions: found.rows };
 }
 
-const ROWS: { label: string; get: (c: CareerRow) => number | null; digits?: number; lowerIsBetter?: boolean }[] = [
-  { label: "Matches", get: (c) => c.matches },
-  { label: "Batting innings", get: (c) => c.batInnings },
-  { label: "Runs", get: (c) => c.runs },
-  { label: "Batting average", get: (c) => c.batAvg, digits: 2 },
-  { label: "Strike rate", get: (c) => c.batSr, digits: 2 },
-  { label: "Hundreds", get: (c) => c.hundreds },
-  { label: "Fifties", get: (c) => c.fifties },
-  { label: "Balls bowled", get: (c) => c.bowlBalls },
-  { label: "Wickets", get: (c) => c.wickets },
-  { label: "Bowling average", get: (c) => c.bowlAvg, digits: 2, lowerIsBetter: true },
-  { label: "Economy", get: (c) => c.bowlEcon, digits: 2, lowerIsBetter: true },
-  { label: "Balls per wicket", get: (c) => c.bowlSr, digits: 1, lowerIsBetter: true },
+type Field = { [K in keyof CareerRow]: CareerRow[K] extends number | null ? K : never }[keyof CareerRow];
+const ROWS: { label: string; key: Field; digits?: number; lowerIsBetter?: boolean }[] = [
+  { label: "Matches", key: "matches" },
+  { label: "Batting innings", key: "batInnings" },
+  { label: "Runs", key: "runs" },
+  { label: "Batting average", key: "batAvg", digits: 2 },
+  { label: "Strike rate", key: "batSr", digits: 2 },
+  { label: "Hundreds", key: "hundreds" },
+  { label: "Fifties", key: "fifties" },
+  { label: "Balls bowled", key: "bowlBalls" },
+  { label: "Wickets", key: "wickets" },
+  { label: "Bowling average", key: "bowlAvg", digits: 2, lowerIsBetter: true },
+  { label: "Economy rate", key: "bowlEcon", digits: 2, lowerIsBetter: true },
+  { label: "Bowling strike rate", key: "bowlSr", digits: 1, lowerIsBetter: true },
 ];
+
+/** The career in one format as the profile shows it. */
+const careerIn = (s: Side, fmt: Fmt): FullCareerRow | null =>
+  s.summary ? (withFullRecord(s.summary.careers, s.summary.player.record, s.summary.player.gender).find((c) => c.format === fmt) ?? null) : null;
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
@@ -48,8 +54,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     b = top[1]?.slug;
   }
   const [A, B] = await Promise.all([resolve(a, fmt), resolve(b, fmt)]);
-  const ca = A.summary?.careers.find((c) => c.format === fmt) ?? null;
-  const cb = B.summary?.careers.find((c) => c.format === fmt) ?? null;
+  const ca = careerIn(A, fmt);
+  const cb = careerIn(B, fmt);
+  const marked = [ca, cb].some((c) => c?.partial?.size);
   const both = A.summary && B.summary;
   // Profiles only line up when both are for the chosen format (a summary falls back to the player's main format).
   const inFmt = (s: Side) => s.summary?.formatKey?.startsWith(`${fmt}-`) ?? false;
@@ -121,7 +128,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               These players are measured against different cohorts (men&apos;s and women&apos;s cricket), so their percentiles are not directly comparable.
             </p>
           ) : null}
-          <Section title={`${FORMAT_LABEL[fmt]} careers`}>
+          <Section
+            title={`${FORMAT_LABEL[fmt]} careers`}
+            sub={marked ? "Career figures are the full record, from Wikipedia where our ball-by-ball data does not have every match. \u2020 covers only the matches with ball-by-ball data. Each profile has the details and the credit." : undefined}
+          >
             {ca || cb ? (
               <TableWrap caption="Career comparison">
                 <thead>
@@ -139,15 +149,15 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                 </thead>
                 <tbody>
                   {ROWS.map((r) => {
-                    const va = ca ? r.get(ca) : null;
-                    const vb = cb ? r.get(cb) : null;
-                    const show = (v: number | null) => (r.digits ? num(v, r.digits) : int(v));
+                    const va = ca?.[r.key] ?? null;
+                    const vb = cb?.[r.key] ?? null;
+                    const show = (c: FullCareerRow | null, v: number | null) => `${r.digits ? num(v, r.digits) : int(v)}${v !== null && c?.partial?.has(r.key) ? "\u2020" : ""}`;
                     const better = (x: number | null, y: number | null) => x !== null && y !== null && (r.lowerIsBetter ? x < y : x > y);
                     return (
                       <tr key={r.label}>
                         <th scope="row" className="!font-normal">{r.label}</th>
-                        <td className={`text-right tabular-nums ${better(va, vb) ? "font-semibold" : ""}`}>{show(va)}</td>
-                        <td className={`text-right tabular-nums ${better(vb, va) ? "font-semibold" : ""}`}>{show(vb)}</td>
+                        <td className={`text-right tabular-nums ${better(va, vb) ? "font-semibold" : ""}`}>{show(ca, va)}</td>
+                        <td className={`text-right tabular-nums ${better(vb, va) ? "font-semibold" : ""}`}>{show(cb, vb)}</td>
                       </tr>
                     );
                   })}

@@ -5,14 +5,16 @@ import { FORMAT_KEYS, type Fmt, type FormatKey, type Quality, type QualityCovera
 export const FIGURE_LABEL: Record<string, string> = {
   matches: "matches", runs: "runs", hundreds: "hundreds", fifties: "fifties", highest: "highest score", batAvg: "batting average",
   balls: "balls bowled", wickets: "wickets", bowlAvg: "bowling average", fiveWickets: "five-wicket hauls",
+  bestWickets: "wickets in the best bowling", bestRuns: "runs in the best bowling",
 };
 
 /** What a comparison can find, in the order it is shown. */
 export const RECORD_GROUPS: { key: string; label: string; statuses: RecordStatus[]; color: string; shows: string }[] = [
   { key: "agree", label: "Same figures", statuses: ["agrees"], color: "var(--chart-1)", shows: "Our figures, which are also Wikipedia's." },
   { key: "full", label: "Wikipedia has more matches", statuses: ["fuller", "only"], color: "var(--chart-3)", shows: "The full record from Wikipedia, with how many matches we have ball by ball." },
+  { key: "mixed", label: "Both miss some matches", statuses: ["mixed"], color: "repeating-linear-gradient(45deg, var(--chart-3) 0 3px, color-mix(in oklab, var(--chart-3) 45%, var(--surface)) 3px 5px)", shows: "The higher of the two figures, because a career total only grows. The true total can be higher still." },
   { key: "behind", label: "Wikipedia not up to date", statuses: ["behind"], color: "var(--chart-6)", shows: "Our figures, which are newer." },
-  { key: "off", label: "They disagree", statuses: ["differs", "conflict"], color: "var(--chart-2)", shows: "Our figures. Listed below." },
+  { key: "off", label: "They disagree", statuses: ["differs", "conflict"], color: "var(--chart-2)", shows: "Our figures, which can be traced to every innings." },
   { key: "unusable", label: "Wikipedia's table is incomplete", statuses: ["unusable"], color: "var(--line-strong)", shows: "Our figures. The table is missing figures or contradicts itself." },
 ];
 
@@ -40,6 +42,6 @@ export function totals(q: Quality | null) {
     wrongSums: checks.filter((c) => c.kind === "arithmetic").reduce((s, c) => s + c.failed, 0),
     players: q.records?.players ?? 0,
     careers: rows.reduce((s, r) => s + r.total, 0),
-    disagree: q.records?.disagreements.length ?? 0,
+    disagree: rows.reduce((s, r) => s + r.groups.filter((g) => g.key === "off").reduce((n, g) => n + g.count, 0), 0),
   };
 }

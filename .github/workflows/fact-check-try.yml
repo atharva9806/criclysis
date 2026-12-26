@@ -3,7 +3,7 @@ name: Fact check try-out (temporary)
 # Temporary, on feat/fact-check only: a full build with career records and the
 # audit, to see what the comparison finds. It runs only when this file
 # changes. No secrets, no import, no database, nothing pushed.
-# Run: 4
+# Run: 5
 
 on:
   push:
@@ -60,3 +60,11 @@ jobs:
         run: python -m pipeline audit --max-errors 25 || echo "::warning::audit found failures"
       - name: Report
         run: python .github/facts/report.py data/out
+      - name: Fixture and preview
+        run: |
+          python -m pipeline winprob 2>&1 | tail -2
+          python .github/facts/preview.py data/out data/preview
+          rm -rf fixtures/data-out
+          python -m pipeline fixtures --out fixtures/data-out --records 2>&1 | grep -E "audit:|records:|fixtures:" | cut -c1-400
+          python .github/facts/emit.py PREVIEW data/preview
+          python .github/facts/emit.py FIXTURE fixtures/data-out

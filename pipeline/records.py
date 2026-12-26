@@ -347,11 +347,22 @@ def problems(fmt: str, r: dict) -> list[str]:
 # Do they agree with ours?
 # ---------------------------------------------------------------------------
 #: Figures that can only grow over a career, and what the log calls them.
-GROWING = {"matches": "matches", "runs": "runs", "hundreds": "hundreds", "highest": "highest score",
-           "balls": "balls bowled", "wickets": "wickets", "fiveWickets": "five-wicket hauls"}
-#: Fifties grow too, but are checked with the rest only at equal matches.
-COMPARED = {**GROWING, "fifties": "fifties", "batAvg": "batting average",
+GROWING = {"matches": "matches", "runs": "runs", "hundreds": "hundreds", "fifties": "fifties",
+           "highest": "highest score", "balls": "balls bowled", "wickets": "wickets",
+           "fiveWickets": "five-wicket hauls", "bestWickets": "wickets in the best bowling"}
+COMPARED = {**GROWING, "bestRuns": "runs in the best bowling", "batAvg": "batting average",
             "bowlAvg": "bowling average"}
+#: What each discipline's career is made of: the counts that decide which
+#: source has seen more of it, the average, the milestones, and the count that tells
+#: whether two records of as many matches are of the same matches.
+CAREER_PARTS = (
+    (("runs",), "batAvg", ("hundreds", "fifties", "highest"), "runs"),
+    (("wickets", "balls"), "bowlAvg", ("fiveWickets", "bestWickets"), "balls"),
+)
+#: The best bowling is one figure in two parts.
+TOGETHER = {"bestWickets": ("bestRuns",)}
+FIGURES = ("runs", "batAvg", "hundreds", "fifties", "highest",
+           "balls", "wickets", "bowlAvg", "fiveWickets", "bestWickets", "bestRuns")
 #: The most one more match could add to a figure: the matches we lack cannot
 #: explain a bigger gap. (The highest innings to date are 400, 264 and 175.)
 MOST_PER_MATCH = {
@@ -359,6 +370,12 @@ MOST_PER_MATCH = {
     "odi": {"runs": 280, "hundreds": 1, "wickets": 10, "fiveWickets": 1, "balls": 60},
     "t20i": {"runs": 190, "hundreds": 1, "wickets": 10, "fiveWickets": 1, "balls": 24},
 }
+#: When each source has matches the other lacks, how many of those a higher
+#: figure may stand for before it is taken for a mistake.
+MOST_UNSEEN = 10
+#: At equal matches, a gap this big means they are not the same matches. A
+#: smaller one is a typing error or a scoring correction, and ours stands.
+OTHER_MATCHES = {"runs": 10, "balls": 6}
 
 
 def our_figures(payload: dict) -> dict:
@@ -379,39 +396,100 @@ def our_figures(payload: dict) -> dict:
     }
 
 
+def _apart(ours: dict, theirs: dict) -> tuple[list[str], list[str]]:
+    """The growing figures of theirs that are lower than ours, and higher."""
+    lower, higher = [], []
+    for k in GROWING:
+        a, b = ours.get(k), theirs.get(k)
+        if a is not None and b is not None and a != b:
+            (lower if b < a else higher).append(k)
+    # Of two best performances with as many wickets, fewer runs is better.
+    if ours.get("bestWickets") and ours["bestWickets"] == theirs.get("bestWickets"):
+        a, b = ours.get("bestRuns"), theirs.get("bestRuns")
+        if a is not None and b is not None and a != b:
+            (lower if b > a else higher).append("bestRuns")
+    return lower, higher
+
+
 def compare(fmt: str, ours: dict, theirs: dict) -> tuple[str, list[str]]:
     """(status, the figures that disagree) for one format.
 
     * ``agrees``: as many matches as ours, and every figure the same.
-    * ``fuller``: more matches than ours, and no figure lower. The only case
-      in which the site shows Wikipedia's figures as the career record.
+    * ``fuller``: more matches than ours, no figure lower and none higher
+      than those matches could make it: the site shows Wikipedia's figures as
+      the career record.
     * ``behind``: fewer matches, and no figure higher: an article not yet
       updated.
     * ``differs``: as many matches, but some figure is different.
     * ``conflict``: more matches with a lower figure or with more than those
       matches could add, or fewer matches with a higher figure.
+
+    ``settle`` then turns some of the last two into ``mixed``.
     """
-    both = {k: (ours[k], theirs[k]) for k in COMPARED
-            if ours.get(k) is not None and theirs.get(k) is not None}
+    lower, higher = _apart(ours, theirs)
     ahead = theirs["matches"] - ours["matches"]
     if ahead == 0:
-        off = [k for k, (a, b) in both.items() if abs(a - b) > (AVERAGE_SLACK if "Avg" in k else 0)]
+        off = lower + higher + [
+            k for k in ("batAvg", "bowlAvg") if ours.get(k) is not None and theirs.get(k) is not None
+            and abs(ours[k] - theirs[k]) > AVERAGE_SLACK]
         return ("differs", off) if off else ("agrees", [])
-    lower = [k for k in GROWING if k in both and both[k][1] < both[k][0]]
-    higher = [k for k in GROWING if k in both and both[k][1] > both[k][0]]
-    if ahead > 0:
-        off = lower + [k for k, most in MOST_PER_MATCH[fmt].items()
-                       if k in both and both[k][1] - both[k][0] > most * ahead]
-    else:
-        off = higher
-    if off:
-        return "conflict", off
-    return ("fuller" if ahead > 0 else "behind"), []
+    if ahead < 0:
+        return ("conflict", higher) if higher else ("behind", [])
+    off = lower + _too_much(fmt, ours, theirs, ahead)
+    return ("conflict", off) if off else ("fuller", [])
+
+
+def _too_much(fmt: str, ours: dict, theirs: dict, matches: int) -> list[str]:
+    """The figures further above ours than this many more matches could take them."""
+    return [k for k, most in MOST_PER_MATCH[fmt].items()
+            if ours.get(k) is not None and theirs.get(k) is not None
+            and theirs[k] - ours[k] > most * matches]
+
+
+def settle(fmt: str, ours: dict, theirs: dict) -> dict | None:
+    """The career record when each source has matches the other lacks, or None
+    when ours should simply stand.
+
+    Cricsheet withholds some matches, and an article can be months old, so
+    often neither is complete. A career only grows, so the true figure is at
+    least the higher of the two. Runs and average, and the bowling figures,
+    belong together and come from the source that has counted more. Hundreds,
+    fifties, the highest score, five-wicket hauls and the best bowling then
+    never go below what the other source has.
+
+    Returned are the figures to lay over ours: None means that ours is shown.
+    """
+    ahead = theirs["matches"] - ours["matches"]
+    if _too_much(fmt, ours, theirs, max(ahead, 0) + MOST_UNSEEN):
+        return None
+    lower, higher = _apart(ours, theirs)
+    shown: dict = {}
+    for core, average, milestones, gap in CAREER_PARTS:
+        if any(theirs[k] is None for k in core):
+            continue
+        known = ours.get(core[0]) is not None
+        if not known and ahead <= 0:
+            continue  # too few balls for a record of ours, as in any other career
+        if ahead == 0 and abs(theirs[gap] - ours[gap]) < OTHER_MATCHES[gap]:
+            continue
+        a, b = ([f.get(k) for k in core] for f in (ours, theirs))
+        if not known or b > a or (b == a and ahead > 0):
+            keys = [*core, average]
+            keys += [k for k in milestones if not {k, *TOGETHER.get(k, ())} & set(lower)]
+        else:
+            keys = [k for k in milestones if {k, *TOGETHER.get(k, ())} & set(higher)]
+        for k in keys:
+            for key in (k, *TOGETHER.get(k, ())):
+                shown[key] = theirs[key]
+    if not shown:
+        return None
+    return {**dict.fromkeys(FIGURES), **shown, "matches": max(ours["matches"], theirs["matches"])}
 
 
 def check_player(record: dict, payloads: dict[str, dict]) -> dict:
     """The ``record`` block of a player file: each format's figures from
-    Wikipedia with what our own say about them."""
+    Wikipedia with what our own say about them. For ``mixed`` they are the
+    ones to show (see ``settle``), and ``theirs`` has Wikipedia's own."""
     formats: dict[str, dict] = {}
     for fmt, figures in record["formats"].items():
         wrong = problems(fmt, figures)
@@ -423,9 +501,14 @@ def check_player(record: dict, payloads: dict[str, dict]) -> dict:
             # We hold too little of this format to keep a record of it.
             entry["status"] = "only"
         else:
-            entry["status"], off = compare(fmt, our_figures(payload), figures)
+            ours = our_figures(payload)
+            entry["status"], off = compare(fmt, ours, figures)
             if off:
                 entry["differs"] = off
+                shown = settle(fmt, ours, figures)
+                if shown:
+                    entry.update(shown, status="mixed", outs=outs_from_average(shown["runs"], shown["batAvg"]),
+                                 theirs={k: figures[k] for k in ("matches", *off)})
         formats[fmt] = entry
     return {"source": "wikipedia", "title": record["title"], "url": article_url(record["title"]),
             "revision": record["revision"], "checked": record["fetched"][:10],
@@ -444,13 +527,13 @@ class Tally:
         self.players += 1
         for fmt, entry in block["formats"].items():
             self.statuses[fmt][entry["status"]] += 1
-            if entry["status"] in ("differs", "conflict"):
-                ours = our_figures(payloads[fmt])
+            if "differs" in entry:
+                ours, theirs = our_figures(payloads[fmt]), entry.get("theirs", entry)
                 self.disagreements.append({
                     "slug": player["slug"], "name": player["name"], "gender": player["gender"],
                     "format": fmt, "status": entry["status"], "url": block["url"],
-                    "figures": {k: [ours[k], entry[k]] for k in entry["differs"]},
-                    "matches": [ours["matches"], entry["matches"]]})
+                    "figures": {k: [ours[k], theirs[k]] for k in entry["differs"]},
+                    "matches": [ours["matches"], theirs["matches"]]})
 
     def totals(self) -> Counter:
         total: Counter = Counter()

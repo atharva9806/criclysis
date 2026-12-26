@@ -14,10 +14,13 @@ In short:
 | `data/styles.csv` | 72 hand-curated corrections | Part of this repository |
 | [Wikidata](https://www.wikidata.org) and [Wikimedia Commons](https://commons.wikimedia.org) | Player photos, each with its author and licence; never a number | Per image: CC0, public domain, CC BY, CC BY-SA or GODL-India; see section 3 |
 
+| [English Wikipedia](https://en.wikipedia.org) career tables | Career totals where Cricsheet lacks matches, and a check on every other career | CC BY-SA 4.0; see section 4 |
+
 Nothing else is used. There is no live-score API, no scraping and no paid
-feed. The pipeline uses the network in two places: `python -m pipeline fetch`,
-which downloads Cricsheet's files, and `python -m pipeline build --photos`,
-which asks Wikidata and Commons for photos (section 3).
+feed. The pipeline uses the network in three places: `python -m pipeline
+fetch`, which downloads Cricsheet's files; `build --photos`, which asks
+Wikidata and Commons for photos (section 3); and `build --records`, which asks
+Wikidata and Wikipedia for career records (section 4).
 
 ## 1. Ball-by-ball match data: Cricsheet
 
@@ -208,6 +211,63 @@ id only:
 - **Outages.** If Wikidata or Commons is down or slow, the build uses the
   cached answers, however old, or builds without photos. It never fails
   because of them.
+
+## 4. Career records: Wikipedia
+
+Cricsheet does not have every match. It withholds every men's match involving
+Afghanistan ([its policy](https://cricsheet.org/withheld-matches)) and has no
+ball-by-ball data for many older ones, so a career total from it can be too
+low. Virat Kohli's only T20I hundred, for example, came against Afghanistan.
+`build --records` (`pipeline/records.py`), which the data refresh runs,
+compares every career with the table in the player's article on the English
+Wikipedia:
+
+1. The player's ESPNcricinfo id leads to one Wikidata item, and that item to
+   one article, exactly as for photos. Never a name.
+2. The MediaWiki API, 50 articles per call, gives each article's lead
+   section. Its cricketer infobox is read for Tests, ODIs and T20Is only.
+3. Figures that contradict themselves (a highest score of 122 with no
+   hundred) make the table for that format `unusable`.
+4. Each format is then compared with ours:
+
+| Status | Meaning | The site shows |
+|---|---|---|
+| `agrees` | As many matches, same figures | Ours |
+| `fuller` | More matches, and nothing lower than ours or higher than the missing matches could add | **Wikipedia's**, credited |
+| `only` | We have too few balls to keep a record | **Wikipedia's**, credited |
+| `mixed` | Each has matches the other lacks: an old article, and matches Cricsheet withholds | **The higher figure of the two**, credited. Runs and average, and the bowling figures, come from the source that has counted more |
+| `behind` | Fewer matches, nothing higher: not updated yet | Ours |
+| `differs`, `conflict` | The matches do not explain the difference | Ours, and it is listed on `/fact-check` |
+| `unusable` | Incomplete or self-contradicting | Ours |
+
+- **What it is used for.** Career totals only: matches, runs, average,
+  hundreds, fifties, highest score, balls bowled, wickets, bowling average,
+  best figures and five-wicket hauls. The table has no innings, balls faced,
+  strike rate or boundaries, so those cover only our matches and are marked
+  with a dagger. Splits, form, strengths, weaknesses, strategy and the win
+  model never use it.
+- **Never lower than our own count.** A career only grows, so the audit
+  refuses a career record with fewer runs, wickets, hundreds and so on than we
+  have counted ourselves.
+- **Credit.** Each profile links the article, with the licence and the date it
+  was read.
+- **Politeness and outages.** As for photos: a User-Agent naming the project,
+  two seconds between requests, `maxlag`, about 60 calls for everyone and then
+  only what may have changed (daily for active players, weekly for the rest).
+  An outage means cached records.
+- **Limits.** Wikipedia is written by volunteers. It can lag, and it can be
+  wrong in ways these checks do not catch.
+
+## 5. The fact check
+
+`python -m pipeline audit` (`pipeline/audit.py`) runs in every refresh, before
+the import. It works every career total, yearly record, rate, player list and
+team record out again from the innings and matches, and checks that the career
+tables were read in full. One wrong sum stops the refresh, and the site keeps
+its last good data. It also compares Cricsheet with itself (match totals
+against the stated result and target); the few matches that disagree are
+listed, not corrected. The outcome is stored in `manifest.json` (`quality`)
+and shown on the site's `/fact-check` page.
 
 ## What is not in the data
 

@@ -24,7 +24,14 @@ for reason, n in reasons.most_common():
     print("unusable:", reason, n)
     for w in where[reason]:
         print("   ", w)
-for slug in ("v-kohli-ba607b88", "ea-perry-be150fc8"):
+mixed = [(b["asOf"], s, f, e) for s, b in blocks.items() for f, e in b["formats"].items() if e["status"] == "mixed"]
+print("mixed", len(mixed))
+for as_of, s, f, e in mixed:
+    ours = json.loads((root / "players" / f"{s}.json").read_text())["formats"][f]
+    b, w = (ours.get(k) or {"overall": {}, "milestones": {}} for k in ("batting", "bowling"))
+    mine = [ours["matches"], b["overall"].get("runs"), b["milestones"].get("hundreds"), b["milestones"].get("highest"), w["overall"].get("wickets"), w["milestones"].get("fiveWickets")]
+    print("MIX", s, f, as_of, "ours", mine, "shown", [e[k] for k in ("matches", "runs", "hundreds", "highest", "wickets", "fiveWickets")], "theirs", json.dumps(e["theirs"]))
+for slug in ("v-kohli-ba607b88", "ea-perry-be150fc8", "ac-kerr-7673c908"):
     print(slug, json.dumps(blocks.get(slug)))
 q = json.loads((root / "manifest.json").read_text())["quality"]
 print(json.dumps(q.get("coverage")))

@@ -278,11 +278,13 @@ export type PlayerPhoto = {
  * - `agrees`: as many matches, and every figure the same;
  * - `fuller`: more matches than ours and nothing lower, so it is shown as the career record;
  * - `only`: we keep no record of this format, so it is shown too;
+ * - `mixed`: each has matches the other lacks, so the figures are the higher of the two: null
+ *   where that is ours (see settle in pipeline/records.py);
  * - `behind`: fewer matches than ours, an article not yet updated;
  * - `differs`, `conflict`: the two disagree, and ours is shown;
  * - `unusable`: its own figures contradict each other.
  */
-export type RecordStatus = "agrees" | "fuller" | "only" | "behind" | "differs" | "conflict" | "unusable";
+export type RecordStatus = "agrees" | "fuller" | "only" | "mixed" | "behind" | "differs" | "conflict" | "unusable";
 
 /** One format's career figures from the infobox of a Wikipedia article; null where it gives none. */
 export type RecordFigures = {
@@ -304,8 +306,10 @@ export type RecordFigures = {
   bestRuns: number | null;
   catches: number | null;
   stumpings: number | null;
-  /** `differs` and `conflict`: which figures disagree. */
+  /** `differs`, `conflict` and `mixed`: which figures disagree. */
   differs?: string[];
+  /** `mixed`: Wikipedia's own figure for each of them, and its matches. */
+  theirs?: Record<string, number>;
   /** `unusable`: why. */
   reasons?: string[];
 };
@@ -350,7 +354,7 @@ export type RecordDisagreement = {
   name: string;
   gender: Gender;
   format: Fmt;
-  status: "differs" | "conflict";
+  status: "differs" | "conflict" | "mixed";
   url: string;
   /** Figure -> [ours, Wikipedia's]. */
   figures: Record<string, [number, number]>;

@@ -325,9 +325,9 @@ function fullCareers(fks: readonly FormatKey[]): SQL {
       cs.bat_innings, cs.balls, cs.runs AS own_runs,
       CASE WHEN ${bat} THEN ${w("runs")}::int ELSE cs.runs END AS runs,
       CASE WHEN ${bat} AND NOT (w->>'batAvg' IS NULL AND ${w("runs")} = 0) THEN ${w("outs")}::int ELSE cs.outs END AS outs,
-      CASE WHEN ${bat} THEN coalesce(${w("highest")}::int, cs.highest) ELSE cs.highest END AS highest,
-      CASE WHEN ${bat} THEN coalesce(${w("hundreds")}::int, cs.hundreds) ELSE cs.hundreds END AS hundreds,
-      CASE WHEN ${bat} THEN coalesce(${w("fifties")}::int, cs.fifties) ELSE cs.fifties END AS fifties,
+      coalesce(${w("highest")}::int, cs.highest) AS highest,
+      coalesce(${w("hundreds")}::int, cs.hundreds) AS hundreds,
+      coalesce(${w("fifties")}::int, cs.fifties) AS fifties,
       cs.bowl_innings,
       CASE WHEN ${bowl} THEN ${w("wickets")}::int ELSE cs.wickets END AS wickets,
       CASE WHEN ${bowl} THEN ${w("balls")}::int ELSE cs.bowl_balls END AS bowl_balls,
@@ -336,7 +336,7 @@ function fullCareers(fks: readonly FormatKey[]): SQL {
     CROSS JOIN (VALUES ${sql.join(fks.map((fk) => sql`(${fk}::text)`), sql`, `)}) AS k(fk)
     LEFT JOIN career_stats cs ON cs.player_id = p.id AND cs.format_key::text = k.fk
     LEFT JOIN LATERAL (
-      SELECT f AS w FROM (SELECT p.record->'formats'->split_part(k.fk, '-', 1) AS f) x WHERE f->>'status' IN ('fuller', 'only')
+      SELECT f AS w FROM (SELECT p.record->'formats'->split_part(k.fk, '-', 1) AS f) x WHERE f->>'status' IN ('fuller', 'only', 'mixed')
     ) r ON right(k.fk, 1) = CASE p.gender WHEN 'male' THEN 'm' ELSE 'w' END
     WHERE cs.player_id IS NOT NULL OR w IS NOT NULL`;
 }

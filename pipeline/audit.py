@@ -6,7 +6,8 @@ the figures out again by another route than the one that produced them:
 * arithmetic checks, which must never fail: career totals against the innings
   they are made of, the yearly records, the averages and rates, the players
   index, team records against the match list, and player innings against the
-  match totals;
+  match totals. Nor may a career record shown from Wikipedia be lower than
+  what we have counted ourselves;
 * source checks, which compare Cricsheet with itself: innings totals against
   the result and the target Cricsheet states separately from the balls. A few
   matches in the source disagree with themselves; those are listed, and only
@@ -25,6 +26,8 @@ import json
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .records import GROWING, our_figures
 
 #: Examples kept per check, for the log and the page.
 MAX_EXAMPLES = 60
@@ -177,10 +180,24 @@ def check_record(player: dict, check: Check) -> None:
             due += ["hundreds", "fifties", "highest"]
         if r["wickets"]:
             due += ["bowlAvg", "fiveWickets", "bestWickets"]
-        missing = [k for k in due if r[k] is None]
+        # Left out on purpose where ours is higher (records.settle).
+        kept = {"bestWickets" if k == "bestRuns" else k for k in r.get("differs", ())}
+        missing = [k for k in due if r[k] is None and k not in kept]
         if due:
             check.expect(not missing, f"no {', '.join(missing)}", slug=player["slug"],
                          name=player["name"], format=fmt)
+
+
+def check_floor(player: dict, check: Check) -> None:
+    """A career only grows: no total laid over ours may be lower than ours.
+    (Balls bowled may: they come with the wickets, from the source with more.)"""
+    for fmt, r in player.get("record", {}).get("formats", {}).items():
+        if r["status"] not in ("fuller", "mixed"):
+            continue
+        ours = our_figures(player["formats"][fmt])
+        low = [f"{name} {r[k]} below our {ours[k]}" for k, name in GROWING.items()
+               if k != "balls" and r[k] is not None and ours[k] is not None and r[k] < ours[k]]
+        check.expect(not low, ", ".join(low), slug=player["slug"], name=player["name"], format=fmt)
 
 
 def missing_records(manifest: dict, players: int) -> str | None:
@@ -305,6 +322,7 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
         Check("innings", "Every innings belongs to a match on that date against that team"),
         Check("sides", "Players' runs and wickets fit within their match totals"),
         Check("teams", "Team records equal a recount of the match list"),
+        Check("floor", "No career record is lower than our own count"),
         Check("results", "Match totals agree with the stated result", kind="source", limit=SOURCE_LIMIT),
         Check("targets", "The target is one more than the first innings", kind="source",
               limit=SOURCE_LIMIT),
@@ -318,6 +336,7 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
         player = _read(root / "players" / f"{row['slug']}.json")
         check_player(player, row, matches, checks, scored, taken)
         check_record(player, checks["records"])
+        check_floor(player, checks["floor"])
     check_sides(matches, scored, taken, checks["sides"])
     by_team: dict[tuple, list[dict]] = defaultdict(list)
     for match in matches.values():

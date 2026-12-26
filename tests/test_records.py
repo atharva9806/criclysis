@@ -167,7 +167,7 @@ class CompareWithOurs(unittest.TestCase):
         self.assertEqual(records.compare("t20i", {**same, "runs": 4187}, figures()), ("differs", ["runs"]))
 
     def test_an_article_not_yet_updated_is_behind(self):
-        self.assertEqual(records.compare("t20i", ours(matches=126, runs=4200, hundreds=1, highest=122),
+        self.assertEqual(records.compare("t20i", ours(matches=126, runs=4200, hundreds=1, fifties=38, highest=122),
                                          figures()), ("behind", []))
 
     def test_conflicts(self):
@@ -175,6 +175,11 @@ class CompareWithOurs(unittest.TestCase):
         self.assertEqual(records.compare("t20i", ours(matches=126), figures())[0], "conflict")
         # One missing match cannot be worth 225 runs in a T20I.
         self.assertEqual(records.compare("t20i", ours(matches=124), figures()), ("conflict", ["runs"]))
+
+    def test_fifties_and_best_bowling_count_too(self):
+        self.assertEqual(records.compare("t20i", ours(fifties=39), figures()), ("conflict", ["fifties"]))
+        self.assertEqual(records.compare("t20i", ours(bestWickets=1, bestRuns=9), figures()), ("conflict", ["bestRuns"]))
+        self.assertEqual(records.compare("t20i", ours(bestWickets=1, bestRuns=15), figures()), ("fuller", []))
 
     def test_player_block_and_tally(self):
         record = {"title": "A Batter (cricketer)", "revision": 7, "asOf": "2026-12-25",
@@ -193,6 +198,74 @@ class CompareWithOurs(unittest.TestCase):
         out = tally.to_json()
         self.assertEqual(out["formats"]["t20i"], {"differs": 1})
         self.assertEqual(out["disagreements"][0]["figures"]["runs"], [4180, 4188])
+
+
+def bare(**known) -> dict:
+    return {**dict.fromkeys(("matches", *records.FIGURES)), **known}
+
+
+class EachHasMatchesTheOtherLacks(unittest.TestCase):
+    """Real cases of December 2026."""
+
+    def settled(self, fmt, ours_, theirs) -> dict | None:
+        self.assertIn(records.compare(fmt, ours_, theirs)[0], ("differs", "conflict"))
+        out = records.settle(fmt, ours_, theirs)
+        return out and {k: v for k, v in out.items() if v is not None}
+
+    def test_an_old_article_with_matches_we_lack(self):
+        # Shanto: two hundreds against Afghanistan, which Cricsheet withholds; four Tests since the article.
+        self.assertEqual(self.settled(
+            "test", bare(matches=47, runs=2546, batAvg=29.6, hundreds=7, fifties=6, highest=163),
+            bare(matches=43, runs=2663, batAvg=33.71, hundreds=9, fifties=5, highest=163)),
+            {"matches": 47, "runs": 2663, "batAvg": 33.71, "hundreds": 9, "highest": 163})
+
+    def test_as_many_matches_but_not_the_same_ones(self):
+        # Kerr's 232 not out is not in Cricsheet.
+        self.assertEqual(self.settled(
+            "odi", bare(matches=90, runs=2519, batAvg=38.75, hundreds=4, fifties=13, highest=179,
+                        balls=4550, wickets=120, bowlAvg=29.5, fiveWickets=2, bestWickets=7, bestRuns=34),
+            bare(matches=90, runs=2659, batAvg=43.59, hundreds=5, fifties=11, highest=232,
+                 balls=4531, wickets=126, bowlAvg=27.15, fiveWickets=3, bestWickets=5, bestRuns=17)),
+            {"matches": 90, "runs": 2659, "batAvg": 43.59, "hundreds": 5, "highest": 232,
+             "balls": 4531, "wickets": 126, "bowlAvg": 27.15, "fiveWickets": 3})
+
+    def test_one_figure_left_behind(self):
+        # Perry: the article has 50 more ODIs, but not the latest highest score.
+        self.assertEqual(self.settled("odi", bare(matches=115, runs=3300, batAvg=50.0, hundreds=3, highest=115),
+                                      bare(matches=165, runs=4504, batAvg=49.49, hundreds=3, highest=112)),
+                         {"matches": 165, "runs": 4504, "batAvg": 49.49, "hundreds": 3})
+
+    def test_a_highest_score_from_a_match_we_lack(self):
+        self.assertEqual(self.settled("odi", bare(matches=74, runs=1900, batAvg=30.0, hundreds=0, highest=60),
+                                      bare(matches=52, runs=1301, batAvg=30.95, hundreds=0, highest=94)),
+                         {"matches": 74, "highest": 94})
+
+    def test_the_same_matches_with_a_mistake_keep_ours(self):
+        # Paranavitana made two Test hundreds, not five; Vinay Kumar took 38 wickets, not 48.
+        self.assertIsNone(self.settled("test", bare(matches=32, runs=1792, batAvg=32.58, hundreds=2),
+                                       bare(matches=32, runs=1792, batAvg=32.58, hundreds=5)))
+        self.assertIsNone(self.settled("odi", bare(matches=31, balls=1436, wickets=38, bowlAvg=37.45),
+                                       bare(matches=31, balls=1436, wickets=48, bowlAvg=30.44)))
+
+    def test_nothing_higher_keeps_ours(self):
+        self.assertIsNone(self.settled("odi", bare(matches=72, runs=409, balls=3315, wickets=100),
+                                       bare(matches=73, runs=350, balls=2950, wickets=86)))
+
+    def test_an_absurd_gap_keeps_ours(self):
+        self.assertIsNone(self.settled("t20i", bare(matches=50, runs=900, batAvg=25.0),
+                                       bare(matches=51, runs=9000, batAvg=25.0)))
+
+    def test_block_keeps_both(self):
+        record = {"title": "A Batter", "revision": 7, "asOf": None, "fetched": "2026-12-26T06:00:00+00:00",
+                  "formats": {"t20i": figures()}}
+        payload = {"matches": 118, "batting": {"overall": {"runs": 3963, "avg": 52.14},
+                                               "milestones": {"hundreds": 0, "fifties": 37, "highest": 130}}}
+        entry = records.check_player(record, {"t20i": payload})["formats"]["t20i"]
+        self.assertEqual((entry["status"], entry["runs"], entry["outs"], entry["highest"], entry["differs"], entry["theirs"]),
+                         ("mixed", 4188, 86, None, ["highest"], {"matches": 125, "highest": 122}))
+        tally = records.Tally()
+        tally.add({"slug": "a", "name": "A", "gender": "male"}, records.check_player(record, {"t20i": payload}), {"t20i": payload})
+        self.assertEqual(tally.to_json()["disagreements"][0]["figures"], {"highest": [130, 122]})
 
 
 def sparql(rows: list[tuple[str, str, str]], formatter: str = FORMATTER) -> dict:

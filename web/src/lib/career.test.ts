@@ -202,6 +202,19 @@ describe("withFullRecord", () => {
     expect(t.partial.has("matches")).toBe(false);
   });
 
+  it("lays only the higher figures over ours when both sources miss matches", () => {
+    // Runs are ours, but the highest score and a hundred come from a match we lack.
+    const [bat] = withFullRecord([batT20], record({ t20i: figures({ status: "mixed", matches: 7, hundreds: 1, highest: 122, highestNotOut: true, differs: ["hundreds", "highest"], theirs: { matches: 6, hundreds: 1, highest: 122 } }) }), "male");
+    expect(bat).toMatchObject({ matches: 7, runs: batT20.runs, batAvg: batT20.batAvg, hundreds: 1, highest: 122, highestNotOut: true, fifties: batT20.fifties });
+    expect(bat.partial!.has("highest") || bat.partial!.has("hundreds")).toBe(false);
+    expect(bat.partial!.has("runs") && bat.partial!.has("fifties")).toBe(true);
+    // Wickets are the article's, but our five-wicket hauls and best bowling are better.
+    const [bowl] = withFullRecord([bowlTest], record({ test: figures({ status: "mixed", matches: 70, balls: 12000, wickets: 250, bowlAvg: 20.5 }) }), "male");
+    expect(bowl).toMatchObject({ wickets: 250, bowlAvg: 20.5, fiveWkts: bowlTest.fiveWkts, best: bowlTest.best });
+    expect(bowl.partial!.has("fiveWkts") && bowl.partial!.has("best")).toBe(true);
+    expect(careerCover([batT20], record({ t20i: figures({ status: "mixed", matches: 7, theirs: { matches: 6 } }) })).mixed).toEqual([{ format: "t20i", matches: 7, held: 7, theirs: 6 }]);
+  });
+
   it("adds formats up without mixing matches in a rate", () => {
     const rows = withFullRecord([batTest, batOdi, batT20], record({ t20i: fullT20, odi: figures({ status: "agrees", matches: 321 }) }), "male");
     const t = battingTotal(rows)!;
@@ -252,7 +265,7 @@ describe("withFullRecord", () => {
     expect(careerCover([batTest, batOdi, batT20], record({
       test: figures({ status: "agrees", matches: 5 }), odi: figures({ status: "differs", matches: 321, differs: ["runs"] }), t20i: fullT20,
     }))).toEqual({
-      full: [{ format: "t20i", matches: 9, held: 7 }],
+      full: [{ format: "t20i", matches: 9, held: 7 }], mixed: [],
       disagree: [{ format: "odi", matches: [321, 321], figures: ["runs"] }],
       agree: ["test"], behind: [],
     });

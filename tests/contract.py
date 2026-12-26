@@ -187,7 +187,7 @@ FORMAT_SUMMARY = Obj({
     "bowlersMissingStyle": Int(), "firstDate": Str(DATE), "lastDate": Str(DATE),
 })
 # Optional: the fact check (pipeline/audit.py, pipeline/records.py).
-RECORD_STATUS = ("agrees", "fuller", "behind", "differs", "conflict", "unusable", "only")
+RECORD_STATUS = ("agrees", "fuller", "behind", "differs", "conflict", "unusable", "only", "mixed")
 QUALITY = Obj({
     "checkedAt?": Str(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00"),
     "checks?": Arr(Obj({"key": Str(), "label": Str(), "kind": Lit("arithmetic", "source", "records"),
@@ -203,7 +203,7 @@ QUALITY = Obj({
         "formats": Map(Map(Int(), allowed=RECORD_STATUS), allowed=("test", "odi", "t20i")),
         "disagreements": Arr(Obj({
             "slug": Str(), "name": Str(), "gender": GENDER, "format": FMT,
-            "status": Lit("differs", "conflict"), "url": Str(r"https://en\.wikipedia\.org/wiki/\S+"),
+            "status": Lit("differs", "conflict", "mixed"), "url": Str(r"https://en\.wikipedia\.org/wiki/\S+"),
             "figures": Map(Tup(NUM, NUM)), "matches": Tup(Int(), Int())})),
     }),
 })

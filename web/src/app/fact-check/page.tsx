@@ -200,19 +200,19 @@ function DisagreementTable({ rows, caption }: { rows: RecordDisagreement[]; capt
 
 const FIRST = 15;
 
-function Disagreements({ rows }: { rows: RecordDisagreement[] }) {
+function Disagreements({ rows, what }: { rows: RecordDisagreement[]; what: string }) {
   if (!rows.length) return <Muted>None in this build.</Muted>;
   const sorted = [...rows].sort((a, b) => b.matches[0] - a.matches[0] || a.name.localeCompare(b.name));
   return (
     <>
-      <DisagreementTable rows={sorted.slice(0, FIRST)} caption="Careers where our figures and Wikipedia's disagree, most matches first" />
+      <DisagreementTable rows={sorted.slice(0, FIRST)} caption={`${what}, most matches first`} />
       {sorted.length > FIRST ? (
         <details className="group mt-4">
           <summary className="btn-secondary inline-flex cursor-pointer">
             Show the other {int(sorted.length - FIRST)}
           </summary>
           <div className="mt-4">
-            <DisagreementTable rows={sorted.slice(FIRST)} caption="The other careers where the two disagree" />
+            <DisagreementTable rows={sorted.slice(FIRST)} caption={`${what}, the others`} />
           </div>
         </details>
       ) : null}
@@ -293,11 +293,21 @@ export default async function FactCheckPage() {
 
           {q.records ? (
             <Section
+              id="both-incomplete"
+              title="Where both miss matches"
+              sub="Each source has matches the other lacks: an article may be some months old, and Cricsheet withholds some matches. A career total only grows, so the site shows the higher figure. These players' true totals can be higher still."
+            >
+              <Disagreements rows={q.records.disagreements.filter((d) => d.status === "mixed")} what="Careers where both sources miss matches" />
+            </Section>
+          ) : null}
+
+          {q.records ? (
+            <Section
               id="disagreements"
               title="Where the two disagree"
-              sub="The matches do not explain these differences. Some are mistakes or late updates on Wikipedia, some are scoring corrections, and some may be ours. The site shows our own figures for them, which can be traced to every innings."
+              sub="Missing matches do not explain these differences. Most are a few balls or runs: scoring corrections, or mistakes on Wikipedia. Some may be ours. The site shows our own figures for them, which can be traced to every innings."
             >
-              <Disagreements rows={q.records.disagreements} />
+              <Disagreements rows={q.records.disagreements.filter((d) => d.status !== "mixed")} what="Careers where our figures and Wikipedia's disagree" />
             </Section>
           ) : null}
 

@@ -13,7 +13,9 @@
  *
  * Cricsheet does not have every match, so withFullRecord lays the career
  * record on Wikipedia over a format's row where that record covers more
- * matches and contradicts nothing (pipeline/records.py). Its infobox gives no
+ * matches and contradicts nothing (pipeline/records.py). Where each source has
+ * matches the other lacks, the figures laid over are only those higher than
+ * ours. The infobox gives no
  * innings, balls faced, strike rate or boundaries, so those stay ours and are
  * named in `partial`: they cover only the matches we have ball by ball. So is
  * a whole discipline that an infobox leaves out.
@@ -51,7 +53,8 @@ export type FullCareerRow = CareerRow & {
 };
 
 /** The formats' statuses whose Wikipedia figures are shown as the career record. */
-export const isShown = (r: RecordFigures | undefined): r is RecordFigures & { status: "fuller" | "only" } => r?.status === "fuller" || r?.status === "only";
+export const isShown = (r: RecordFigures | undefined): r is RecordFigures & { status: "fuller" | "only" | "mixed" } =>
+  r?.status === "fuller" || r?.status === "only" || r?.status === "mixed";
 
 const BAT: CareerField[] = ["runs", "hundreds", "fifties", "highest", "batAvg", "outs"];
 const BOWL: CareerField[] = ["wickets", "bowlBalls", "bowlAvg", "bowlSr", "bowlEcon", "best", "fiveWkts"];
@@ -97,6 +100,18 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
     for (const k of BAT_OWN) partial.add(k);
   } else if (hasRecord(base, "batting")) {
     for (const k of [...BAT, ...BAT_OWN]) partial.add(k);
+    // Runs are ours, but Wikipedia knows of a hundred or a higher score in a match we lack.
+    const raise = <K extends "hundreds" | "fifties">(key: K) => {
+      if (r[key] === null) return;
+      row[key] = r[key];
+      partial.delete(key);
+    };
+    raise("hundreds");
+    raise("fifties");
+    if (r.highest !== null) {
+      [row.highest, row.highestNotOut] = [r.highest, r.highestNotOut];
+      partial.delete("highest");
+    }
   }
   if (r.wickets !== null && r.balls !== null) {
     row.wickets = r.wickets;
@@ -120,6 +135,14 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
     }
   } else if (hasRecord(base, "bowling")) {
     for (const k of [...BOWL, ...BOWL_OWN]) partial.add(k);
+    if (r.fiveWickets !== null) {
+      row.fiveWkts = r.fiveWickets;
+      partial.delete("fiveWkts");
+    }
+    if (r.bestWickets !== null && r.bestRuns !== null) {
+      row.best = { wickets: r.bestWickets, runs: r.bestRuns };
+      partial.delete("best");
+    }
   }
   row.partial = partial;
   return row;
@@ -146,6 +169,8 @@ export function withFullRecord(careers: CareerRow[], record: CareerRecord | null
 export type CareerCover = {
   /** Formats shown from the fuller record, with the matches we have ball by ball. */
   full: { format: Fmt; matches: number; held: number }[];
+  /** Formats where each source has matches the other lacks, so the higher figures are shown. */
+  mixed: { format: Fmt; matches: number; held: number; theirs: number }[];
   /** Formats where the two sources disagree, so ours is shown. */
   disagree: { format: Fmt; matches: [ours: number, theirs: number]; figures: string[] }[];
   /** Formats where both give the same figures. */
@@ -155,12 +180,13 @@ export type CareerCover = {
 };
 
 export function careerCover(careers: CareerRow[], record: CareerRecord | null | undefined): CareerCover {
-  const out: CareerCover = { full: [], disagree: [], agree: [], behind: [] };
+  const out: CareerCover = { full: [], mixed: [], disagree: [], agree: [], behind: [] };
   for (const format of FORMATS) {
     const r = record?.formats[format];
     if (!r) continue;
     const held = careers.find((c) => c.format === format)?.matches ?? 0;
-    if (isShown(r)) out.full.push({ format, matches: r.matches ?? 0, held });
+    if (r.status === "mixed") out.mixed.push({ format, matches: r.matches ?? 0, held, theirs: r.theirs?.matches ?? 0 });
+    else if (isShown(r)) out.full.push({ format, matches: r.matches ?? 0, held });
     else if (r.status === "agrees") out.agree.push(format);
     else if (r.status === "behind") out.behind.push(format);
     else if (r.status === "differs" || r.status === "conflict") out.disagree.push({ format, matches: [held, r.matches ?? 0], figures: r.differs ?? [] });

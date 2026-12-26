@@ -332,6 +332,20 @@ is urgent unless `/api/health` returns `ok: false`.
   data. Don't override it; import a real build.
 - **Budget guard (exit code 2).** See "The database is near Neon's cap".
 
+### The fact check failed
+
+`Fact-check the build` works every total out again and stops the refresh when
+one is wrong. The site keeps its last good data. The step's summary names the
+check and gives examples:
+
+- **A total, rate, team or index check:** a bug in the pipeline. Reproduce it
+  with `python -m pipeline build --records` and `python -m pipeline audit`.
+- **"Career tables on Wikipedia were read in full":** more than 1 table in 10
+  lacks a figure it should have. Wikipedia's infobox has probably changed its
+  parameter names; see `parse_article` in `pipeline/records.py`.
+- **"only N of M players have a career record":** Wikidata or Wikipedia was
+  down and nothing was cached. The next refresh tries again.
+
 ### The replay check failed
 
 The Python check prints up to 20 mismatches, for example
@@ -448,6 +462,8 @@ npm run test:replays  # replay engine vs the fixture's matches and player files
 python -m pipeline --help
 python -m pipeline fetch --formats test odi t20i
 python -m pipeline build --genders male female   # add --photos for Wikimedia photos (needs query.wikidata.org and commons.wikimedia.org)
+                                               # add --records for career records (needs query.wikidata.org and en.wikipedia.org)
+python -m pipeline audit                          # the fact check
 python -m pipeline winprob --genders male female
 python -m pipeline replays --all --genders male female
 python -m pipeline verify-replays --data data/out

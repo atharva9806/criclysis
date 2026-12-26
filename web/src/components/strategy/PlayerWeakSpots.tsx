@@ -150,7 +150,7 @@ export function PlayerWeakSpots({ spots, name, discipline, sub }: { spots: WeakS
         Where {name} is weakest
       </h2>
       <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">{sub}</p>
-      <div className={`mt-4 grid grid-cols-1 gap-4 ${spots.length > 2 ? "lg:grid-cols-3" : ""} ${spots.length > 1 ? "md:grid-cols-2" : ""}`}>
+      <div className={`mt-4 grid grid-cols-1 gap-4 ${spots.length > 2 ? "lg:grid-cols-3 md:max-lg:[&>:last-child]:col-span-2" : ""} ${spots.length > 1 ? "md:grid-cols-2" : ""}`}>
         {spots.map((s) => (
           <Card key={s.aspect} s={s} name={name} discipline={discipline} />
         ))}

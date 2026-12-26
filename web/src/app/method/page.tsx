@@ -506,7 +506,6 @@ export default async function MethodPage() {
               <tr>
                 <th scope="col">Format</th>
                 <th scope="col">Label</th>
-                <th scope="col" className="num">Grounds labelled</th>
                 <th scope="col" className="num">Right side later</th>
                 <th scope="col" className="num">Gap later</th>
               </tr>
@@ -516,7 +515,6 @@ export default async function MethodPage() {
                 <tr key={c.formatKey + c.what}>
                   <th scope="row">{formatKeyLabel(c.formatKey)}</th>
                   <td>{c.what}</td>
-                  <td className="num">{int(c.labelled)}</td>
                   <td className="num font-semibold">
                     {int(c.right)} of {int(c.labelled)}
                   </td>
@@ -526,7 +524,7 @@ export default async function MethodPage() {
             </tbody>
           </TableWrap>
           <p className="mt-2 max-w-prose text-sm text-muted">
-            &ldquo;Gap later&rdquo; is how far apart the two kinds of ground were in the later matches: how much better spin did, against pace, at grounds
+            &ldquo;Right side later&rdquo; counts the labelled grounds that landed on the side of their label. &ldquo;Gap later&rdquo; is how far apart the two kinds of ground were in the later matches: how much better spin did, against pace, at grounds
             labelled spin-friendly than at grounds labelled pace-friendly, or how many more runs came at high-scoring grounds than at low-scoring ones.
           </p>
         </div>

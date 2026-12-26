@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { careerStats, dismissalCounts, innings, matches, players, profileDimensions, splits, traits, yearlyStats } from "@/db/schema";
 import type {
   CareerRow,
+  CareerYearRow,
   InningsRow,
   LeaderRow,
   PlayerHeader,
@@ -251,6 +252,17 @@ async function loadPlayerHeader(slug: string): Promise<{ player: PlayerHeader; c
   return base ? { player: toPlayerHeader(base.player), careers: base.careers } : null;
 }
 
+/** Runs and wickets per year in every format (one indexed query), for the overall-career charts. */
+async function loadCareerYears(slug: string): Promise<CareerYearRow[]> {
+  const rows = await db
+    .select({ formatKey: yearlyStats.formatKey, year: yearlyStats.year, batInnings: yearlyStats.batInnings, runs: yearlyStats.runs, bowlInnings: yearlyStats.bowlInnings, wickets: yearlyStats.wickets })
+    .from(yearlyStats)
+    .innerJoin(players, eq(players.id, yearlyStats.playerId))
+    .where(eq(players.slug, slug))
+    .orderBy(asc(yearlyStats.year));
+  return rows.map(({ formatKey, ...r }) => ({ format: fmtOfKey(formatKey), ...r }));
+}
+
 async function loadPlayerSummary(slug: string, fmt?: Fmt): Promise<PlayerSummary | null> {
   const base = await playerWithCareers(slug);
   if (!base) return null;
@@ -468,6 +480,7 @@ async function loadPlayerNames(slugs: string[]): Promise<{ slug: string; name: s
 export const getPlayerProfile = cached("getPlayerProfile", loadPlayerProfile);
 export const getPlayerSummary = cached("getPlayerSummary", loadPlayerSummary);
 export const getPlayerHeader = cached("getPlayerHeader", loadPlayerHeader);
+export const getCareerYears = cached("getCareerYears", loadCareerYears);
 export const listPlayers = cached("listPlayers", loadPlayers);
 export const getLeaders = cached("getLeaders", loadLeaders);
 export const getLeaderCards = cached("getLeaderCards", loadLeaderCards);

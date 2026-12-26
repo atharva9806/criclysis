@@ -27,23 +27,6 @@ const dir = process.env.REPLAY_DATA_DIR ? resolve(process.cwd(), process.env.REP
 // explicit REPLAY_DATA_DIR without a build in it fails instead of passing.
 const run = Boolean(process.env.REPLAY_DATA_DIR) || existsSync(`${DEFAULT_DIR}/matches.json`);
 
-/**
- * fixtures/data-out's replays predate the extras breakdown (ball [9]) and can
- * only be regenerated from the archives the fixture was built from, which the
- * development sandbox cannot download. Until then three bowlers there are
- * charged byes or leg byes run off a no-ball. These are the only
- * disagreements (tests/test_contract.py pins the same ones); once the fixture
- * is regenerated there are none, and this list must go.
- */
-const STALE_FIXTURE =
-  resolve(dir) === resolve(DEFAULT_DIR)
-    ? [
-        "1448350: JE Root (a343262c) bowled [balls, runs, wickets, maidens] [[30,20,1,0],[54,66,1,1]] in the replay but [[30,20,1,0],[54,65,1,1]] in their player file",
-        "1448352: JJ Bumrah (462411b3) bowled [balls, runs, wickets, maidens] [[198,116,2,5]] in the replay but [[198,112,2,5]] in their player file",
-        "1449769: M Jansen (81c36ee9) bowled [balls, runs, wickets, maidens] [[84,50,3,5],[108,58,1,3]] in the replay but [[84,49,3,5],[108,58,1,3]] in their player file",
-      ]
-    : [];
-
 const readJson = <T,>(file: string): T => JSON.parse(readFileSync(file, "utf8")) as T;
 type Figures = [balls: number, runs: number, wickets: number, maidens: number];
 const sorted = (rows: Figures[]) => JSON.stringify([...rows].sort((a, b) => a.join(",").localeCompare(b.join(","), "en", { numeric: true })));
@@ -118,9 +101,8 @@ describe(`every replay in ${dir}`, () => {
       }
     }
     console.info(`[replays] ${files.length} replays, ${compared} bowling innings compared, ${problems.length} problems`);
-    if (problems.length > STALE_FIXTURE.length) console.error(problems.slice(0, 20).join("\n"));
+    if (problems.length) console.error(problems.slice(0, 20).join("\n"));
     expect(compared).toBeGreaterThan(0);
-    expect(problems.slice(0, 20), `${problems.length} problems`).toEqual(STALE_FIXTURE);
-    expect(problems.length).toBe(STALE_FIXTURE.length);
+    expect(problems.slice(0, 20), `${problems.length} problems`).toEqual([]);
   });
 });

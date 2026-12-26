@@ -174,6 +174,8 @@ class Any(Spec):
 GENDER = Lit("male", "female")
 FMT = Lit("test", "odi", "t20i")
 FK = Str(FORMAT_KEY)
+GROUND_ASSIST = ("pace", "spin", "even")
+GROUND_SCORING = ("high", "par", "low")
 NUM = Num()
 NNUM = Null(Num())
 PCT = Num(0, 100)
@@ -275,6 +277,8 @@ BATTING = Obj({
     **{k: Map(BAT_SPLIT) for k in (
         "byType", "byFamily", "byPhase", "byEntry", "byTypePhase", "byOpposition", "byCountry",
         "byVenue", "byHome", "byInningsNo", "byChase", "byPosition", "byYear")},
+    "byGroundAssist": Map(BAT_SPLIT, allowed=GROUND_ASSIST),
+    "byGroundScoring": Map(BAT_SPLIT, allowed=GROUND_SCORING),
     "dismissals": Map(Int()), "dismissedByType": Map(Int()),
     "vsBowler": Map(Obj({**BAT_SPLIT_FIELDS, "name": Str()}), keys=PERSON_ID),
     "innings": Arr(BAT_INNINGS),
@@ -284,7 +288,12 @@ BOWLING = Obj({
     "milestones": Obj({"best": Null(Obj({"wickets": Int(), "runs": Int()})),
                        "fiveWickets": Int(), "fourWickets": Int()}),
     **{k: Map(BOWL_SPLIT) for k in (
-        "byHand", "byPhase", "byOpposition", "byCountry", "byHome", "byInningsNo", "byYear")},
+        "byHand", "byPhase", "byOpposition", "byCountry", "byVenue", "byHome", "byInningsNo",
+        "byYear")},
+    "byHandPhase": Map(BOWL_SPLIT, keys=r"(right|left)\|[a-z_]+"),
+    "byBatOrder": Map(BOWL_SPLIT, allowed=("top", "middle", "tail")),
+    "byGroundAssist": Map(BOWL_SPLIT, allowed=GROUND_ASSIST),
+    "byGroundScoring": Map(BOWL_SPLIT, allowed=GROUND_SCORING),
     "wicketKinds": Map(Int()),
     "vsBatter": Map(Obj({**BOWL_SPLIT_FIELDS, "name": Str()}), keys=PERSON_ID),
     "innings": Arr(BOWL_INNINGS),
@@ -347,10 +356,31 @@ COHORTS = Map(Map(QUARTILES, allowed=(
     "batting.balls_per_dismissal", "bowling.average", "bowling.economy",
     "bowling.strike_rate", "bowling.dot_pct")), keys=FORMAT_KEY)
 FIRST_INNINGS = Obj({"n": Int(), "avg": NNUM})
+FAMILY = Obj({"balls": Int(), "runs": Int(), "wickets": Int()})
+GROUND_FIELDS = Obj({
+    "pace": FAMILY, "spin": FAMILY,
+    "assist": Null(Lit(*GROUND_ASSIST)), "scoring": Null(Lit(*GROUND_SCORING)),
+    "assistIndex": Null(Num(0)), "scoringIndex": Null(Num(0)),
+})
+
+
+class Ground(Spec):
+    """A GroundRating: an index and its label come together or not at all."""
+
+    def check(self, value, path, errors):
+        before = len(errors)
+        GROUND_FIELDS.check(value, path, errors)
+        if len(errors) > before:
+            return
+        for label, index in (("assist", "assistIndex"), ("scoring", "scoringIndex")):
+            if (value[label] is None) != (value[index] is None):
+                errors.append(f"{path}: {label} {value[label]!r} with {index} {value[index]!r}")
+
+
 VENUES = Obj({"venues": Map(Obj({
     "key": Str(), "name": Str(), "city": Str(), "country": Str(),
     "formats": Map(Obj({"matches": Int(), "runsPerOver": NUM, "ballsPerWicket": NNUM,
-                        "firstInnings": FIRST_INNINGS}), keys=FORMAT_KEY),
+                        "firstInnings": FIRST_INNINGS, "ground": Ground()}), keys=FORMAT_KEY),
 }))})
 
 TEAM_REF = Obj({"id": Str(TEAM_ID), "name": Str()})
@@ -386,11 +416,11 @@ RECORD5_FIELDS = {"matches": Int(), "won": Int(), "lost": Int(), "tied": Int(), 
 RECORD5 = Obj(RECORD5_FIELDS)
 PHASE_ROW = Obj({"phase": Str(), "label": Str(), "innings": Int(), "balls": Int(),
                  "runs": Int(), "wickets": Int(), "dots": Int(), "fours": Int(), "sixes": Int()})
-TEAM_FORMAT = Obj({
-    "formatKey": FK,
-    "span": Obj({"first": Str(DATE), "last": Str(DATE)}),
-    "record": RECORD5,
-    "byYear": Arr(Obj({"year": Str(r"\d{4}"), **RECORD5_FIELDS})),
+TYPE_ROW = Obj({"type": Lit("rf", "rfm", "rm", "lf", "lfm", "lm", "ob", "lb", "sla", "slc"),
+                "innings": Int(), "balls": Int(), "runs": Int(), "wickets": Int(),
+                "dots": Int(), "fours": Int(), "sixes": Int()})
+#: What a team file holds twice: over every match, and over the recent window.
+TEAM_SECTIONS = {
     "headToHead": Arr(Obj({"opponentId": Str(TEAM_ID), "opponent": Str(), "lastMatchId": Str(),
                            "lastDate": Str(DATE), **RECORD5_FIELDS})),
     "venueType": Obj({k: RECORD5 for k in ("home", "away", "neutral", "unknown")}),
@@ -398,9 +428,6 @@ TEAM_FORMAT = Obj({
     "toss": Obj({"won": Int(), "lost": Int(), "winPctWonToss": Null(PCT),
                  "winPctLostToss": Null(PCT),
                  "decisions": Obj({"bat": RECORD5, "field": RECORD5})}),
-    "venues": Arr(Obj({"venueKey": Str(), "name": Str(), "city": Str(), "country": Str(),
-                       "firstInnings": FIRST_INNINGS, "teamFirstInnings": FIRST_INNINGS,
-                       "record": RECORD5}), max_len=40),
     "phases": Obj({"batting": Arr(PHASE_ROW), "bowling": Arr(PHASE_ROW)}),
     "topBatters": Arr(Obj({"playerId": Str(PERSON_ID), "name": Str(), "slug": Null(Str()),
                            "innings": Int(), "runs": Int(), "balls": Int(), "outs": Int(),
@@ -408,7 +435,23 @@ TEAM_FORMAT = Obj({
     "topBowlers": Arr(Obj({"playerId": Str(PERSON_ID), "name": Str(), "slug": Null(Str()),
                            "innings": Int(), "balls": Int(), "runsConceded": Int(),
                            "wickets": Int(), "fiveWickets": Int()}), max_len=15),
+    "battingVsType": Arr(TYPE_ROW), "bowlingByType": Arr(TYPE_ROW),
+    "groundAssist": Obj({k: RECORD5 for k in GROUND_ASSIST}),
+    "groundScoring": Obj({k: RECORD5 for k in GROUND_SCORING}),
+    "firstInnings": Obj({"scored": FIRST_INNINGS, "conceded": FIRST_INNINGS}),
+}
+TEAM_FORMAT = Obj({
+    "formatKey": FK,
+    "span": Obj({"first": Str(DATE), "last": Str(DATE)}),
+    "record": RECORD5,
+    "byYear": Arr(Obj({"year": Str(r"\d{4}"), **RECORD5_FIELDS})),
+    **TEAM_SECTIONS,
+    "venues": Arr(Obj({"venueKey": Str(), "name": Str(), "city": Str(), "country": Str(),
+                       "firstInnings": FIRST_INNINGS, "teamFirstInnings": FIRST_INNINGS,
+                       "record": RECORD5}), max_len=40),
     "recentMatchIds": Arr(Str(), max_len=10),
+    "recent": Null(Obj({"months": Int(1), "from": Str(DATE), "to": Str(DATE),
+                        "record": RECORD5, **TEAM_SECTIONS})),
 })
 TEAMS_INDEX = Obj({"schemaVersion": Lit(2), "teams": Arr(Obj({
     "id": Str(TEAM_ID), "name": Str(), "gender": GENDER, "label": Str(),

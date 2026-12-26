@@ -65,7 +65,7 @@ class Builder:
         self.aggregators: dict[str, Aggregator] = {}
         self.matches: list[dict] = []
         self.venues = VenueBook(corpus.venues)
-        self.teams = TeamBook()
+        self.teams = TeamBook(self.styles)
         # Person ids the corpus files under both genders. A person has one
         # gender, so only one of their records can be exported; where each
         # side played is kept for the warning that says which.
@@ -93,8 +93,8 @@ class Builder:
             self._note_appearances(fmt, match, deliveries)
         row = build_match_row(raw, match_id, fmt, venue_key=key, country=match.country)
         self.matches.append(row)
-        self.venues.add(row)
-        self.teams.add(row, deliveries)
+        figures = self.teams.add(row, deliveries)
+        self.venues.add(row, figures.bowling_totals())
 
     def _note_appearances(self, fmt: str, match, deliveries) -> None:
         """Where each person filed under both genders played: (gender, format,
@@ -169,8 +169,10 @@ class Builder:
         out_dir.mkdir(parents=True, exist_ok=True)
         self.aggregators = {fk: self.aggregators[fk] for fk in FORMAT_KEYS
                             if fk in self.aggregators}
-        for agg in self.aggregators.values():
+        ratings = self.venues.ratings()
+        for fk, agg in self.aggregators.items():
             agg.finalise()
+            agg.add_ground_splits(ratings.get(fk, {}))
 
         players = export_players(self.aggregators, metadata, out_dir, pretty=pretty, photos=photos,
                                  records=records)

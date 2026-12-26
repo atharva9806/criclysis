@@ -263,25 +263,27 @@ function ColumnGuide({ disciplines }: { disciplines: Discipline[] }) {
 
 function rates(careers: CareerRow[], d: Discipline): { title: string; unit: string; note: string; data: FormatRate[] }[] {
   const rows = careers.filter((c) => hasRecord(c, d));
-  const rate = (c: CareerRow, value: number | null, sample: string | null): FormatRate => ({ format: c.format, value, text: num(value), sample: sample ?? "" });
+  const rate = (c: CareerRow, t: Total, field: string, value: number | null, sample: string | null): FormatRate => ({
+    format: c.format, value, text: mark(t, field, num(value)), sample: sample ?? "",
+  });
   if (d === "batting") {
     const of = rows.map((c) => ({ c, t: battingTotal([c])! }));
     return [
-      { title: "Batting average", unit: "runs per dismissal", note: "runs per dismissal", data: of.map(({ c, t }) => rate(c, t.average, count(t.outs, "dismissal"))) },
-      { title: "Strike rate", unit: "runs per 100 balls", note: "runs per 100 balls", data: of.map(({ c, t }) => rate(c, t.strikeRate, line(count(t.balls, "ball"), t.partial.has("strikeRate") ? "ball-by-ball matches only" : null))) },
+      { title: "Batting average", unit: "runs per dismissal", note: "runs per dismissal", data: of.map(({ c, t }) => rate(c, t, "average", t.average, count(t.outs, "dismissal"))) },
+      { title: "Strike rate", unit: "runs per 100 balls", note: "runs per 100 balls", data: of.map(({ c, t }) => rate(c, t, "strikeRate", t.strikeRate, count(t.balls, "ball"))) },
     ];
   }
   const of = rows.map((c) => ({ c, t: bowlingTotal([c])! }));
   return [
-    { title: "Bowling average", unit: "runs per wicket", note: "runs per wicket, lower is better", data: of.map(({ c, t }) => rate(c, t.average, count(t.wickets, "wicket"))) },
-    { title: "Economy rate", unit: "runs per over", note: "runs per over, lower is better", data: of.map(({ c, t }) => rate(c, t.economy, count(t.balls, "ball"))) },
+    { title: "Bowling average", unit: "runs per wicket", note: "runs per wicket, lower is better", data: of.map(({ c, t }) => rate(c, t, "average", t.average, count(t.wickets, "wicket"))) },
+    { title: "Economy rate", unit: "runs per over", note: "runs per over, lower is better", data: of.map(({ c, t }) => rate(c, t, "economy", t.economy, count(t.balls, "ball"))) },
   ];
 }
 
 function RatesCard({ careers, d, tableId }: { careers: CareerRow[]; d: Discipline; tableId: string }) {
   const panels = rates(careers, d);
   const label = panels
-    .map((p) => `${p.title} by format (${p.note}): ${p.data.map((r) => `${FORMAT_LABEL[r.format]} ${r.text} from ${r.sample}`).join(", ")}.`)
+    .map((p) => `${p.title} by format (${p.note}): ${p.data.map((r) => `${FORMAT_LABEL[r.format]} ${r.text.replace(DAGGER, "")} from ${r.sample}${r.text.endsWith(DAGGER) ? " in ball-by-ball matches only" : ""}`).join(", ")}.`)
     .join(" ");
   return (
     <div className="card p-4 sm:p-5">
@@ -290,7 +292,7 @@ function RatesCard({ careers, d, tableId }: { careers: CareerRow[]; d: Disciplin
         {panels.map((p) => (
           <div key={p.title}>
             <p className="text-sm font-semibold">
-              {p.title} <span className="text-xs font-normal text-muted">{p.note}</span>
+              {p.title} <span className="text-xs font-normal text-muted">{p.data.some((r) => r.text.endsWith(DAGGER)) ? `${p.note}, ${DAGGER} ball-by-ball matches only` : p.note}</span>
             </p>
             <div className="mt-1" style={{ height: Math.max(100, 40 * p.data.length) }}>
               <RateByFormat data={p.data} unit={p.unit} />

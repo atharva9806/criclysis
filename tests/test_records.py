@@ -247,8 +247,13 @@ class EachHasMatchesTheOtherLacks(unittest.TestCase):
         self.assertIsNone(self.settled("odi", bare(matches=31, balls=1436, wickets=38, bowlAvg=37.45),
                                        bare(matches=31, balls=1436, wickets=48, bowlAvg=30.44)))
 
+    def test_more_matches_with_lower_figures_raise_only_the_match_count(self):
+        # The article counted the latest match, but its totals are older than ours.
+        self.assertEqual(self.settled("odi", bare(matches=72, runs=409, balls=3315, wickets=100),
+                                      bare(matches=73, runs=350, balls=2950, wickets=86)), {"matches": 73})
+
     def test_nothing_higher_keeps_ours(self):
-        self.assertIsNone(self.settled("odi", bare(matches=72, runs=409, balls=3315, wickets=100),
+        self.assertIsNone(self.settled("odi", bare(matches=73, runs=409, balls=3315, wickets=100),
                                        bare(matches=73, runs=350, balls=2950, wickets=86)))
 
     def test_an_absurd_gap_keeps_ours(self):

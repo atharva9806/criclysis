@@ -481,8 +481,8 @@ def settle(fmt: str, ours: dict, theirs: dict) -> dict | None:
         for k in keys:
             for key in (k, *TOGETHER.get(k, ())):
                 shown[key] = theirs[key]
-    if not shown:
-        return None
+    if not shown and ahead <= 0:
+        return None  # nothing there is higher than ours
     return {**dict.fromkeys(FIGURES), **shown, "matches": max(ours["matches"], theirs["matches"])}
 
 

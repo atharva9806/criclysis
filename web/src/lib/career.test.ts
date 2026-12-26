@@ -267,6 +267,15 @@ describe("withFullRecord", () => {
     expect(fallback.partial.has("average") && fallback.partial.has("economy")).toBe(true);
   });
 
+  it("raises only the match count when that is all Wikipedia has more of", () => {
+    const none = Object.fromEntries(Object.keys(figures({})).map((k) => [k, null]));
+    const only = { ...none, status: "mixed", matches: 330, highestNotOut: false, differs: ["runs"] } as ReturnType<typeof figures>;
+    const [odi] = withFullRecord([batOdi], record({ odi: only }), "male");
+    expect(odi.matches).toBe(330);
+    expect([odi.runs, odi.batAvg, odi.hundreds, odi.highest]).toEqual([batOdi.runs, batOdi.batAvg, batOdi.hundreds, batOdi.highest]);
+    expect(odi.partial!.has("runs")).toBe(true);
+  });
+
   it("rounds an average the article cut off", () => {
     // 5254 runs at 150 dismissals is 35.0267, which some articles give as 35.02.
     const [odi] = withFullRecord([batOdi], record({ odi: figures({ matches: 330, runs: 5254, batAvg: 35.02, outs: 150 }) }), "male");

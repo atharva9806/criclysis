@@ -45,7 +45,7 @@ ARTICLE_BASE = "https://en.wikipedia.org/wiki/"
 
 CACHE_FILE = CACHE_DIR / "records" / "records.json"
 #: refresh.yml puts this in the actions/cache key.
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 #: A record younger than this is reused. Active players' articles change after
 #: every match; the others hardly ever.
 MAX_AGE_ACTIVE = timedelta(hours=20)
@@ -87,8 +87,14 @@ _WRAPPERS = {"nowrap", "small", "nobold", "nobr", "nts", "ntsh", "formatnum", "v
 _DASHES = "-‐‑‒–—−"
 
 
+def _key(name: str) -> str:
+    """Articles write the same parameter as 'bat avg1', 'bat_avg1' and
+    '100s/50s1', '100s_50s1': only the letters and digits count."""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
 def infobox(text: str) -> dict[str, str] | None:
-    """The parameters of the article's cricketer infobox.
+    """The parameters of the article's cricketer infobox, by :func:`_key`.
 
     None when there is none, or more than one: then nothing says which holds
     the career figures.
@@ -129,8 +135,10 @@ def infobox(text: str) -> dict[str, str] | None:
     out: dict[str, str] = {}
     for param in params:
         key, eq, value = param.partition("=")
-        if eq:
-            out[re.sub(r"\s+", " ", key.strip().lower())] = value.strip()
+        key, value = _key(key), value.strip()
+        if eq and value:
+            # Two spellings of one parameter with different values: neither can be trusted.
+            out[key] = value if out.get(key, value) == value else "\0"
     return out
 
 
@@ -238,7 +246,7 @@ def parse_article(text: str) -> dict | None:
             continue
 
         def get(*names: str, n: int = n) -> str:
-            return next((plain(box[f"{k}{n}"]) for k in names if box.get(f"{k}{n}")), "")
+            return next((plain(box[f"{_key(k)}{n}"]) for k in names if box.get(f"{_key(k)}{n}")), "")
 
         hundreds, fifties = _pair(get("100s/50s"))
         catches, stumpings = _pair(get("catches/stumpings"))
@@ -294,12 +302,12 @@ def problems(fmt: str, r: dict) -> list[str]:
     hundreds, fifties, wickets, balls = r["hundreds"], r["fifties"], r["wickets"], r["balls"]
     if not matches:
         return ["no match count"]
-    if runs is None:
-        return ["no run count"]
-    if highest is not None and highest > runs:
+    if runs is None and (balls is None or wickets is None):
+        return ["no run count"]  # a bowler who never batted has a dash
+    if highest is not None and highest > (runs or 0):
         out.append("highest score above the run total")
     if hundreds is not None and fifties is not None:
-        if 100 * hundreds + 50 * fifties > runs:
+        if 100 * hundreds + 50 * fifties > (runs or 0):
             out.append("more hundreds and fifties than the runs allow")
         if highest is not None:
             if (highest >= 100) != (hundreds > 0):

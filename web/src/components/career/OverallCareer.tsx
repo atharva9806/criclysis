@@ -64,8 +64,8 @@ function battingFigures(t: BattingTotal, lead: boolean): Figure[] {
     lead || partial
       ? { key: "m", label: "Matches", value: int(t.matches), sample: line(behind(t, "innings", t.innings, "innings", "innings")) }
       : { key: "i", label: "Innings", value: int(t.innings), sample: line(count(t.notOuts, "not out", "not out")) },
-    { key: "r", label: "Runs", value: int(t.runs), sample: line(behind(t, "balls", t.balls, "ball faced", "balls faced")) },
-    { key: "a", label: <Term id="battingAverage" />, value: num(t.average), sample: line("runs per dismissal", count(t.outs, "dismissal")) },
+    { key: "r", label: "Runs", value: mark(t, "runs", int(t.runs)), sample: line(behind(t, "balls", t.balls, "ball faced", "balls faced")) },
+    { key: "a", label: <Term id="battingAverage" />, value: mark(t, "average", num(t.average)), sample: line("runs per dismissal", count(t.outs, "dismissal")) },
     { key: "s", label: <Term id="strikeRate" />, value: mark(t, "strikeRate", num(t.strikeRate)), sample: "runs per 100 balls" },
     { key: "h", label: "Hundreds / fifties", value: `${mark(t, "hundreds", int(t.hundreds))} / ${mark(t, "fifties", int(t.fifties))}`, sample: "scores of 100 or more / 50 to 99" },
     { key: "hs", label: "Highest score", value: mark(t, "highest", score(t.highest, t.highestNotOut)), sample: t.highestNotOut ? "not out" : "" },
@@ -74,10 +74,10 @@ function battingFigures(t: BattingTotal, lead: boolean): Figure[] {
 
 function bowlingFigures(t: BowlingTotal, lead: boolean): Figure[] {
   return [
-    { key: "w", label: "Wickets", value: int(t.wickets), sample: line(lead || t.partial.has("innings") ? count(t.matches, "match", "matches") : null, behind(t, "innings", t.innings, "innings", "innings")) },
-    { key: "a", label: <Term id="bowlingAverage" />, value: rateOf(t, "average", t.average), sample: "runs per wicket" },
+    { key: "w", label: "Wickets", value: mark(t, "wickets", int(t.wickets)), sample: line(lead || t.partial.has("innings") ? count(t.matches, "match", "matches") : null, behind(t, "innings", t.innings, "innings", "innings")) },
+    { key: "a", label: <Term id="bowlingAverage" />, value: mark(t, "average", rateOf(t, "average", t.average)), sample: "runs per wicket" },
     { key: "e", label: <Term id="economy" />, value: mark(t, "economy", rateOf(t, "economy", t.economy)), sample: line("runs per over", t.balls === null ? null : `${overs(t.balls)} overs`) },
-    { key: "s", label: <Term id="bowlingStrikeRate" />, value: num(t.strikeRate, 1), sample: "balls per wicket" },
+    { key: "s", label: <Term id="bowlingStrikeRate" />, value: mark(t, "strikeRate", num(t.strikeRate, 1)), sample: "balls per wicket" },
     { key: "b", label: <Term id="bestFigures" />, value: mark(t, "best", figures(t.best)), sample: "wickets / runs, one innings" },
     { key: "5", label: <Term id="fiveWickets">Five-wicket hauls</Term>, value: mark(t, "fiveWkts", int(t.fiveWkts)), sample: line(behind(t, "fourWkts", t.fourWkts, "four-wicket haul")) },
   ];
@@ -139,17 +139,17 @@ const BOWL_COLUMNS: Column[] = [
 
 function battingCells(t: BattingTotal): string[] {
   return [
-    int(t.matches), mark(t, "innings", int(t.innings)), mark(t, "notOuts", int(t.notOuts)), int(t.runs),
-    mark(t, "highest", score(t.highest, t.highestNotOut)), num(t.average), mark(t, "balls", int(t.balls)), mark(t, "strikeRate", num(t.strikeRate)),
+    int(t.matches), mark(t, "innings", int(t.innings)), mark(t, "notOuts", int(t.notOuts)), mark(t, "runs", int(t.runs)),
+    mark(t, "highest", score(t.highest, t.highestNotOut)), mark(t, "average", num(t.average)), mark(t, "balls", int(t.balls)), mark(t, "strikeRate", num(t.strikeRate)),
     mark(t, "hundreds", int(t.hundreds)), mark(t, "fifties", int(t.fifties)), mark(t, "fours", int(t.fours)), mark(t, "sixes", int(t.sixes)),
   ];
 }
 
 function bowlingCells(t: BowlingTotal): string[] {
   return [
-    int(t.matches), mark(t, "innings", int(t.innings)), overs(t.balls), mark(t, "maidens", int(t.maidens)), mark(t, "conceded", int(t.conceded)),
-    int(t.wickets), mark(t, "best", figures(t.best)), rateOf(t, "average", t.average), mark(t, "economy", rateOf(t, "economy", t.economy)),
-    num(t.strikeRate, 1), mark(t, "fourWkts", int(t.fourWkts)), mark(t, "fiveWkts", int(t.fiveWkts)),
+    int(t.matches), mark(t, "innings", int(t.innings)), mark(t, "balls", overs(t.balls)), mark(t, "maidens", int(t.maidens)), mark(t, "conceded", int(t.conceded)),
+    mark(t, "wickets", int(t.wickets)), mark(t, "best", figures(t.best)), mark(t, "average", rateOf(t, "average", t.average)), mark(t, "economy", rateOf(t, "economy", t.economy)),
+    mark(t, "strikeRate", num(t.strikeRate, 1)), mark(t, "fourWkts", int(t.fourWkts)), mark(t, "fiveWkts", int(t.fiveWkts)),
   ];
 }
 

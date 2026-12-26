@@ -15,7 +15,8 @@
  * record on Wikipedia over a format's row where that record covers more
  * matches and contradicts nothing (pipeline/records.py). Its infobox gives no
  * innings, balls faced, strike rate or boundaries, so those stay ours and are
- * named in `partial`: they cover only the matches we have ball by ball.
+ * named in `partial`: they cover only the matches we have ball by ball. So is
+ * a whole discipline that an infobox leaves out.
  */
 import type { CareerRow, CareerYearRow } from "./contract/db";
 import { formatKey, type CareerRecord, type Fmt, type Gender, type RecordFigures } from "./contract/pipeline";
@@ -52,6 +53,8 @@ export type FullCareerRow = CareerRow & {
 /** The formats' statuses whose Wikipedia figures are shown as the career record. */
 export const isShown = (r: RecordFigures | undefined): r is RecordFigures & { status: "fuller" | "only" } => r?.status === "fuller" || r?.status === "only";
 
+const BAT: CareerField[] = ["runs", "hundreds", "fifties", "highest", "batAvg", "outs"];
+const BOWL: CareerField[] = ["wickets", "bowlBalls", "bowlAvg", "bowlSr", "bowlEcon", "best", "fiveWkts"];
 const BAT_OWN: CareerField[] = ["batInnings", "notOuts", "balls", "batSr", "fours", "sixes"];
 const BOWL_OWN: CareerField[] = ["bowlInnings", "maidens", "runsConceded", "fourWkts"];
 
@@ -92,6 +95,8 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
     row.batAvg = r.batAvg;
     row.outs = r.batAvg === null && r.runs === 0 ? base.outs : r.outs;
     for (const k of BAT_OWN) partial.add(k);
+  } else if (hasRecord(base, "batting")) {
+    for (const k of [...BAT, ...BAT_OWN]) partial.add(k);
   }
   if (r.wickets !== null && r.balls !== null) {
     row.wickets = r.wickets;
@@ -113,6 +118,8 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
       row.bowlEcon = base.bowlEcon;
       partial.add("bowlEcon");
     }
+  } else if (hasRecord(base, "bowling")) {
+    for (const k of [...BOWL, ...BOWL_OWN]) partial.add(k);
   }
   row.partial = partial;
   return row;
@@ -230,6 +237,7 @@ export function battingTotal(careers: FullCareerRow[]): BattingTotal | null {
   // Strike rate needs balls faced, so it is runs and balls from the same matches: ours.
   const own = rows.flatMap((c) => (c.own === undefined ? [c] : c.own && c.own.balls !== null ? [c.own] : []));
   if (rows.some((c) => c.partial?.has("batSr"))) partial.add("strikeRate");
+  if (rows.some((c) => c.partial?.has("batAvg"))) partial.add("average");
   return {
     partial,
     formats: rows.map((c) => c.format),
@@ -290,6 +298,7 @@ export function bowlingTotal(careers: FullCareerRow[]): BowlingTotal | null {
   const only = rows.length === 1 ? rows[0] : null;
   if (rows.some((c) => c.partial?.has("best"))) partial.add("best");
   if (only?.partial?.has("bowlEcon")) partial.add("economy");
+  if (rows.some((c) => c.partial?.has("wickets"))) for (const f of ["average", "economy", "strikeRate"]) partial.add(f);
   // Runs conceded over the whole career, as exactly as rounded averages allow.
   const ranges = rows.map((c) => (c.concededRange !== undefined ? c.concededRange : c.runsConceded === null ? null : ([c.runsConceded, c.runsConceded] as const)));
   const low = sum(ranges.map((r) => r?.[0] ?? null));

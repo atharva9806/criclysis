@@ -67,18 +67,18 @@ function CareerTiles({ c, fk, lead }: { c: FullCareerRow; fk: FormatKey; lead: D
   const bowling: ReactNode[] = [];
   if (batted) {
     batting.push(
-      <Stat key="r" label="Runs" value={int(c.runs)} sample={part("batInnings") ? "over the whole career" : `${plural(c.batInnings ?? 0, "innings", "innings")}, ${int(c.notOuts)} not out`} />,
-      <Stat key="a" label="Batting average" value={num(c.batAvg)} sample={`runs per dismissal, ${plural(c.outs ?? 0, "dismissal")}`} />,
+      <Stat key="r" label="Runs" value={mark("runs", int(c.runs))} sample={part("batInnings") ? "over the whole career" : `${plural(c.batInnings ?? 0, "innings", "innings")}, ${int(c.notOuts)} not out`} />,
+      <Stat key="a" label="Batting average" value={mark("batAvg", num(c.batAvg))} sample={c.outs === null ? "runs per dismissal" : `runs per dismissal, ${plural(c.outs, "dismissal")}`} />,
       <Stat key="s" label="Strike rate" value={mark("batSr", num(c.batSr))} sample={`runs per 100 balls, ${plural(c.balls ?? 0, "ball")}`} />,
       <Stat key="h" label="Hundreds / fifties" value={`${mark("hundreds", int(c.hundreds))} / ${mark("fifties", int(c.fifties))}`} sample={`highest score ${mark("highest", hs(c))}`} />,
     );
   }
   if (bowled) {
     bowling.push(
-      <Stat key="w" label="Wickets" value={int(c.wickets)} sample={part("bowlInnings") ? "over the whole career" : `${plural(c.bowlInnings ?? 0, "innings", "innings")} bowled`} />,
-      <Stat key="ba" label="Bowling average" value={num(c.bowlAvg)} sample={`runs per wicket, ${plural(c.wickets ?? 0, "wicket")}`} />,
+      <Stat key="w" label="Wickets" value={mark("wickets", int(c.wickets))} sample={part("bowlInnings") ? "over the whole career" : `${plural(c.bowlInnings ?? 0, "innings", "innings")} bowled`} />,
+      <Stat key="ba" label="Bowling average" value={mark("bowlAvg", num(c.bowlAvg))} sample={`runs per wicket, ${plural(c.wickets ?? 0, "wicket")}`} />,
       <Stat key="e" label="Economy rate" value={mark("bowlEcon", num(c.bowlEcon))} sample={`runs per over, ${plural(c.bowlBalls ?? 0, "ball")}`} />,
-      <Stat key="bs" label="Bowling strike rate" value={num(c.bowlSr, 1)} sample="balls per wicket" />,
+      <Stat key="bs" label="Bowling strike rate" value={mark("bowlSr", num(c.bowlSr, 1))} sample="balls per wicket" />,
       <Stat key="b" label="Best figures" value={mark("best", c.best ? `${c.best.wickets}/${c.best.runs}` : DASH)} sample={part("fiveWkts") ? "wickets / runs" : `${plural(c.fiveWkts ?? 0, "five-wicket haul")}`} />,
     );
   }

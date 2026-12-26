@@ -71,7 +71,22 @@ def ours(**changes) -> dict:
     return {**base, **changes}
 
 
+#: The same figures with the parameter names as most articles write them.
+UNDERSCORES = ARTICLE.replace("bat avg", "bat_avg").replace("100s/50s", "100s_50s").replace(
+    "top score", "top_score").replace("bowl avg", "bowl_avg").replace("fivefor", "five_for").replace(
+    "best bowling", "best_bowling").replace("catches/stumpings", "catches_stumpings")
+
+
 class ReadInfobox(unittest.TestCase):
+    def test_every_spelling_of_a_parameter_is_read(self):
+        self.assertIn("100s_50s2 = 1/38", UNDERSCORES)
+        self.assertEqual(records.parse_article(UNDERSCORES), records.parse_article(ARTICLE))
+
+    def test_one_parameter_given_twice(self):
+        for extra, want in [("| runs2 = 4,188", 4188), ("| runs_2 = ", 4188), ("| runs_2 = 4,190", None)]:
+            twice = ARTICLE.replace("| wickets2", extra + "\n| wickets2")
+            self.assertEqual(records.parse_article(twice)["formats"]["t20i"]["runs"], want, extra)
+
     def test_reads_international_columns_only(self):
         parsed = records.parse_article(ARTICLE)
         self.assertEqual(parsed["asOf"], "2026-12-25")
@@ -121,13 +136,18 @@ class OwnConsistency(unittest.TestCase):
             self.assertEqual(records.problems(fmt, parsed), [])
 
     def test_bad_figures(self):
-        for change, word in [({"matches": None}, "match count"), ({"runs": None}, "run count"),
+        for change, word in [({"matches": None}, "match count"), ({"runs": None, "wickets": None}, "run count"),
                              ({"runs": 41880}, "dismissals"), ({"hundreds": 0}, "highest score and hundreds"),
                              ({"hundreds": 101}, "than the runs allow"), ({"batAvg": 4.869}, "dismissals"),
                              ({"wickets": 0}, "best bowling above"), ({"fiveWickets": 1}, "five-wicket"),
                              ({"balls": 99999}, "balls bowled"), ({"highest": 5000}, "run total")]:
             found = records.problems("t20i", figures(**change))
             self.assertTrue(any(word in f for f in found), (change, found))
+
+    def test_a_bowler_who_never_batted(self):
+        dash = {k: None for k in ("runs", "batAvg", "hundreds", "fifties", "highest")}
+        self.assertEqual(records.problems("t20i", figures(**dash)), [])
+        self.assertEqual(records.problems("t20i", figures(**{**dash, "hundreds": 0, "fifties": 0, "highest": 0})), [])
 
     def test_dismissals_from_the_average(self):
         self.assertEqual(records.outs_from_average(9230, 46.85), 197)

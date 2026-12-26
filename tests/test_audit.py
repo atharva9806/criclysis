@@ -25,7 +25,7 @@ def match(fmt="odi", winner="A", by=None, innings=(), **result) -> dict:
 
 class Results(unittest.TestCase):
     def outcome(self, m) -> tuple[int, int]:
-        results, targets = Check("results", "", source=True), Check("targets", "", source=True)
+        results, targets = (Check(k, "", kind="source", limit=0.02) for k in ("results", "targets"))
         check_match(m, results, targets)
         return results.failed, targets.failed
 
@@ -55,7 +55,7 @@ class Results(unittest.TestCase):
             ("A", 250, 8, None), ("B", 251, 5, 251)])), (0, 0))
 
     def test_source_checks_allow_a_few_slips(self):
-        check = Check("x", "", source=True)
+        check = Check("x", "", kind="source", limit=0.02)
         for i in range(1000):
             check.expect(i >= 20, "off")
         self.assertTrue(check.passed)

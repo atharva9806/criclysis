@@ -56,7 +56,7 @@ function Checks({ checks }: { checks: QualityCheck[] }) {
             <td className="num">{int(c.checked)}</td>
             <td className="num font-semibold">{int(c.failed)}</td>
             <td>
-              <Passed ok={!c.failed}>{c.failed ? "Slips in the source" : "All correct"}</Passed>
+              <Passed ok={!c.failed}>{!c.failed ? "All correct" : c.kind === "records" ? "Gaps on Wikipedia" : "Slips in the source"}</Passed>
             </td>
           </tr>
         ))}

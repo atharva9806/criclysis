@@ -22,6 +22,7 @@ failed build).
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
@@ -129,9 +130,12 @@ def cmd_verify_replays(args) -> int:
 
 
 def cmd_audit(args) -> int:
-    from .audit import audit_build
+    from .audit import audit_build, missing_records
+    root = Path(args.data)
     try:
-        checks = audit_build(Path(args.data))
+        checks = audit_build(root)
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        players = len(json.loads((root / "players.json").read_text(encoding="utf-8"))["players"])
     except FileNotFoundError as exc:
         log.error("%s", exc)
         return 1
@@ -141,7 +145,10 @@ def cmd_audit(args) -> int:
         for e in c.examples[:args.max_errors]:
             where = " ".join(f"{k}={v}" for k, v in e.items() if k != "detail")
             log.log(logging.INFO if c.passed else logging.ERROR, "audit:   %s (%s)", e["detail"], where)
-    return 0 if all(c.passed for c in checks) else 1
+    gap = missing_records(manifest, players)
+    if gap:
+        log.error("audit: %s", gap)
+    return 0 if all(c.passed for c in checks) and not gap else 1
 
 
 def cmd_fingerprint(args) -> int:

@@ -10,7 +10,11 @@ the figures out again by another route than the one that produced them:
 * source checks, which compare Cricsheet with itself: innings totals against
   the result and the target Cricsheet states separately from the balls. A few
   matches in the source disagree with themselves; those are listed, and only
-  an unusual number of them stops the import.
+  an unusual number of them stops the import;
+* the career records from Wikipedia (``records.py``), when the build has them:
+  that the tables were read in full, and that there are as many as there
+  should be. A changed template, or an outage with nothing cached, would
+  otherwise pass as careers without hundreds.
 
 ``python -m pipeline audit`` writes the outcome into ``manifest.json``
 (``quality``), which the site shows on its fact-check page.
@@ -27,12 +31,16 @@ MAX_EXAMPLES = 60
 #: A source check fails the build above this share of matches: that many at
 #: once would be a parsing fault of ours, not slips in the source.
 SOURCE_LIMIT = 0.02
+#: The same for career tables on Wikipedia that lack a figure they should have.
+RECORDS_LIMIT = 0.1
+#: Share of the players who should have a career record (46% in December 2026).
+MIN_RECORDS = 0.3
 RATE_SLACK = 0.0051
 
 
 class Check:
-    def __init__(self, key: str, label: str, *, source: bool = False) -> None:
-        self.key, self.label, self.source = key, label, source
+    def __init__(self, key: str, label: str, *, kind: str = "arithmetic", limit: float = 0) -> None:
+        self.key, self.label, self.kind, self.limit = key, label, kind, limit
         self.checked = self.failed = 0
         self.examples: list[dict] = []
 
@@ -45,12 +53,10 @@ class Check:
 
     @property
     def passed(self) -> bool:
-        if self.source:
-            return self.failed <= max(3, SOURCE_LIMIT * self.checked)
-        return self.failed == 0
+        return self.failed <= (max(3, self.limit * self.checked) if self.limit else 0)
 
     def to_json(self) -> dict:
-        return {"key": self.key, "label": self.label, "kind": "source" if self.source else "arithmetic",
+        return {"key": self.key, "label": self.label, "kind": self.kind,
                 "checked": self.checked, "failed": self.failed, "examples": self.examples}
 
 
@@ -162,6 +168,28 @@ def check_player(player: dict, row: dict, matches: dict[str, dict], checks: dict
                     scored[(i["m"], i["vs"])] += i["r"]
                 else:
                     taken[(i["m"], i["vs"])] += i["w"]
+
+
+def check_record(player: dict, check: Check) -> None:
+    for fmt, r in player.get("record", {}).get("formats", {}).items():
+        due = []
+        if r["runs"]:
+            due += ["hundreds", "fifties", "highest"]
+        if r["wickets"]:
+            due += ["bowlAvg", "fiveWickets", "bestWickets"]
+        missing = [k for k in due if r[k] is None]
+        if due:
+            check.expect(not missing, f"no {', '.join(missing)}", slug=player["slug"],
+                         name=player["name"], format=fmt)
+
+
+def missing_records(manifest: dict, players: int) -> str | None:
+    """Why the career records cannot be the whole set, for a build that asked for them."""
+    asked = any(s["id"] == "wikipedia" for s in manifest["provenance"]["sources"])
+    found = manifest.get("quality", {}).get("records", {}).get("players", 0)
+    if asked and found < MIN_RECORDS * players:
+        return f"only {found} of {players} players have a career record from Wikipedia"
+    return None
 
 
 def check_sides(matches: dict[str, dict], scored: dict, taken: dict, check: Check) -> None:
@@ -277,14 +305,19 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
         Check("innings", "Every innings belongs to a match on that date against that team"),
         Check("sides", "Players' runs and wickets fit within their match totals"),
         Check("teams", "Team records equal a recount of the match list"),
-        Check("results", "Match totals agree with the stated result", source=True),
-        Check("targets", "The target is one more than the first innings", source=True),
+        Check("results", "Match totals agree with the stated result", kind="source", limit=SOURCE_LIMIT),
+        Check("targets", "The target is one more than the first innings", kind="source",
+              limit=SOURCE_LIMIT),
+        Check("records", "Career tables on Wikipedia were read in full", kind="records",
+              limit=RECORDS_LIMIT),
     )}
     matches = {m["id"]: m for m in _read(root / "matches.json")["matches"]}
     scored: dict = defaultdict(int)
     taken: dict = defaultdict(int)
     for row in _read(root / "players.json")["players"]:
-        check_player(_read(root / "players" / f"{row['slug']}.json"), row, matches, checks, scored, taken)
+        player = _read(root / "players" / f"{row['slug']}.json")
+        check_player(player, row, matches, checks, scored, taken)
+        check_record(player, checks["records"])
     check_sides(matches, scored, taken, checks["sides"])
     by_team: dict[tuple, list[dict]] = defaultdict(list)
     for match in matches.values():

@@ -194,6 +194,14 @@ describe("withFullRecord", () => {
     expect(t.partial.has("runs") || t.partial.has("average") || t.partial.has("hundreds")).toBe(false);
   });
 
+  it("marks a whole discipline the infobox leaves out", () => {
+    const [t20] = withFullRecord([batT20], record({ t20i: { ...fullT20, runs: null, batAvg: null, outs: null, hundreds: null, fifties: null, highest: null } }), "male");
+    expect(t20).toMatchObject({ matches: 9, runs: batT20.runs, hundreds: batT20.hundreds, batAvg: batT20.batAvg });
+    const t = battingTotal([t20])!;
+    expect(["runs", "average", "hundreds", "highest", "strikeRate"].every((k) => t.partial.has(k))).toBe(true);
+    expect(t.partial.has("matches")).toBe(false);
+  });
+
   it("adds formats up without mixing matches in a rate", () => {
     const rows = withFullRecord([batTest, batOdi, batT20], record({ t20i: fullT20, odi: figures({ status: "agrees", matches: 321 }) }), "male");
     const t = battingTotal(rows)!;

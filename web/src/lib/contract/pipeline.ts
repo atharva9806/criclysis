@@ -328,7 +328,7 @@ export type QualityCheck = {
   key: string;
   label: string;
   /** `arithmetic` must never fail; `source` checks may find a few slips in Cricsheet's own files. */
-  kind: "arithmetic" | "source";
+  kind: "arithmetic" | "source" | "records";
   checked: number;
   failed: number;
   examples: { detail: string; slug?: string; name?: string; format?: Fmt; match?: MatchId; date?: string; team?: TeamId }[];

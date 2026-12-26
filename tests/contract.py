@@ -190,7 +190,7 @@ FORMAT_SUMMARY = Obj({
 RECORD_STATUS = ("agrees", "fuller", "behind", "differs", "conflict", "unusable", "only")
 QUALITY = Obj({
     "checkedAt?": Str(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00"),
-    "checks?": Arr(Obj({"key": Str(), "label": Str(), "kind": Lit("arithmetic", "source"),
+    "checks?": Arr(Obj({"key": Str(), "label": Str(), "kind": Lit("arithmetic", "source", "records"),
                         "checked": Int(), "failed": Int(),
                         "examples": Arr(Obj({"detail": Str(), "slug?": Str(), "name?": Str(),
                                              "format?": FMT, "match?": Str(), "date?": Str(DATE),

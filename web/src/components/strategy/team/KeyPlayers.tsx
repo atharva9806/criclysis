@@ -8,59 +8,62 @@ import { ScrollRegion } from "@/components/ScrollRegion";
 import type { PlanSide } from "./types";
 
 type Line = { id: string; name: string; slug: string | null; type?: string | null };
-type Column<T> = { key: keyof T & string; label: string; full: string; digits?: number; /** Smaller figures rank first. */ low?: boolean };
+type Column<T> = { key: keyof T & string; digits?: number; /** Set for the columns a table can be ranked by. */ rank?: string; /** Smaller figures rank first. */ low?: boolean };
 
+// In the order of BATTER_HEADS and BOWLER_HEADS (tables.tsx).
 const BATTING: Column<BatterLine>[] = [
-  { key: "runs", label: "Runs", full: "Runs" },
-  { key: "average", label: "Avg", full: "Batting average", digits: 1 },
-  { key: "strikeRate", label: "SR", full: "Strike rate", digits: 1 },
-  { key: "hundreds", label: "100s", full: "Hundreds" },
-  { key: "fifties", label: "50s", full: "Fifties" },
-  { key: "highest", label: "HS", full: "Highest score" },
-  { key: "innings", label: "Inns", full: "Innings" },
+  { key: "runs", rank: "Runs" },
+  { key: "average", digits: 1, rank: "Average" },
+  { key: "strikeRate", digits: 1, rank: "Strike rate" },
+  { key: "hundreds" },
+  { key: "fifties" },
+  { key: "highest" },
+  { key: "innings" },
 ];
 const BOWLING: Column<BowlerLine>[] = [
-  { key: "wickets", label: "Wkts", full: "Wickets" },
-  { key: "average", label: "Avg", full: "Bowling average", digits: 1, low: true },
-  { key: "economy", label: "Econ", full: "Economy rate", digits: 2, low: true },
-  { key: "strikeRate", label: "SR", full: "Bowling strike rate", digits: 1, low: true },
-  { key: "fiveWickets", label: "5w", full: "Five-wicket hauls" },
-  { key: "innings", label: "Inns", full: "Innings" },
+  { key: "wickets", rank: "Wickets" },
+  { key: "average", digits: 1, rank: "Average", low: true },
+  { key: "economy", digits: 2, rank: "Economy", low: true },
+  { key: "strikeRate", digits: 1, rank: "Strike rate", low: true },
+  { key: "fiveWickets" },
+  { key: "innings" },
 ];
 
-/** A ranked table; tapping a heading ranks by that column, best first, and tapping it again turns the order round. */
-function RankTable<T extends Line>({ rows, columns, main, first, caption, color, f }: { rows: T[]; columns: Column<T>[]; main: keyof T & string; first: string; caption: string; color: string; f: string }) {
-  const [by, setBy] = useState<{ key: string; flip: boolean }>({ key: main, flip: false });
-  const column = columns.find((c) => c.key === by.key)!;
+/** A ranked table with a bar for the figure it is ranked by, best first. */
+function RankTable<T extends Line>({ title, rows, columns, heads, first, caption, color, f }: { title: string; rows: T[]; columns: Column<T>[]; heads: ReactNode; first: string; caption: string; color: string; f: string }) {
+  const [by, setBy] = useState<string>(columns[0].key);
+  const column = columns.find((c) => c.key === by)!;
   const read = (r: T, key: keyof T) => r[key] as number | null;
-  const upward = Boolean(column.low) !== by.flip;
   const sorted = [...rows].sort((a, b) => {
     const [x, y] = [read(a, column.key), read(b, column.key)];
     // No figure (never out, no wicket) always goes last.
     if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-    return upward ? x - y : y - x;
+    return column.low ? x - y : y - x;
   });
-  const max = Math.max(...rows.map((r) => read(r, main) ?? 0), 1);
+  const max = Math.max(...rows.map((r) => read(r, column.key) ?? 0), 0.01);
   return (
-    <div className="card overflow-hidden">
-      <ScrollRegion label={caption}>
+    <section className="card h-fit overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-4 sm:px-5">
+        <h3 className="sub-title">{title}</h3>
+        <div className="segmented" role="group" aria-label={`Rank ${title.toLowerCase()} by`}>
+          {columns
+            .filter((c) => c.rank)
+            .map((c) => (
+              <button key={c.key} type="button" aria-pressed={c.key === by} onClick={() => setBy(c.key)} className="!px-2.5">
+                {c.rank}
+              </button>
+            ))}
+        </div>
+      </div>
+      <ScrollRegion label={caption} className="border-t border-line">
         <table className="data-table sticky-first">
-          <caption className="sr-only">{caption}</caption>
+          <caption className="sr-only">
+            {caption}, ranked by {column.rank!.toLowerCase()}
+          </caption>
           <thead>
             <tr>
               <th scope="col">{first}</th>
-              {columns.map((c) => {
-                const on = c.key === column.key;
-                return (
-                  <th key={c.key} scope="col" className="num !p-0" aria-sort={on ? (upward ? "ascending" : "descending") : undefined}>
-                    <button type="button" title={`Rank by ${c.full.toLowerCase()}`} onClick={() => setBy({ key: c.key, flip: on && !by.flip })} className={`inline-flex min-h-10 w-full items-center justify-end gap-1 px-2.5 uppercase hover:text-fg ${on ? "text-fg" : ""}`}>
-                      <span aria-hidden="true">{c.label}</span>
-                      <span className="sr-only">{c.full}</span>
-                      <span aria-hidden="true" className={`text-[0.625rem] ${on ? "" : "opacity-0"}`}>{on && upward ? "▲" : "▼"}</span>
-                    </button>
-                  </th>
-                );
-              })}
+              {heads}
             </tr>
           </thead>
           <tbody>
@@ -74,13 +77,13 @@ function RankTable<T extends Line>({ rows, columns, main, first, caption, color,
                   )}
                   {r.type ? <span className="block text-xs font-normal leading-snug text-muted">{r.type}</span> : null}
                   <span aria-hidden="true" className="mt-1.5 block h-1.5 max-w-40">
-                    <span className="block h-full rounded-r-[3px]" style={{ width: `${(100 * (read(r, main) ?? 0)) / max}%`, background: color }} />
+                    <span className="block h-full rounded-r-[3px] transition-[width] duration-500" style={{ width: `${(100 * (read(r, column.key) ?? 0)) / max}%`, background: color }} />
                   </span>
                 </th>
                 {columns.map((c) => {
                   const v = read(r, c.key);
                   return (
-                    <td key={c.key} className={`num !px-2.5 ${c.key === column.key ? "font-semibold" : ""}`}>
+                    <td key={c.key} className={`num ${c.key === by ? "font-semibold" : ""}`}>
                       {v === null ? DASH : c.digits === undefined ? int(v) : num(v, c.digits)}
                     </td>
                   );
@@ -90,17 +93,17 @@ function RankTable<T extends Line>({ rows, columns, main, first, caption, color,
           </tbody>
         </table>
       </ScrollRegion>
-    </div>
+    </section>
   );
 }
 
 export type PlayersView = { side: PlanSide; batters: BatterLine[]; bowlers: BowlerLine[] };
 
-/** Both sides' leading batters and bowlers in the plan's period, one side at a time. */
-export default function KeyPlayers({ views, f, intro }: { views: PlayersView[]; f: string; intro: ReactNode }) {
+/** Both sides' leading batters and bowlers in the plan's period, one side at a time. The headings come from the server (ColHead). */
+export default function KeyPlayers({ views, f, batterHeads, bowlerHeads }: { views: PlayersView[]; f: string; batterHeads: ReactNode; bowlerHeads: ReactNode }) {
   const [at, setAt] = useState(0);
   const { side, batters, bowlers } = views[at] ?? views[0];
-  const none = <p className="card px-5 py-4 text-sm text-muted">No records in this period.</p>;
+  const none = (what: string) => <p className="card h-fit px-5 py-4 text-sm text-muted">No {what} records for {side.name} in this period.</p>;
   return (
     <>
       {views.length > 1 ? (
@@ -112,10 +115,9 @@ export default function KeyPlayers({ views, f, intro }: { views: PlayersView[]; 
           ))}
         </div>
       ) : null}
-      {intro}
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {batters.length ? <RankTable key={`${side.id}-bat`} rows={batters} columns={BATTING} main="runs" first="Batter" caption={`${side.name}'s leading batters`} color={side.color} f={f} /> : none}
-        {bowlers.length ? <RankTable key={`${side.id}-bowl`} rows={bowlers} columns={BOWLING} main="wickets" first="Bowler" caption={`${side.name}'s leading bowlers`} color={side.color} f={f} /> : none}
+        {batters.length ? <RankTable key={`${side.id}-bat`} title="Batters" rows={batters} columns={BATTING} heads={batterHeads} first="Batter" caption={`${side.name}'s leading batters`} color={side.color} f={f} /> : none("batting")}
+        {bowlers.length ? <RankTable key={`${side.id}-bowl`} title="Bowlers" rows={bowlers} columns={BOWLING} heads={bowlerHeads} first="Bowler" caption={`${side.name}'s leading bowlers`} color={side.color} f={f} /> : none("bowling")}
       </div>
     </>
   );

@@ -1,7 +1,7 @@
 /** The match plan's tables: the same figures as its charts, with the counts behind them. Server components. */
 import { int, num, pct } from "@/lib/format";
 import type { PhasePair, Situation, TypeBattle } from "@/lib/teamplan";
-import { RecordCells, RecordHeads, TableWrap } from "@/components/data";
+import { ColHead, RecordCells, RecordHeads, TableWrap } from "@/components/data";
 import { Label } from "../bits";
 import { SideTag } from "./parts";
 import type { PlanSide } from "./types";
@@ -13,14 +13,14 @@ export function PhaseTable({ bat, bowl, rows }: { bat: PlanSide; bowl: PlanSide;
         <tr>
           <th scope="col">Phase</th>
           <th scope="col">Side</th>
-          <th scope="col" className="num">Inns</th>
+          <ColHead abbr="Inns" term="Innings" />
           <th scope="col" className="num">Balls</th>
           <th scope="col" className="num">Runs</th>
-          <th scope="col" className="num">Wkts</th>
-          <th scope="col" className="num">Run rate</th>
-          <th scope="col" className="num">Balls/wkt</th>
-          <th scope="col" className="num">Dot %</th>
-          <th scope="col" className="num">4s+6s %</th>
+          <ColHead abbr="Wkts" term="Wickets" />
+          <ColHead abbr="RR" term="Run rate" help="runs per over, extras included" />
+          <ColHead abbr="B/wkt" term="Balls per wicket" />
+          <ColHead abbr="Dot %" term="Dot-ball percentage" help="share of balls not scored from" />
+          <ColHead abbr="Bdry %" term="Boundary percentage" help="share of balls hit for four or six" />
         </tr>
       </thead>
       <tbody>
@@ -60,16 +60,16 @@ export function TypeTable({ bat, bowl, battle }: { bat: PlanSide; bowl: PlanSide
           <th scope="col">Bowling type</th>
           <th scope="col" className="num">{bat.code} balls</th>
           <th scope="col" className="num">Runs</th>
-          <th scope="col" className="num">Wkts</th>
-          <th scope="col" className="num">Bat avg</th>
-          <th scope="col" className="num">SR</th>
-          <th scope="col" className="num">Dot %</th>
+          <ColHead abbr="Outs" term="Dismissals" help="credited to a bowler" />
+          <ColHead abbr="Ave" term={`${bat.name}: batting average`} help="runs per dismissal" />
+          <ColHead abbr="SR" term={`${bat.name}: strike rate`} help="runs per 100 balls" />
+          <ColHead abbr="Dot %" term={`${bat.name}: dot-ball percentage`} help="share of balls not scored from" />
           <th scope="col" className="num">{bowl.code} balls</th>
-          <th scope="col" className="num">Share</th>
-          <th scope="col" className="num">Wkts</th>
-          <th scope="col" className="num">Bowl avg</th>
-          <th scope="col" className="num">Econ</th>
-          <th scope="col" className="num">Balls/wkt</th>
+          <ColHead abbr="Share" term={`${bowl.name}: share of balls bowled`} help="among bowlers whose type is known" />
+          <ColHead abbr="Wkts" term={`${bowl.name}: wickets`} />
+          <ColHead abbr="Ave" term={`${bowl.name}: bowling average`} help="runs per wicket" />
+          <ColHead abbr="Econ" term={`${bowl.name}: economy rate`} help="runs per over" />
+          <ColHead abbr="SR" term={`${bowl.name}: bowling strike rate`} help="balls per wicket" />
         </tr>
       </thead>
       <tbody>
@@ -129,3 +129,26 @@ export function RecordTable({ caption, rows, sides, minMatches }: { caption: str
     </TableWrap>
   );
 }
+
+/** Headings for the key-player tables (KeyPlayers.tsx), in its column order. */
+export const BATTER_HEADS = (
+  <>
+    <th scope="col" className="num">Runs</th>
+    <ColHead abbr="Ave" term="Batting average" help="runs per dismissal" />
+    <ColHead abbr="SR" term="Strike rate" help="runs per 100 balls" />
+    <ColHead abbr="100s" term="Hundreds" />
+    <ColHead abbr="50s" term="Fifties" help="scores of 50 to 99" />
+    <ColHead abbr="HS" term="Highest score" />
+    <ColHead abbr="Inns" term="Innings" />
+  </>
+);
+export const BOWLER_HEADS = (
+  <>
+    <ColHead abbr="Wkts" term="Wickets" />
+    <ColHead abbr="Ave" term="Bowling average" help="runs per wicket" />
+    <ColHead abbr="Econ" term="Economy rate" help="runs per over" />
+    <ColHead abbr="SR" term="Bowling strike rate" help="balls per wicket" />
+    <ColHead abbr="5w" term="Five-wicket hauls" help="innings with five or more wickets" />
+    <ColHead abbr="Inns" term="Innings" help="innings bowled in" />
+  </>
+);

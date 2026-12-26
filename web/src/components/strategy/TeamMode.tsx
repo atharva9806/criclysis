@@ -22,7 +22,7 @@ import { MatchupBanner } from "./team/MatchupBanner";
 import { SideKey, Tables } from "./team/parts";
 import PhaseBattle, { type PhaseView } from "./team/PhaseBattle";
 import { FirstInningsCard, TossCard, WinCard } from "./team/Situations";
-import { PhaseTable, RecordTable, TypeTable } from "./team/tables";
+import { BATTER_HEADS, BOWLER_HEADS, PhaseTable, RecordTable, TypeTable } from "./team/tables";
 import TypeBattle, { type TypeView } from "./team/TypeBattle";
 import type { PlanSide } from "./team/types";
 import { WeakSpots } from "./team/WeakSpots";
@@ -240,16 +240,13 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
         ) : null}
 
         {views.length ? (
-          <Section id="players" title="Key players" sub={`Leading run-scorers and wicket-takers for their side. ${when}.`}>
+          <Section id="players" title="Key players" sub={`The eight leading run-scorers and wicket-takers of each side. ${when}. Tap a name for that player's plan.`}>
             <KeyPlayers
               key={`${T.id}-${O.id}-${f}-${plan.period}`}
               views={views}
               f={f}
-              intro={
-                <p className="mt-3 text-sm leading-relaxed text-muted">
-                  Tap a heading to rank by it, or a name for that player&apos;s plan. Avg is <Term id="battingAverage">batting</Term> or <Term id="bowlingAverage">bowling average</Term>, SR <Term id="strikeRate">batting</Term> or <Term id="bowlingStrikeRate">bowling strike rate</Term>, Econ <Term id="economy">economy rate</Term>, 5w <Term id="fiveWickets">five-wicket hauls</Term>.
-                </p>
-              }
+              batterHeads={BATTER_HEADS}
+              bowlerHeads={BOWLER_HEADS}
             />
             {spots.batters.length || spots.bowlers.length ? (
               <div className="mt-10">

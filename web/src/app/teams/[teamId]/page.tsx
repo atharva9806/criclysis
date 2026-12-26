@@ -306,7 +306,7 @@ async function TeamBody({ teamId, fmt, label }: { teamId: string; fmt: Fmt; labe
         )}
       </Section>
 
-      <Section id="players" title="Leading players" sub={`For ${t.team.label} only, in this format.`}>
+      <Section id="players" title="Leading players" sub={`For ${t.team.label} only, in the matches of this format with ball-by-ball data. Each player's page has the full career.`}>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {d.topBatters.length ? (
             <TableWrap caption="Top batters">

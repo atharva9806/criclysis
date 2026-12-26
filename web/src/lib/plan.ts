@@ -90,7 +90,7 @@ export type PlanRow = {
   sub: string | null;
   balls: number;
   runs: number;
-  /** Dismissals while facing when batting, wickets when bowling. */
+  /** Dismissals when batting (while facing, for the splits about the ball), wickets when bowling. */
   outs: number | null;
   values: Record<string, number | null>;
 };
@@ -98,24 +98,35 @@ export type RowsByDimension = Partial<Record<string, PlanRow[]>>;
 
 export type MapPoint = { key: string; n: number; label: string; balls: number; x: number; y: number; zone: "attack" | "avoid" | "mixed" };
 /** `missing`: no dismissal or wicket, so no place on the map. `small`: too few balls to judge. */
-export type MapView = { key: string; label: string; points: MapPoint[]; missing: string[]; small: string[] };
+export type MapView = { key: string; label: string; x: PlanMetric; y: PlanMetric; points: MapPoint[]; missing: string[]; small: string[] };
 /**
  * The splits by scoring rate and by how hard the player is to get out (or how
  * often they take wickets). Phases and bowling types are separate views: the
  * death overs' scoring rate would squeeze the bowling types into one spot.
  */
-export type PlanMap = { x: PlanMetric; y: PlanMetric; views: MapView[] };
+export type PlanMap = { views: MapView[] };
 
-export type PlanSide = {
+/** What a split is compared with. */
+export type Baseline = {
+  metrics: PlanMetric[];
+  /** The whole record in this format, as a table row. */
+  overall: PlanRow;
+};
+
+export type PlanSide = Baseline & {
   discipline: "batting" | "bowling";
   attack: PlanClaim[];
   avoid: PlanClaim[];
   groups: PlanGroup[];
-  metrics: PlanMetric[];
+  /**
+   * For the splits about the match (ground, country, opponent). They count
+   * every dismissal, so their batting average is the career average. The
+   * splits about the ball, which `metrics` and `overall` are for, can hold
+   * only the dismissals while facing it (MATCH_SPLITS in the pipeline).
+   */
+  match: Baseline;
   /** Balls below which a split is too small to judge (dataset meta: minBallsClaim, minBallsBowledClaim). */
   gate: number;
-  /** The whole record in this format, to compare the splits with. */
-  overall: PlanRow;
   weakSpots: WeakSpot[];
   rated: PlayerDossier["rated"];
   views: BreakdownView[];
@@ -178,7 +189,7 @@ function toClaim(t: TraitRow, name: string, others: TraitRow[]): PlanClaim | nul
 /** Biggest change first, so the bars read as a ranking; claims without a change go last. */
 const bySize = (claims: PlanClaim[]) => [...claims].sort((a, b) => Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0));
 
-/** Ways to cut a record in which every ball lands in exactly one split. */
+/** Ways to cut a record in which every ball lands in exactly one split. Phases go first: they alone say how often a batter got out while facing. */
 const PARTITIONS = ["phase", "home", "country", "opposition", "inningsNo", "position"];
 
 /**
@@ -188,7 +199,7 @@ const PARTITIONS = ["phase", "home", "country", "opposition", "inningsNo", "posi
  */
 function totals(splits: SplitsByDimension, balls: number | null, runs: number | null) {
   for (const d of PARTITIONS) {
-    const t = { balls: 0, runs: 0, outs: 0, wickets: 0, dots: 0, fours: 0, sixes: 0 };
+    const t = { facing: d === "phase", balls: 0, runs: 0, outs: 0, wickets: 0, dots: 0, fours: 0, sixes: 0 };
     for (const r of splits[d] ?? []) {
       t.balls += r.balls;
       t.runs += r.runs;
@@ -204,7 +215,7 @@ function totals(splits: SplitsByDimension, balls: number | null, runs: number | 
 }
 type Totals = ReturnType<typeof totals>;
 
-function overallRow(name: string, bat: boolean, career: CareerRow | null, all: Totals, metrics: PlanMetric[]): PlanRow {
+function overallRow(name: string, career: CareerRow | null, bat: boolean, outs: number | null, all: Totals, metrics: PlanMetric[]): PlanRow {
   return {
     key: "overall",
     dimension: "overall",
@@ -212,18 +223,22 @@ function overallRow(name: string, bat: boolean, career: CareerRow | null, all: T
     sub: null,
     balls: (bat ? career?.balls : career?.bowlBalls) ?? 0,
     runs: (bat ? career?.runs : career?.runsConceded) ?? 0,
-    outs: bat ? (all?.outs ?? null) : (career?.wickets ?? null),
+    outs,
     values: { boundaryPct: all ? bowlRates(all).boundaryPct : null, ...Object.fromEntries(metrics.map((m) => [m.key, m.overall])) },
   };
 }
 
-function battingMetrics(b: NonNullable<PlayerDossier["batting"]>, career: CareerRow | null, all: Totals): PlanMetric[] {
+/** The dimensions of splits and claims that are about the ball faced, not the match (Dimension in pipeline/analyze.py). */
+const BALL_CLAIMS = ["vs_type", "vs_family", "phase_avg"];
+
+function battingMetrics(b: NonNullable<PlayerDossier["batting"]>, career: CareerRow | null, all: Totals, about: "ball" | "match"): PlanMetric[] {
   const rates = all && batRates(all);
-  const average = [...b.attack, ...b.avoid].find((c) => c.metric === "average" && c.baseline !== null)?.baseline;
+  const claimed = [...b.attack, ...b.avoid].find((c) => c.metric === "average" && c.baseline !== null && BALL_CLAIMS.includes(c.dimensionKey))?.baseline;
+  const average = about === "match" ? null : (claimed ?? (all?.facing ? rates?.average : null));
   const balls = career?.balls ?? 0;
   const boundaries = career?.fours != null && career.sixes != null && balls ? (100 * (career.fours + career.sixes)) / balls : null;
   return [
-    { key: "average", label: "Batting average", term: "battingAverage", suffix: "", digits: 1, higherIsBetter: true, overall: average ?? rates?.average ?? career?.batAvg ?? null },
+    { key: "average", label: "Batting average", term: "battingAverage", suffix: "", digits: 1, higherIsBetter: true, overall: average ?? career?.batAvg ?? null },
     { key: "strikeRate", label: "Strike rate", term: "strikeRate", suffix: "", digits: 1, higherIsBetter: true, overall: career?.batSr ?? null },
     { key: "dotPct", label: "Dot-ball %", term: "dotBallPct", suffix: "%", digits: 1, higherIsBetter: false, overall: rates?.dotPct ?? null },
     { key: "boundaryPct", label: "Boundary %", term: "boundaryPct", suffix: "%", digits: 1, higherIsBetter: true, overall: boundaries },
@@ -292,22 +307,22 @@ function toView(key: string, label: string, rows: PlanRow[], x: PlanMetric, y: P
     const zone = score.every((s) => s > 0) ? "avoid" : score.every((s) => s < 0) ? "attack" : "mixed";
     points.push({ key: r.key, n: points.length + 1, label: r.label, balls: r.balls, x: vx, y: vy, zone });
   }
-  return { key, label, points, missing, small: rows.filter((r) => r.balls < gate).map((r) => r.label) };
+  return { key, label, x, y, points, missing, small: rows.filter((r) => r.balls < gate).map((r) => r.label) };
 }
 
-/** The map needs both overall figures, for its centre, and a view needs at least two points with `gate` balls to compare. */
-function toMap(metrics: PlanMetric[], bat: boolean, rows: RowsByDimension, gate: number): PlanMap | null {
-  const x = metrics.find((m) => m.key === (bat ? "strikeRate" : "economy"));
-  const y = metrics.find((m) => m.key === (bat ? "average" : "strikeRate"));
-  if (!x || !y || x.overall === null || y.overall === null) return null;
+/** A view needs both overall figures, for its centre, and at least two points with `gate` balls to compare. */
+function toMap(ball: PlanMetric[], match: PlanMetric[], bat: boolean, rows: RowsByDimension, gate: number): PlanMap | null {
+  const axes = (metrics: PlanMetric[]) => [metrics.find((m) => m.key === (bat ? "strikeRate" : "economy"))!, metrics.find((m) => m.key === (bat ? "average" : "strikeRate"))!] as const;
+  const [bx, by] = axes(ball);
+  const [mx, my] = axes(match);
   const of = (...ds: string[]) => ds.flatMap((d) => rows[d] ?? []);
   const views = [
-    bat ? toView("kind", "Type of bowling", of("type"), x, y, gate) : toView("kind", "Batter", of("hand", "batOrder"), x, y, gate),
-    toView("phase", "Phase", of("phase"), x, y, gate),
-    toView("ground", "Ground", of("groundAssist", "groundScoring"), x, y, gate),
-    toView("country", "Country", of("country"), x, y, gate),
-  ].filter((v) => v.points.length > 1);
-  return views.length ? { x, y, views } : null;
+    bat ? toView("kind", "Type of bowling", of("type"), bx, by, gate) : toView("kind", "Batter", of("hand", "batOrder"), bx, by, gate),
+    toView("phase", "Phase", of("phase"), bx, by, gate),
+    toView("ground", "Ground", of("groundAssist", "groundScoring"), mx, my, gate),
+    toView("country", "Country", of("country"), mx, my, gate),
+  ].filter((v) => v.points.length > 1 && v.x.overall !== null && v.y.overall !== null);
+  return views.length ? { views } : null;
 }
 
 const VERDICT = {
@@ -316,9 +331,9 @@ const VERDICT = {
 };
 
 /** What a dot on the map means: "Kohli scores faster but gets out more cheaply than usual." */
-export function mapVerdict(p: MapPoint, map: PlanMap, name: string, discipline: "batting" | "bowling"): string {
+export function mapVerdict(p: MapPoint, view: Pick<MapView, "x" | "y">, name: string, discipline: "batting" | "bowling"): string {
   const w = VERDICT[discipline];
-  const [sx, sy] = [versusOverall(p.x, map.x), versusOverall(p.y, map.y)];
+  const [sx, sy] = [versusOverall(p.x, view.x), versusOverall(p.y, view.y)];
   const said = [sx && w.x[sx > 0 ? "up" : "down"], sy && w.y[sy > 0 ? "up" : "down"]].filter((v): v is string => Boolean(v));
   return said.length ? `${name} ${said.join(sx * sy < 0 ? " but " : " and ")} than usual.` : `About the same as usual for ${name}.`;
 }
@@ -338,7 +353,11 @@ export function planSide(d: PlayerDossier, discipline: "batting" | "bowling", ct
   const attack = weak.map((t) => toClaim(t, ctx.name, strong)).filter((c): c is PlanClaim => c !== null);
   const avoid = strong.map((t) => toClaim(t, ctx.name, weak)).filter((c): c is PlanClaim => c !== null);
   const all = bat ? totals(splits, d.career?.balls ?? null, d.career?.runs ?? null) : totals(splits, d.career?.bowlBalls ?? null, d.career?.runsConceded ?? null);
-  const metrics = bat ? battingMetrics(bat, d.career, all) : bowlingMetrics(d.career, all);
+  const c = d.career;
+  const metrics = bat ? battingMetrics(bat, c, all, "ball") : bowlingMetrics(c, all);
+  const matchMetrics = bat ? battingMetrics(bat, c, all, "match") : metrics;
+  const everyOut = !bat ? (c?.wickets ?? null) : c?.batInnings != null && c.notOuts !== null ? c.batInnings - c.notOuts : null;
+  const overall = overallRow(ctx.name, c, bat !== null, bat ? (all?.facing ? all.outs : null) : everyOut, all, metrics);
   const gate = ctx.gates[discipline];
   const used = new Set([...attack, ...avoid].map((c) => c.group));
   return {
@@ -347,12 +366,13 @@ export function planSide(d: PlayerDossier, discipline: "batting" | "bowling", ct
     avoid: bySize(avoid),
     groups: GROUP_ORDER.filter((g) => used.has(g)),
     metrics,
+    overall,
+    match: { metrics: matchMetrics, overall: overallRow(ctx.name, c, bat !== null, everyOut, all, matchMetrics) },
     gate,
-    overall: overallRow(ctx.name, bat !== null, d.career, all, metrics),
-    weakSpots: weakSpots({ discipline, name: ctx.name, attack, avoid, rows, metrics, gate }),
+    weakSpots: weakSpots({ discipline, name: ctx.name, attack, avoid, rows, metrics, matchMetrics, gate }),
     rated: d.rated,
     views: breakdownViews(rows, discipline, ctx.phaseOrder, gate),
-    map: toMap(metrics, bat !== null, rows, gate),
+    map: toMap(metrics, matchMetrics, bat !== null, rows, gate),
   };
 }
 

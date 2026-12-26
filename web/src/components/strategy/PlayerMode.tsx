@@ -4,9 +4,10 @@ import type { CareerRow, PlayerDossier, PlayerHeader, SplitRow } from "@/lib/con
 import type { FormatKey } from "@/lib/contract/pipeline";
 import { buildPlayerDossier, getPlayerHeader, listPlayers, type getDatasetMeta } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
-import { formatKeyLabel, splitLabel, type LabelContext } from "@/lib/format";
+import { formatKeyLabel, int, splitLabel, type LabelContext } from "@/lib/format";
 import { displayName, possessive, shortName } from "@/lib/names";
 import { qs, type fmtParam } from "@/lib/params";
+import { withFullRecord, type FullCareerRow } from "@/lib/career";
 import { bannerStats, mainSide, planSide, type PlanContext } from "@/lib/plan";
 import { teamMark } from "@/lib/teams/flags";
 import { Flag } from "@/components/broadcast/Flag";
@@ -21,6 +22,7 @@ function PlanBanner({ player, name, formatKey, careers, career, side, weakest }:
   const team = player.teams.join(", ") || player.country;
   const mark = teamMark(player.teams[0] ?? player.country ?? null);
   const f = fmtOfKey(formatKey);
+  const shown: FullCareerRow | null = career && (withFullRecord([career], player.record, player.gender).find((c) => c.formatKey === formatKey) ?? null);
   return (
     <div className="mt-6 overflow-hidden rounded-panel md:mt-8">
       <TeamBand mark={mark} label={`${name}, ${team ?? "team not recorded"}`}>
@@ -55,13 +57,18 @@ function PlanBanner({ player, name, formatKey, careers, career, side, weakest }:
           </div>
         ) : null}
         <dl className="rise rise-2 mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10">
-          {bannerStats(career, side).map((x) => (
+          {bannerStats(shown, side).map((x) => (
             <div key={x.label}>
               <dt className="font-display text-xs font-semibold uppercase tracking-[0.08em]">{x.label}</dt>
               <dd className="score mt-1 text-[2rem]">{x.value}</dd>
             </div>
           ))}
         </dl>
+        {career && shown?.partial?.size ? (
+          <p className="mt-3 max-w-prose text-sm">
+            Career totals as on the profile, which credits their source. The plan itself is made from the {int(career.matches)} of these {int(shown.matches)} matches with ball-by-ball data.
+          </p>
+        ) : null}
         {careers.length > 1 ? (
           <div className="rise rise-3 theme-dark mt-6">
             <FormatTabs formats={careers.map((c) => c.format)} active={f} href={(x) => `/strategy${qs({ mode: "player", p: player.slug, f: x })}`} label="Format of this plan" />
@@ -181,8 +188,9 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
               but also gets out more, and grounds that favour neither side.
             </p>
             <p>
-              The <Term id="battingAverage">batting average</Term> here counts only the times {name} got out while facing the ball, so it can
-              differ a little from the career average on the profile page.
+              Against a type of bowling or in a phase, the <Term id="battingAverage">batting average</Term> counts only the times {name} got out
+              while facing the ball, because a run-out at the other end is not that bowler&apos;s doing. By ground, country and opponent it counts
+              every dismissal.
             </p>
             <p>
               The data says nothing about the pitch, or about the line and length of a ball, so neither does this plan.{" "}

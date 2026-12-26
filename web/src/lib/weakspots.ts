@@ -74,6 +74,8 @@ type Input = {
   avoid: PlanClaim[];
   rows: RowsByDimension;
   metrics: PlanMetric[];
+  /** The same measures with the overall figure that grounds and countries are compared with (PlanSide.match). */
+  matchMetrics: PlanMetric[];
   gate: number;
 };
 
@@ -156,8 +158,9 @@ const lowerFirst = (s: string) => s[0].toLowerCase() + s.slice(1);
 
 /** One entry per aspect this build has anything for. */
 export function weakSpots(input: Input): WeakSpot[] {
-  const { discipline, name, metrics, gate } = input;
+  const { discipline, name, gate } = input;
   return ASPECTS.flatMap(({ key: aspect, dimensions }): WeakSpot[] => {
+    const metrics = aspect === "kind" ? input.metrics : input.matchMetrics;
     const stored = dimensions.flatMap((d) => input.rows[d] ?? []);
     const rows = stored.filter((r) => !NEUTRAL.includes(r.key));
     const about = (cs: PlanClaim[]) => cs.filter((c) => dimensions.includes(c.dimension) && !NEUTRAL.includes(c.row) && metrics.some((m) => m.key === c.metric));
@@ -170,7 +173,7 @@ export function weakSpots(input: Input): WeakSpot[] {
     const on = (key: string, claim: PlanClaim | null) => {
       const base = metrics.find((m) => m.key === key)!;
       const metric = { ...base, overall: claim?.figures.overall ?? base.overall };
-      const mine = ranked(rows, metric, input);
+      const mine = ranked(rows, metric, { discipline, metrics, gate });
       return { metric, mine, lows: mine.filter((x) => x.clear && x.gain < 0), highs: mine.filter((x) => x.clear && x.gain > 0).reverse() };
     };
     const average = on("average", null);

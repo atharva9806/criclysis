@@ -224,7 +224,7 @@ function Table({ view, side, metric, name }: Common & { view: BreakdownView }) {
               <th scope="col">{view.label}</th>
               <th scope="col" className="num">Balls</th>
               <th scope="col" className="num">Runs</th>
-              {bat ? <ColHead abbr="Outs" term="Dismissals while facing" /> : <ColHead abbr="Wkts" term="Wickets" />}
+              {bat ? <ColHead abbr="Outs" term={view.key === "kind" ? "Dismissals while facing" : "Dismissals"} /> : <ColHead abbr="Wkts" term="Wickets" />}
               {cols.map((c) => (
                 <ColHead key={c.key} abbr={ABBR[c.term]} {...GLOSSARY[c.term]} />
               ))}
@@ -269,10 +269,12 @@ function Table({ view, side, metric, name }: Common & { view: BreakdownView }) {
  * measure at a time, each split drawn as a bar away from the player's own
  * overall figure, weakest first.
  */
-export function PlayerBreakdown({ side, name, inFormat }: { side: PlanSide; name: string; inFormat: string }) {
-  const [viewKey, setView] = useState(side.views[0]?.key);
-  const [metricKey, setMetric] = useState(side.metrics[0].key);
-  const view = side.views.find((v) => v.key === viewKey) ?? side.views[0];
+export function PlayerBreakdown({ side: whole, name, inFormat }: { side: PlanSide; name: string; inFormat: string }) {
+  const [viewKey, setView] = useState(whole.views[0]?.key);
+  const [metricKey, setMetric] = useState(whole.metrics[0].key);
+  const view = whole.views.find((v) => v.key === viewKey) ?? whole.views[0];
+  // Grounds, countries and opponents are compared with the career average, types of ball with the average while facing.
+  const side = view?.key === "kind" ? whole : { ...whole, ...whole.match };
   const metric = side.metrics.find((m) => m.key === metricKey) ?? side.metrics[0];
   if (!view) return null;
   const bat = side.discipline === "batting";

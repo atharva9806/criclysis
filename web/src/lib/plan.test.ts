@@ -95,10 +95,21 @@ describe("overall figures", () => {
     // The middle overs fell below the sample gate, so the rest can't stand for the career.
     const partial = { ...noClaims, splits: { phase: phases.slice(0, 2) } };
     expect(overall(plan(dossier({}, partial)))).toEqual({ average: null, strikeRate: 90, boundaryPct: 10, dotPct: null });
-    // Another cut of the record that does cover it will do, and then the career average.
+    // Another cut of the record that does cover it will do for the dot balls. Its dismissals include those at the other end, so not for the average.
     const country = [split("country", "India", 300, 270, 6, 150)];
-    expect(overall(plan(dossier({}, { ...noClaims, splits: { phase: phases.slice(0, 2), country } })))).toMatchObject({ average: 45, dotPct: 50 });
+    expect(overall(plan(dossier({}, { ...noClaims, splits: { phase: phases.slice(0, 2), country } })))).toMatchObject({ average: null, dotPct: 50 });
     expect(overall(plan(dossier({ career: { ...career, batAvg: 43.2 } }, partial))).average).toBe(43.2);
+  });
+
+  it("compares grounds, countries and opponents with the career average", () => {
+    const p = plan(dossier({ career: { ...career, batAvg: 43.2, batInnings: 12, notOuts: 2 } }));
+    expect(p.metrics[0].overall).toBe(59.41);
+    expect(p.match.metrics[0].overall).toBe(43.2);
+    expect(p.match.metrics.slice(1)).toEqual(p.metrics.slice(1));
+    expect(p.match.overall).toMatchObject({ outs: 10, values: { average: 43.2 } });
+    // A claim about an opponent never sets the average for the ball splits.
+    const only = plan(dossier({}, { attack: [{ ...england, metric: "average", baseline: 61 }], avoid: [], splits: {} }));
+    expect(only.metrics[0].overall).toBeNull();
   });
 
   it("has no side without a claim or a split", () => {
@@ -145,16 +156,17 @@ describe("the threat map", () => {
 
   it("says in words what a dot means", () => {
     const m = judged(dossier({}, { splits: { type: types } })).map!;
-    const [fast, slow, swing] = m.views[0].points;
-    expect([fast, slow, swing].map((p) => mapVerdict(p, m, "Kohli", "batting"))).toEqual([
+    const v = m.views[0];
+    const [fast, slow, swing] = v.points;
+    expect([fast, slow, swing].map((p) => mapVerdict(p, v, "Kohli", "batting"))).toEqual([
       "Kohli scores faster and makes more runs before getting out than usual.",
       "Kohli scores more slowly and gets out more cheaply than usual.",
       "Kohli scores faster but gets out more cheaply than usual.",
     ]);
-    const level = { ...fast, x: m.x.overall!, y: m.y.overall! };
-    expect(mapVerdict(level, m, "Kohli", "batting")).toBe("About the same as usual for Kohli.");
-    expect(mapVerdict({ ...level, y: 20 }, m, "Kohli", "batting")).toBe("Kohli gets out more cheaply than usual.");
-    const bowl = { ...m, x: { ...m.x, overall: 5, higherIsBetter: false }, y: { ...m.y, overall: 40, higherIsBetter: false } };
+    const level = { ...fast, x: v.x.overall!, y: v.y.overall! };
+    expect(mapVerdict(level, v, "Kohli", "batting")).toBe("About the same as usual for Kohli.");
+    expect(mapVerdict({ ...level, y: 20 }, v, "Kohli", "batting")).toBe("Kohli gets out more cheaply than usual.");
+    const bowl = { x: { ...v.x, overall: 5, higherIsBetter: false }, y: { ...v.y, overall: 40, higherIsBetter: false } };
     expect(mapVerdict({ ...fast, x: 6, y: 30 }, bowl, "Bumrah", "bowling")).toBe("Bumrah gives away more runs but takes wickets more often than usual.");
   });
 

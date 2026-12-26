@@ -63,12 +63,12 @@ export function ThreatMap({ map, name, discipline, gate }: { map: PlanMap; name:
   const [viewKey, setViewKey] = useState(map.views[0].key);
   const view = map.views.find((v) => v.key === viewKey) ?? map.views[0];
   const w = WORDS[discipline];
-  const x = scale(map.x, view.points.map((p) => p.x));
-  const y = scale(map.y, view.points.map((p) => p.y));
+  const x = scale(view.x, view.points.map((p) => p.x));
+  const y = scale(view.y, view.points.map((p) => p.y));
   const most = Math.max(...view.points.map((p) => p.balls));
   const at = view.points.find((p) => p.key === picked);
-  const cx = 100 * x(map.x.overall!);
-  const cy = 100 * y(map.y.overall!);
+  const cx = 100 * x(view.x.overall!);
+  const cy = 100 * y(view.y.overall!);
   const toggle = (k: string) => setPicked(picked === k ? null : k);
   const corner = "pointer-events-none absolute max-w-[42%] font-display text-[0.6875rem] font-bold uppercase leading-tight tracking-[0.06em] sm:text-sm";
   return (
@@ -134,22 +134,22 @@ export function ThreatMap({ map, name, discipline, gate }: { map: PlanMap; name:
           <p className="mt-2 min-h-[4.3rem] text-sm leading-relaxed sm:min-h-11" aria-live="polite">
             {at ? (
               <>
-                <b className="font-semibold">{at.label}:</b> {map.x.label.toLowerCase()} {num(at.x, map.x.digits)}, {map.y.label.toLowerCase()} {num(at.y, map.y.digits)}. {mapVerdict(at, map, name, discipline)}
+                <b className="font-semibold">{at.label}:</b> {view.x.label.toLowerCase()} {num(at.x, view.x.digits)}, {view.y.label.toLowerCase()} {num(at.y, view.y.digits)}. {mapVerdict(at, view, name, discipline)}
               </>
             ) : (
               <span className="text-muted">Tap a dot to see what it is.</span>
             )}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            The lines cross at {possessive(name)} overall figures: <Term id={map.x.term}>{map.x.label.toLowerCase()}</Term> {num(map.x.overall, map.x.digits)} and{" "}
-            <Term id={map.y.term}>{map.y.label.toLowerCase()}</Term> {num(map.y.overall, map.y.digits)}.
+            The lines cross at {possessive(name)} overall figures: <Term id={view.x.term}>{view.x.label.toLowerCase()}</Term> {num(view.x.overall, view.x.digits)} and{" "}
+            <Term id={view.y.term}>{view.y.label.toLowerCase()}</Term> {num(view.y.overall, view.y.digits)}.
           </p>
         </div>
         <div className="card h-fit overflow-hidden">
           <div className="grid grid-cols-[1fr_4rem_4rem] items-end gap-x-2 border-b border-line bg-surface-2 px-4 py-2.5 text-xs leading-tight text-muted" aria-hidden="true">
             <span />
-            <span className="text-right">{map.x.label}</span>
-            <span className="text-right">{map.y.label}</span>
+            <span className="text-right">{view.x.label}</span>
+            <span className="text-right">{view.y.label}</span>
           </div>
           <ul>
             {view.points.map((p) => (
@@ -170,12 +170,12 @@ export function ThreatMap({ map, name, discipline, gate }: { map: PlanMap; name:
                     </span>
                   </span>
                   <span className="text-right tabular-nums">
-                    <span className="sr-only">{map.x.label}: </span>
-                    {num(p.x, map.x.digits)}
+                    <span className="sr-only">{view.x.label}: </span>
+                    {num(p.x, view.x.digits)}
                   </span>
                   <span className="text-right tabular-nums">
-                    <span className="sr-only">{map.y.label}: </span>
-                    {num(p.y, map.y.digits)}
+                    <span className="sr-only">{view.y.label}: </span>
+                    {num(p.y, view.y.digits)}
                   </span>
                 </button>
               </li>

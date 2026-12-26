@@ -268,7 +268,7 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
         ) : null}
 
         {views.length ? (
-          <Section id="players" title="Key players" sub={`The eight leading run-scorers and wicket-takers of each side. ${when}. Tap a name for that player's plan.`}>
+          <Section id="players" title="Key players" sub={`The eight leading run-scorers and wicket-takers of each side. ${when}. Only matches with ball-by-ball data are counted. Tap a name for that player's plan.`}>
             <KeyPlayers
               key={`${T.id}-${O.id}-${f}-${plan.period}`}
               views={views}

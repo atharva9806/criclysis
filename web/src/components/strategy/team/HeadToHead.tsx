@@ -24,7 +24,8 @@ function Bar({ title, h, sides, minMatches, none }: { title: string; h: H2HRow |
   const enough = decided(h) >= minMatches;
   const parts = [
     { key: "a", n: h.won, color: sides[0].color },
-    { key: "other", n: h.drawn + h.tied + h.noResult, color: "var(--chart-6)" },
+    // Striped, so it never reads as either side's colour.
+    { key: "other", n: h.drawn + h.tied + h.noResult, color: "repeating-linear-gradient(135deg, var(--chart-6) 0 2px, var(--surface-2) 2px 6px)" },
     { key: "b", n: h.lost, color: sides[1].color },
   ].filter((p) => p.n);
   return (

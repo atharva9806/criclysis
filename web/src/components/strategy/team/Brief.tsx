@@ -25,19 +25,18 @@ function BriefCard({ f }: { f: Finding }) {
           <Term id={f.term} />
           {percent && f.term !== "winPct" ? ", win %" : ""}
         </p>
-        <dl className="mt-2 space-y-2.5">
+        <ul className="mt-2 space-y-2.5">
           {f.bars.map((b) => (
-            <div key={b.label} className="text-sm">
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className={b.tone === "plain" ? "text-muted" : "font-semibold"}>{b.label}</dt>
-                <dd className={b.tone === "plain" ? "score text-lg text-muted" : "score text-xl"}>{b.text}</dd>
-              </div>
+            <li key={b.label} className="text-sm">
+              <p className="flex items-baseline justify-between gap-3">
+                <span className={b.tone === "plain" ? "text-muted" : "font-semibold"}>{b.label}</span> <span className={b.tone === "plain" ? "score text-lg text-muted" : "score text-xl"}>{b.text}</span>
+              </p>
               <span aria-hidden="true" className="mt-1 block h-2 rounded-r-[4px] bg-surface-2">
                 <span className="wipe block h-full rounded-r-[4px]" style={{ width: `${(100 * b.value) / max}%`, background: FILL[b.tone] }} />
               </span>
-            </div>
+            </li>
           ))}
-        </dl>
+        </ul>
         <p className="mt-4 text-xs leading-relaxed text-muted">
           {f.sample} · {f.confidence} confidence
         </p>

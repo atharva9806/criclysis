@@ -88,9 +88,11 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
 
   const byName = pairMarks(T.name, O.name);
   const marks = [byName[T.name], byName[O.name]] as const;
+  // Two sides without colours of their own would both be slate, so they take the chart palette's pink and yellow.
+  const plain = marks.every((m) => !m.known);
   const side = (s: MatchupPlan["team"], i: 0 | 1): PlanSide => {
     const { name, code, primary, on, flagSrc } = marks[i];
-    return { id: s.id, name: s.name, code, mark: { name, code, primary, on, flagSrc }, color: `var(--${i ? "opp" : "team"}-line)` };
+    return { id: s.id, name: s.name, code, mark: { name, code, primary, on, flagSrc }, color: plain ? `var(--chart-${i ? 5 : 4})` : `var(--${i ? "opp" : "team"}-line)` };
   };
   const [t, o] = [side(T, 0), side(O, 1)];
   const sides: [PlanSide, PlanSide] = [t, o];
@@ -226,7 +228,7 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
             }
             actions={key}
           >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+            <div className={`grid grid-cols-1 gap-4 ${assist.length || scoring.length ? "md:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none" : "max-w-2xl"}`}>
               {places.length ? <WinCard title="Home or away" rows={places} sides={sides} minMatches={min.teamMinMatches} /> : null}
               {assist.length ? <WinCard title="Pace or spin" rows={assist} sides={sides} minMatches={min.teamMinMatches} /> : null}
               {scoring.length ? <WinCard title="High or low scoring" rows={scoring} sides={sides} minMatches={min.teamMinMatches} /> : null}

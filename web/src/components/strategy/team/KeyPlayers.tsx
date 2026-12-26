@@ -11,21 +11,21 @@ type Line = { id: string; name: string; slug: string | null; type?: string | nul
 type Column<T> = { key: keyof T & string; label: string; full: string; digits?: number; /** Smaller figures rank first. */ low?: boolean };
 
 const BATTING: Column<BatterLine>[] = [
-  { key: "innings", label: "Inns", full: "Innings" },
   { key: "runs", label: "Runs", full: "Runs" },
   { key: "average", label: "Avg", full: "Batting average", digits: 1 },
   { key: "strikeRate", label: "SR", full: "Strike rate", digits: 1 },
   { key: "hundreds", label: "100s", full: "Hundreds" },
   { key: "fifties", label: "50s", full: "Fifties" },
   { key: "highest", label: "HS", full: "Highest score" },
+  { key: "innings", label: "Inns", full: "Innings" },
 ];
 const BOWLING: Column<BowlerLine>[] = [
-  { key: "innings", label: "Inns", full: "Innings" },
   { key: "wickets", label: "Wkts", full: "Wickets" },
   { key: "average", label: "Avg", full: "Bowling average", digits: 1, low: true },
   { key: "economy", label: "Econ", full: "Economy rate", digits: 2, low: true },
   { key: "strikeRate", label: "SR", full: "Bowling strike rate", digits: 1, low: true },
   { key: "fiveWickets", label: "5w", full: "Five-wicket hauls" },
+  { key: "innings", label: "Inns", full: "Innings" },
 ];
 
 /** A ranked table; tapping a heading ranks by that column, best first, and tapping it again turns the order round. */

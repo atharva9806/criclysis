@@ -52,6 +52,12 @@ rows, claims, sizes = volume(root)
 print("split rows", sum(rows.values()), dict(rows))
 print("claims", sum(claims.values()), dict(sorted(claims.items())))
 print("bytes", sizes)
+labels = Counter()
+for v in read(root / "venues.json")["venues"].values():
+    for fk, f in v["formats"].items():
+        labels[f"{fk} assist {f['ground']['assist']}"] += 1
+        labels[f"{fk} scoring {f['ground']['scoring']}"] += 1
+print("ground labels", dict(sorted(labels.items())))
 if len(sys.argv) > 2:
     before = Path(sys.argv[2])
     b_rows, b_claims, b_sizes = volume(before)

@@ -3,7 +3,7 @@ name: Scouting check (temporary)
 # Temporary, on feat/scouting only: a full-corpus build to validate the ground
 # ratings, regenerate the committed fixture and hand back a preview. It runs
 # only when this file changes. No secrets, no import, no database.
-# Run: 1
+# Run: 2
 
 on:
   push:
@@ -79,6 +79,10 @@ jobs:
         run: |
           python scripts/analysis/ground_ratings.py dump --out "$RUNNER_TEMP/ground_innings.csv"
           wc "$RUNNER_TEMP/ground_innings.csv"
+          python scripts/analysis/ground_ratings.py report "$RUNNER_TEMP/ground_innings.csv"
+
+      - name: Afghanistan in the archives and in the build
+        run: python .github/scouting/afghanistan.py .cache/raw data/out
 
       - name: Regenerate the fixture
         run: |

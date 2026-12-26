@@ -116,6 +116,8 @@ def _phase_label(fmt: str):
     return lambda key: lookup.get(key, key)
 
 
+# A claim about grounds that favour neither side, or that score at par, tells
+# nobody what to do, so the two ground dimensions below emit none.
 def batting_dimensions(fmt: str) -> list[Dimension]:
     return [
         Dimension("vs_type", "Bowling type", "bat_by_type", "batting",
@@ -153,11 +155,13 @@ def batting_dimensions(fmt: str) -> list[Dimension]:
         Dimension("ground_assist", "Pace or spin at the ground", "bat_by_ground_assist",
                   "batting", "average", "average", True,
                   lambda k: ASSIST_LABELS.get(k, k),
-                  T.min_balls_split, T.min_balls_claim),
+                  T.min_balls_split, T.min_balls_claim,
+                  subjects=("pace", "spin")),
         Dimension("ground_scoring", "Scoring at the ground", "bat_by_ground_scoring",
                   "batting", "average", "average", True,
                   lambda k: SCORING_LABELS.get(k, k),
-                  T.min_balls_split, T.min_balls_claim),
+                  T.min_balls_split, T.min_balls_claim,
+                  subjects=("high", "low")),
     ]
 
 
@@ -187,11 +191,13 @@ def bowling_dimensions(fmt: str) -> list[Dimension]:
         Dimension("ground_assist", "Pace or spin at the ground", "bowl_by_ground_assist",
                   "bowling", "average", "average", False,
                   lambda k: ASSIST_LABELS.get(k, k),
-                  T.min_balls_bowled_split, T.min_balls_bowled_claim),
+                  T.min_balls_bowled_split, T.min_balls_bowled_claim,
+                  subjects=("pace", "spin")),
         Dimension("ground_scoring", "Scoring at the ground", "bowl_by_ground_scoring",
                   "bowling", "economy", "economy", False,
                   lambda k: SCORING_LABELS.get(k, k),
-                  T.min_balls_bowled_split, T.min_balls_bowled_claim),
+                  T.min_balls_bowled_split, T.min_balls_bowled_claim,
+                  subjects=("high", "low")),
         Dimension("bat_order", "Batting order", "bowl_by_bat_order", "bowling",
                   "average", "average", False, lambda k: ORDER_LABELS.get(k, k),
                   T.min_balls_bowled_split, T.min_balls_bowled_claim),
@@ -371,6 +377,8 @@ def analyse_player(record, cohort: Cohort, fmt: str) -> dict:
         k = SHRINK_K_BAT if dimension.discipline == "batting" else SHRINK_K_BOWL
 
         for subject, split in splits.items():
+            if dimension.subjects and subject not in dimension.subjects:
+                continue
             if split.balls < dimension.min_claim_balls:
                 continue
             raw = _metric_value(split, dimension.metric)

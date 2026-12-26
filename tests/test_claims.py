@@ -6,6 +6,7 @@ import unittest
 
 from pipeline.aggregate import Aggregator
 from pipeline.analyze import Cohort, Dimension, _baseline, _claim_text, analyse_player
+from pipeline.metrics.player import PlayerFormat
 from pipeline.sources.cricsheet import parse_match
 from tests.test_dismissals import PEOPLE, ball, match
 
@@ -78,6 +79,22 @@ class LikeForLikeBaselineTests(unittest.TestCase):
         for record in agg.players.values():
             self.assertEqual(sum(s.outs for s in record.bat_by_phase.values()),
                              record.bat_per_ball.outs)
+
+
+class GroundClaimTests(unittest.TestCase):
+    def test_no_claim_about_grounds_that_favour_neither_side(self):
+        """The same poor split counts at spin-friendly grounds and not at even ones."""
+        def bowler(runs_in_split):
+            r = PlayerFormat("p", "P", "t20i")
+            r.bowl_overall.balls, r.bowl_overall.runs, r.bowl_overall.wickets = 3000, 3000, 100
+            for side in ("spin", "even"):
+                s = r.bowl_by_ground_assist[side]
+                s.balls, s.runs, s.wickets = 1000, runs_in_split, 33
+            return r
+        records = {str(i): bowler(990) for i in range(20)}
+        records["poor"] = bowler(2000)
+        out = analyse_player(records["poor"], Cohort("t20i", records), "t20i")
+        self.assertEqual([c["id"] for c in out["weaknesses"]], ["bowling.ground_assist.spin"])
 
 
 class ClaimTextTests(unittest.TestCase):

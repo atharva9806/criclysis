@@ -50,6 +50,21 @@ const ENTRY_WORDS: Record<string, string> = {
   set: "Once set",
 };
 
+const GROUND_WORDS: Record<string, string> = {
+  pace: "At pace-friendly grounds",
+  spin: "At spin-friendly grounds",
+  even: "At grounds that favour neither pace nor spin",
+  high: "At high-scoring grounds",
+  par: "At average-scoring grounds",
+  low: "At low-scoring grounds",
+};
+
+const ORDER_WORDS: Record<string, string> = {
+  top: "To the top order (1-3)",
+  middle: "To the middle order (4-7)",
+  tail: "To the lower order (8-11)",
+};
+
 const CHASE_WORDS: Record<string, string> = { chasing: "When chasing", setting: "When batting first" };
 
 function lowerFirst(s: string): string {
@@ -88,6 +103,12 @@ export function claimSituation(t: Pick<TraitRow, "dimensionKey" | "subject" | "s
       return `In ${t.subject}`;
     case "opposition":
       return `Against ${t.subject}`;
+    case "ground_assist":
+      return GROUND_WORDS[t.subjectKey] ?? t.subject;
+    case "ground_scoring":
+      return GROUND_WORDS[t.subjectKey] ?? t.subject;
+    case "bat_order":
+      return ORDER_WORDS[t.subjectKey] ?? t.subject;
     case "vs_hand":
     case "vs_hand_econ":
       return `To ${lowerFirst(t.subject)}`;

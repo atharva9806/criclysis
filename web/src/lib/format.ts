@@ -116,6 +116,10 @@ export type LabelContext = {
   phases: { key: string; label: string }[];
 };
 
+export const BAT_ORDER: Record<string, string> = { top: "Top order (1-3)", middle: "Middle order (4-7)", tail: "Lower order (8-11)" };
+export const GROUND_ASSIST: Record<string, string> = { pace: "Pace-friendly grounds", spin: "Spin-friendly grounds", even: "Grounds that favour neither" };
+export const GROUND_SCORING: Record<string, string> = { high: "High-scoring grounds", par: "Average-scoring grounds", low: "Low-scoring grounds" };
+
 /** A readable label for a split subject (bowling type code, phase key, position, ...). */
 export function splitLabel(dimension: string, subject: string, label: string | null, ctx: LabelContext): string {
   const type = (s: string) => ctx.bowlingTypes[s]?.label ?? s.toUpperCase();
@@ -139,6 +143,16 @@ export function splitLabel(dimension: string, subject: string, label: string | n
       return CHASE[subject] ?? subject;
     case "hand":
       return HAND[subject] ?? subject;
+    case "handPhase": {
+      const [h, p] = subject.split("|");
+      return `${HAND[h] ?? h}, ${phase(p)}`;
+    }
+    case "batOrder":
+      return BAT_ORDER[subject] ?? subject;
+    case "groundAssist":
+      return GROUND_ASSIST[subject] ?? subject;
+    case "groundScoring":
+      return GROUND_SCORING[subject] ?? subject;
     case "inningsNo":
       return `Innings ${subject}`;
     case "position":

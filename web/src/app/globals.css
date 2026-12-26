@@ -355,6 +355,19 @@
     @apply hover:text-accent hover:underline hover:underline-offset-[3px];
   }
 
+  /* A cricket term that opens its meaning (components/Term.tsx). */
+  .term {
+    @apply inline min-h-6 cursor-help text-left underline decoration-dotted decoration-muted underline-offset-[3px] hover:decoration-accent;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+  .term-pop {
+    @apply fixed w-max max-w-[min(20rem,calc(100vw-1.5rem))] rounded-card border border-line-strong bg-surface px-3.5 py-2.5 text-left font-sans text-sm font-normal normal-case leading-snug tracking-normal text-fg shadow-pop;
+    white-space: normal;
+  }
+
   /* ------------------------------------------------------------- headings */
   /* A label with the accent tick broadcast graphics put before a caption. */
   .eyebrow {

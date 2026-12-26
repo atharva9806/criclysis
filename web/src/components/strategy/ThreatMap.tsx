@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Term } from "@/components/Term";
 import { num } from "@/lib/format";
 import { possessive } from "@/lib/names";
 import { mapVerdict, type MapPoint, type PlanMap, type PlanMetric } from "@/lib/plan";
@@ -27,7 +28,9 @@ const WORDS = {
   },
 } as const;
 
-const fill = (z: MapPoint["zone"]) => (z === "mixed" ? PLAIN : TONE[z]);
+/** The orange is a touch darker here, so the white number on it reaches 4.5:1 in the light theme. */
+const FILL = { mixed: PLAIN, avoid: TONE.avoid, attack: `color-mix(in srgb, ${TONE.attack} 92%, black)` };
+const fill = (z: MapPoint["zone"]) => FILL[z];
 
 /**
  * Places a measure on 0-1 so that further right (or up) is always better for
@@ -39,7 +42,7 @@ function scale(m: PlanMetric, values: number[]): (v: number) => number {
   const all = [...values, 0.9 * centre, 1.1 * centre];
   const lo = Math.min(...all);
   const hi = Math.max(...all);
-  const pad = (hi - lo || 1) * 0.16;
+  const pad = (hi - lo || 1) * 0.24; // keeps the dots off the corner labels on a phone
   return (v) => {
     const f = (v - lo + pad) / (hi - lo + 2 * pad);
     return m.higherIsBetter ? f : 1 - f;
@@ -50,12 +53,12 @@ function scale(m: PlanMetric, values: number[]): (v: number) => number {
 const size = (balls: number, most: number) => Math.round(Math.max(26, 46 * Math.sqrt(balls / most)));
 
 /**
- * A two-way map of the player's record: how fast they score across, how hard
- * they are to get out going up, with the lines crossing at their overall
+ * A two-way map of the player's record: strike rate (or economy rate) across,
+ * batting average (or bowling strike rate) going up, with the lines crossing at their overall
  * figures. Every dot is numbered and listed beside the map with its figures,
  * so nothing depends on colour, hovering or reading a position.
  */
-export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: string; discipline: "batting" | "bowling" }) {
+export function ThreatMap({ map, name, discipline, gate }: { map: PlanMap; name: string; discipline: "batting" | "bowling"; gate: number }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [viewKey, setViewKey] = useState(map.views[0].key);
   const view = map.views.find((v) => v.key === viewKey) ?? map.views[0];
@@ -117,8 +120,8 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
                     aria-hidden="true"
                     title={p.label}
                     onClick={() => toggle(p.key)}
-                    className={`absolute grid -translate-x-1/2 translate-y-1/2 cursor-pointer place-items-center rounded-full font-display text-sm font-bold text-surface ring-2 ring-surface transition-[opacity,transform] duration-200 hover:z-[5] hover:scale-110 ${on ? "z-[6] scale-125 !ring-[3px] !ring-fg" : "z-[1]"} ${picked && !on ? "opacity-35" : ""}`}
-                    style={{ left: `${100 * x(p.x)}%`, bottom: `${100 * y(p.y)}%`, width: d, height: d, background: fill(p.zone) }}
+                    className={`absolute grid -translate-x-1/2 translate-y-1/2 cursor-pointer place-items-center rounded-full font-display text-sm font-bold ring-2 ring-surface transition-[background-color,transform] duration-200 hover:z-[5] hover:scale-110 ${on ? "z-[6] scale-125 !ring-[3px] !ring-fg" : "z-[1]"} ${picked && !on ? "text-fg" : "text-surface"}`}
+                    style={{ left: `${100 * x(p.x)}%`, bottom: `${100 * y(p.y)}%`, width: d, height: d, background: picked && !on ? `color-mix(in srgb, ${fill(p.zone)} 30%, var(--surface-2))` : fill(p.zone) }}
                   >
                     {p.n}
                   </span>
@@ -131,14 +134,15 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
           <p className="mt-2 min-h-[4.3rem] text-sm leading-relaxed sm:min-h-11" aria-live="polite">
             {at ? (
               <>
-                <b className="font-semibold">{at.label}:</b> {num(at.x, map.x.digits)} {map.x.label.toLowerCase()} and {num(at.y, map.y.digits)} {map.y.label.toLowerCase()}. {mapVerdict(at, map, name, discipline)}
+                <b className="font-semibold">{at.label}:</b> {map.x.label.toLowerCase()} {num(at.x, map.x.digits)}, {map.y.label.toLowerCase()} {num(at.y, map.y.digits)}. {mapVerdict(at, map, name, discipline)}
               </>
             ) : (
               <span className="text-muted">Tap a dot to see what it is.</span>
             )}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            The lines cross at {possessive(name)} overall figures: {num(map.x.overall, map.x.digits)} {map.x.label.toLowerCase()} and {num(map.y.overall, map.y.digits)} {map.y.label.toLowerCase()}.
+            The lines cross at {possessive(name)} overall figures: <Term id={map.x.term}>{map.x.label.toLowerCase()}</Term> {num(map.x.overall, map.x.digits)} and{" "}
+            <Term id={map.y.term}>{map.y.label.toLowerCase()}</Term> {num(map.y.overall, map.y.digits)}.
           </p>
         </div>
         <div className="card h-fit overflow-hidden">
@@ -177,10 +181,19 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
               </li>
             ))}
           </ul>
-          {view.missing.length ? (
-            <p className="border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
-              Not on the map, because {name} {discipline === "batting" ? "has not got out there" : "has no wicket there"}: {view.missing.join(", ")}.
-            </p>
+          {view.missing.length || view.small.length ? (
+            <div className="space-y-1 border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
+              {view.missing.length ? (
+                <p>
+                  Not on the map, because {name} {discipline === "batting" ? "has not got out there" : "has no wicket there"}: {view.missing.join(", ")}.
+                </p>
+              ) : null}
+              {view.small.length ? (
+                <p>
+                  Not on the map, with fewer than {gate} balls: {view.small.join(", ")}.
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>

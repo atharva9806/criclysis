@@ -607,7 +607,7 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 |---|---|---|---|
 | `/` | B | Coverage per formatKey, latest 8 results, featured replays, run and wicket leaders with a Men/Women toggle | `getDatasetMeta`, `getLatestResults({limit:8})`, `listReplayable({featured:true})`, `getLeaders(fk, metric, 8)`: `career_stats JOIN players WHERE format_key=$1 ORDER BY runs DESC LIMIT 8` |
 | `/players?q&gender&format&team&role&sort&page` | B | Paginated table (50 rows) | `listPlayers`: `players JOIN career_stats` filtered, `ORDER BY <sort> LIMIT 50 OFFSET n`, `count(*) OVER()`. "All formats" uses `SUM … GROUP BY p.id`. Innings are never loaded. |
-| `/players/[slug]?f=odi` | B | Header (gender, teams, debut and last match, "since <first date>" coverage note); career table across formats; strengths and weaknesses with value, baseline, cohort median, percentile and balls; percentile radar; matchups by type, family, phase, type×phase and stage of innings; opposition, venue, country, home, chase and position tables; head-to-heads; career by year; recent innings and form; dismissals | `getPlayerProfile`: 1 + 7 parallel queries `WHERE player_id=$1 [AND format_key=$2]`; innings `JOIN matches` for venue |
+| `/players/[slug]?f=odi` | B | Header (gender, teams, debut and last match, "since <first date>" coverage note); overall career (batting and bowling totals over every format from summed counts, `lib/career.ts`, with a row per format and runs or wickets per year); strengths and weaknesses with value, baseline, cohort median, percentile and balls; percentile radar; matchups by type, family, phase, type×phase and stage of innings; opposition, venue, country, home, chase and position tables; head-to-heads; career by year; recent innings and form; dismissals | `getPlayerProfile`: 1 + 7 parallel queries `WHERE player_id=$1 [AND format_key=$2]`; innings `JOIN matches` for venue. `getCareerYears`: `yearly_stats` for all formats, only when a chart needs it |
 | `/compare?a&b&f` | B | Two players side by side, with a note when the genders differ (different cohorts) | `getPlayerSummary` ×2 (career_stats and profile_dimensions) |
 | `/strategy?mode=player\|team&…` | B | Dossiers built only from traits, splits and team summaries; every line carries its number and sample size | `buildPlayerDossier(slug, fk)`, `buildMatchupPlan(teamId, oppId, fmt)` |
 | `/teams?gender` | B | Teams grouped by gender, with records per format | `listTeams`: `teams JOIN team_summaries` |
@@ -645,6 +645,7 @@ listPlayers(q: { search?: string; gender?: Gender; format?: Fmt; teamId?: string
   : Promise<{ rows: PlayerListRow[]; total: number; page: number; pageSize: number }>;
 getPlayerProfile(slug: string, fmt?: Fmt): Promise<PlayerProfile | null>;
 getPlayerSummary(slug: string, fmt?: Fmt): Promise<PlayerSummary | null>;
+getCareerYears(slug: string): Promise<CareerYearRow[]>;        // runs and wickets per year, every format
 getLeaders(fk: FormatKey, metric: "runs" | "wickets", limit: number): Promise<LeaderRow[]>;
 listTeams(gender?: Gender): Promise<TeamListRow[]>;
 getTeam(teamId: string, fmt?: Fmt): Promise<TeamPage | null>;

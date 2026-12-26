@@ -6,20 +6,24 @@ import type { CareerRow, DismissalRow, InningsRow, SplitRow, TraitRow } from "@/
 import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
 import { getDatasetMeta, getPlayerHeader, getPlayerProfile } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
+import { leadDiscipline, type Discipline } from "@/lib/career";
 import { DASH, FORMAT_LABEL, capitalise, date, formatKeyLabel, genderWord, int, num, plural, splitLabel, type LabelContext } from "@/lib/format";
+import { batRates, bowlRates, oversNotation } from "@/lib/metrics";
 import { shortName } from "@/lib/names";
 import { fmtParam, qs, type SearchParams } from "@/lib/params";
 import { teamMark } from "@/lib/teams/flags";
 import { teamVars } from "@/lib/teams/colors";
+import { axisTerm, dimensionTerm, metricTerm } from "@/lib/terms";
 import { DataCredit } from "@/components/DataCredit";
-import { FormatTabs, Muted, Section, SplitTable, TableWrap, genderHref } from "@/components/data";
+import { OverallCareer } from "@/components/career/OverallCareer";
+import { ColHead, FormatTabs, Muted, Section, SplitTable, TableWrap, genderHref } from "@/components/data";
 import { ChartFrame, InningsBars, PercentileRadar, YearBars } from "@/components/charts/Charts";
 import { ordinal } from "@/components/numbers";
 import { SectionSkeleton, TableSkeleton } from "@/components/Loading";
 import { PlayerPhoto } from "@/components/PlayerPhoto";
 import { Flag } from "@/components/broadcast/Flag";
 import { TeamBand } from "@/components/broadcast/TeamBand";
-import { Badge, Stat, StatGrid } from "@/components/ui";
+import { Badge, SectionHeader, SegmentedLinks, Stat, StatGrid } from "@/components/ui";
 import { plainClaim } from "@/lib/claims";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
@@ -42,93 +46,43 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: h ? `${h.player.name} · Players · Criclysis` : "Player not found · Criclysis" };
 }
 
+const overs = (balls: number | null) => (balls === null ? DASH : oversNotation(balls));
 const hs = (c: CareerRow) => (c.highest === null ? DASH : `${c.highest}${c.highestNotOut ? "*" : ""}`);
 
-/** The headline numbers for one format as scoreboard tiles, each with the sample behind it. */
-function CareerTiles({ c, fk }: { c: CareerRow; fk: FormatKey }) {
+/** Null when either count is unknown, so a missing figure never reads as 0. */
+const inningsStrikeRate = (i: InningsRow) =>
+  i.runs === null || i.ballsFaced === null ? null : batRates({ runs: i.runs, balls: i.ballsFaced, outs: 0, dots: 0, fours: 0, sixes: 0 }).strikeRate;
+const inningsEconomy = (i: InningsRow) =>
+  i.runsConceded === null || i.ballsBowled === null ? null : bowlRates({ runs: i.runsConceded, balls: i.ballsBowled, wickets: 0, dots: 0, fours: 0, sixes: 0 }).economy;
+
+/** The headline numbers for one format as scoreboard tiles, each with the sample behind it; the main discipline first. */
+function CareerTiles({ c, fk, lead }: { c: CareerRow; fk: FormatKey; lead: Discipline | null }) {
   const batted = (c.balls ?? 0) > 0;
   const bowled = (c.bowlBalls ?? 0) > 0;
-  const tiles: ReactNode[] = [<Stat key="m" label="Matches" value={int(c.matches)} sample={formatKeyLabel(fk)} />];
+  const batting: ReactNode[] = [<Stat key="m" label="Matches" value={int(c.matches)} sample={formatKeyLabel(fk)} />];
+  const bowling: ReactNode[] = [];
   if (batted) {
-    tiles.push(
+    batting.push(
       <Stat key="r" label="Runs" value={int(c.runs)} sample={`${plural(c.batInnings ?? 0, "innings", "innings")}, ${int(c.notOuts)} not out`} />,
       <Stat key="a" label="Batting average" value={num(c.batAvg)} sample={`runs per dismissal, ${plural(c.outs ?? 0, "dismissal")}`} />,
       <Stat key="s" label="Strike rate" value={num(c.batSr)} sample={`runs per 100 balls, ${plural(c.balls ?? 0, "ball")}`} />,
+      <Stat key="h" label="Hundreds / fifties" value={`${int(c.hundreds)} / ${int(c.fifties)}`} sample={`highest score ${hs(c)}`} />,
     );
-    if (!bowled) tiles.push(<Stat key="h" label="100s / 50s" value={`${int(c.hundreds)} / ${int(c.fifties)}`} sample={`highest score ${hs(c)}`} />);
   }
   if (bowled) {
-    tiles.push(
+    bowling.push(
       <Stat key="w" label="Wickets" value={int(c.wickets)} sample={`${plural(c.bowlInnings ?? 0, "innings", "innings")} bowled`} />,
       <Stat key="ba" label="Bowling average" value={num(c.bowlAvg)} sample={`runs per wicket, ${plural(c.wickets ?? 0, "wicket")}`} />,
-      <Stat key="e" label="Economy" value={num(c.bowlEcon)} sample={`runs per over, ${plural(c.bowlBalls ?? 0, "ball")}`} />,
+      <Stat key="e" label="Economy rate" value={num(c.bowlEcon)} sample={`runs per over, ${plural(c.bowlBalls ?? 0, "ball")}`} />,
+      <Stat key="bs" label="Bowling strike rate" value={num(c.bowlSr, 1)} sample="balls per wicket" />,
+      <Stat key="b" label="Best figures" value={c.best ? `${c.best.wickets}/${c.best.runs}` : DASH} sample={`${plural(c.fiveWkts ?? 0, "five-wicket haul")}`} />,
     );
-    tiles.push(<Stat key="b" label="Best bowling" value={c.best ? `${c.best.wickets}/${c.best.runs}` : DASH} sample={`${plural(c.fiveWkts ?? 0, "five-wicket haul")}`} />);
   }
-  const cols = tiles.length === 5 ? "lg:grid-cols-5" : tiles.length === 8 ? "lg:grid-cols-4" : "lg:grid-cols-4";
+  const tiles = lead === "bowling" ? [...bowling, ...batting] : [...batting, ...bowling];
   return (
-    <StatGrid accent={TEAM_LINE} className={`${cols} [&_.score]:text-[2.75rem] sm:[&_.score]:text-[3.25rem]`}>
+    <StatGrid accent={TEAM_LINE} className={`${tiles.length === 6 ? "sm:grid-cols-3 lg:grid-cols-6" : "sm:grid-cols-2 lg:grid-cols-5"} sm:[&_.score]:text-[2.75rem]`}>
       {tiles}
     </StatGrid>
-  );
-}
-
-function CareerTable({ careers, active }: { careers: CareerRow[]; active: FormatKey | null }) {
-  const bowled = careers.some((c) => (c.bowlBalls ?? 0) > 0);
-  return (
-    <TableWrap caption="Career by format">
-      <thead>
-        <tr>
-          <th scope="col">Format</th>
-          <th scope="col" className="num">Mat</th>
-          <th scope="col" className="num">Inns</th>
-          <th scope="col" className="num">NO</th>
-          <th scope="col" className="num">Runs</th>
-          <th scope="col" className="num">HS</th>
-          <th scope="col" className="num">Avg</th>
-          <th scope="col" className="num">SR</th>
-          <th scope="col" className="num">100/50</th>
-          {bowled ? (
-            <>
-              <th scope="col" className="num">Balls</th>
-              <th scope="col" className="num">Wkts</th>
-              <th scope="col" className="num">BBI</th>
-              <th scope="col" className="num">Avg</th>
-              <th scope="col" className="num">Econ</th>
-              <th scope="col" className="num">5w</th>
-            </>
-          ) : null}
-        </tr>
-      </thead>
-      <tbody>
-        {careers.map((c) => (
-          <tr key={c.formatKey} className={c.formatKey === active ? "[&>*]:bg-accent-soft/50" : ""}>
-            <th scope="row">
-              {FORMAT_LABEL[c.format]}
-              {c.formatKey === active ? <span className="sr-only"> (shown on this page)</span> : null}
-            </th>
-            <td className="num">{int(c.matches)}</td>
-            <td className="num">{int(c.batInnings)}</td>
-            <td className="num">{int(c.notOuts)}</td>
-            <td className="num font-semibold">{int(c.runs)}</td>
-            <td className="num">{hs(c)}</td>
-            <td className="num">{num(c.batAvg)}</td>
-            <td className="num">{num(c.batSr)}</td>
-            <td className="num">{c.hundreds === null ? DASH : `${c.hundreds}/${c.fifties}`}</td>
-            {bowled ? (
-              <>
-                <td className="num">{int(c.bowlBalls)}</td>
-                <td className="num font-semibold">{int(c.wickets)}</td>
-                <td className="num">{c.best ? `${c.best.wickets}/${c.best.runs}` : DASH}</td>
-                <td className="num">{num(c.bowlAvg)}</td>
-                <td className="num">{num(c.bowlEcon)}</td>
-                <td className="num">{int(c.fiveWkts)}</td>
-              </>
-            ) : null}
-          </tr>
-        ))}
-      </tbody>
-    </TableWrap>
   );
 }
 
@@ -164,7 +118,7 @@ function Claims({ title, claims, kind, empty, who }: { title: string; claims: Tr
                 <div className="min-w-0">
                   <p className="font-semibold">{t.subject}</p>
                   <p className="text-sm text-muted">
-                    {t.dimension} · {t.metricLabel}
+                    {dimensionTerm(t)} · {metricTerm(t)}
                   </p>
                 </div>
                 <p className="shrink-0 text-right">
@@ -267,23 +221,28 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
   const lab = (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, ctx);
   const batEmpty = `Not enough balls: batting splits are shown from ${t?.minBallsSplit ?? 60} balls faced.`;
   const bowlEmpty = `Not enough balls: bowling splits are shown from ${t?.minBallsBowledSplit ?? 90} balls bowled.`;
+  const who = shortName(p.player.name);
   const batted = (career?.balls ?? 0) > 0;
   const bowled = (career?.bowlBalls ?? 0) > 0;
   const rows = (ds: DismissalRow[], name: (s: string) => string) => ds.map((d) => ({ key: d.subject, label: name(d.subject), count: d.count }));
   const how = p.dismissals.filter((d) => d.kind === "how");
   const byType = p.dismissals.filter((d) => d.kind === "byType");
   const kinds = p.dismissals.filter((d) => d.kind === "wicketKind");
-  const primary = batted ? "runs" : "wickets";
-  const yearData = p.yearly.map((y) => ({ year: y.year, value: (batted ? y.runs : y.wickets) ?? 0, innings: batted ? y.batInnings : y.bowlInnings }));
+  // The form and yearly charts show the player's main discipline in this format: wickets for a bowler who also bats.
+  const batLead = career ? leadDiscipline(p.player.role, [career]) !== "bowling" : batted;
+  const primary = batLead ? "runs" : "wickets";
+  const yearData = p.yearly.map((y) => ({ year: y.year, value: (batLead ? y.runs : y.wickets) ?? 0, innings: batLead ? y.batInnings : y.bowlInnings }));
   // Recent innings, oldest first, for the form chart.
-  const recent: InningsRow[] = [...(batted ? p.recentBatting : p.recentBowling)].reverse();
+  const recent: InningsRow[] = [...(batLead ? p.recentBatting : p.recentBowling)].reverse();
   const formData = recent.map((i, k) => ({
     key: `${i.matchId}-${i.inningsNo ?? k}-${k}`,
-    value: (batted ? i.runs : i.wickets) ?? 0,
-    notOut: batted ? i.out === false : false,
-    label: `v ${i.opponent}, ${shortDate(i.playedOn)}${batted ? ` (${int(i.ballsFaced)} balls)` : ` (${int(i.runsConceded)} runs, ${int(i.ballsBowled)} balls)`}`,
+    value: (batLead ? i.runs : i.wickets) ?? 0,
+    notOut: batLead ? i.out === false : false,
+    label: `v ${i.opponent}, ${shortDate(i.playedOn)}${batLead ? ` (${int(i.ballsFaced)} balls)` : ` (${int(i.wickets)}/${int(i.runsConceded)} in ${overs(i.ballsBowled)} overs)`}`,
   }));
-  const formTable = batted ? "recent-batting" : "recent-bowling";
+  const lastBowl = p.form.bowling;
+  const bowlForm = lastBowl && bowlRates({ balls: lastBowl.balls, runs: lastBowl.runsConceded, wickets: lastBowl.wickets, dots: 0, fours: 0, sixes: 0 });
+  const formTable = batLead ? "recent-batting" : "recent-bowling";
 
   return (
     <>
@@ -299,12 +258,12 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
             </Link>
           </p>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Claims who={shortName(p.player.name)} title="Strengths" kind="strength" claims={p.strengths} empty="None in this format: no split clears the sample and percentile thresholds." />
-            <Claims who={shortName(p.player.name)} title="Weaknesses" kind="weakness" claims={p.weaknesses} empty="None in this format: no split clears the sample and percentile thresholds." />
+            <Claims who={who} title="Strengths" kind="strength" claims={p.strengths} empty="None in this format: no split clears the sample and percentile thresholds." />
+            <Claims who={who} title="Weaknesses" kind="weakness" claims={p.weaknesses} empty="None in this format: no split clears the sample and percentile thresholds." />
           </div>
         </Section>
 
-        <Section id="form" title="Form" sub={`The last ${plural(recent.length, "innings", "innings")} in this format, oldest on the left, next to the career figures.`}>
+        <Section id="form" title="Form" sub={`The last ${plural(recent.length, "innings", "innings")} in this format, oldest on the left, next to the career figures for this format.`}>
           {p.form.batting || p.form.bowling ? (
             <dl className={`tiles mb-4 grid grid-cols-1 gap-3 ${p.form.batting && p.form.bowling ? "sm:grid-cols-2" : ""}`} style={{ "--tile-accent": TEAM_LINE } as CSSProperties}>
               {p.form.batting ? (
@@ -314,7 +273,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                   unit={`runs, ${plural(p.form.batting.outs, "dismissal")}`}
                   sample={
                     <>
-                      Average {num(p.form.batting.average)} (career {num(career?.batAvg)}) · strike rate {num(p.form.batting.strikeRate)} (career{" "}
+                      Batting average {num(p.form.batting.average)} (career {num(career?.batAvg)}) · strike rate {num(p.form.batting.strikeRate)} (career{" "}
                       {num(career?.batSr)}) · {date(p.form.batting.from)} to {date(p.form.batting.to)}
                     </>
                   }
@@ -325,7 +284,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                   label={`Last ${p.form.bowling.innings} innings bowling`}
                   value={int(p.form.bowling.wickets)}
                   unit={`wickets for ${int(p.form.bowling.runsConceded)} runs`}
-                  sample={`${plural(p.form.bowling.balls, "ball")} · ${date(p.form.bowling.from)} to ${date(p.form.bowling.to)}`}
+                  sample={`Bowling average ${num(bowlForm?.average)} (career ${num(career?.bowlAvg)}) · economy rate ${num(bowlForm?.economy)} (career ${num(career?.bowlEcon)}) · ${oversNotation(p.form.bowling.balls)} overs · ${date(p.form.bowling.from)} to ${date(p.form.bowling.to)}`}
                 />
               ) : null}
             </dl>
@@ -333,8 +292,8 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
           {formData.length ? (
             <div className="card p-4 sm:p-5">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">{batted ? "Runs per innings" : "Wickets per innings"}</h3>
-                {batted ? (
+                <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">{batLead ? "Runs per innings" : "Wickets per innings"}</h3>
+                {batLead ? (
                   <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
                     <span className="inline-flex items-center gap-2">
                       <span aria-hidden="true" className="inline-block h-3 w-3 rounded-[2px] border-[1.5px]" style={{ borderColor: TEAM_LINE }} />
@@ -343,7 +302,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                     {career?.batAvg != null ? (
                       <span className="inline-flex items-center gap-2">
                         <span aria-hidden="true" className="inline-block w-4 border-t-2 border-dashed border-fg/60" />
-                        Career average {num(career.batAvg)}
+                        {FORMAT_LABEL[fmt]} batting average {num(career.batAvg)}
                       </span>
                     ) : null}
                   </p>
@@ -354,7 +313,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                 tableId={formTable}
                 className="h-56"
               >
-                <InningsBars data={formData} unit={primary} color={TEAM_LINE} average={batted ? (career?.batAvg ?? null) : null} />
+                <InningsBars data={formData} unit={primary} color={TEAM_LINE} average={batLead ? (career?.batAvg ?? null) : null} />
               </ChartFrame>
             </div>
           ) : (
@@ -362,24 +321,24 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
           )}
         </Section>
 
-        <Section id="profile" title="Percentile profile and career by year" sub="Where each measure ranks among comparable players (50 is the cohort median), and the career year by year.">
+        <Section id="profile" title="Percentile profile and career by year" sub="Where each measure ranks among comparable players: 50 is the cohort median, and higher is always better, including for measures where a low figure is good (economy rate, bowling average). Next to it, the career in this format year by year.">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="card p-4">
               <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">Percentiles</h3>
               {p.profile.length ? (
                 <ChartFrame
-                  label={`Radar chart of ${p.player.name}'s percentiles: ${p.profile.map((a) => `${a.label} ${ordinal(a.percentile)}`).join(", ")}.`}
+                  label={`Radar chart of ${p.player.name}'s percentiles: ${p.profile.map((a) => `${axisTerm(a).term} ${ordinal(a.percentile)}`).join(", ")}.`}
                   tableId="profile-table"
                   className="h-72 sm:h-80"
                 >
-                  <PercentileRadar data={p.profile.map((a) => ({ label: a.label, percentile: a.percentile }))} colors={[TEAM_LINE]} />
+                  <PercentileRadar data={p.profile.map((a) => ({ label: axisTerm(a).term, percentile: a.percentile }))} colors={[TEAM_LINE]} />
                 </ChartFrame>
               ) : (
                 <p className="mt-3 text-sm text-muted">Not enough balls in this format to place the player in a cohort.</p>
               )}
             </div>
             <div className="card p-4">
-              <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">{capitalise(primary)} by year</h3>
+              <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">{FORMAT_LABEL[fmt]} {primary} by year</h3>
               {p.yearly.length ? (
                 <ChartFrame label={`Bar chart of ${primary} per year: ${yearData.map((y) => `${y.year} ${y.value}`).join(", ")}.`} tableId="year-table" className="h-72 sm:h-80">
                   <YearBars data={yearData} unit={primary} color={TEAM_LINE} />
@@ -394,19 +353,15 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
         {how.length || kinds.length || byType.length ? (
           <Section id="dismissals" title="Dismissals">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {how.length ? <CountBars label="How they got out" caption="{n} dismissals" rows={rows(how, capitalise)} /> : null}
+              {how.length ? <CountBars label="Mode of dismissal" caption={`How ${who} got out: {n} dismissals`} rows={rows(how, capitalise)} /> : null}
               {byType.length ? <CountBars label="Dismissed by bowling type" caption="{n} dismissals where the bowler's type is known" rows={rows(byType, (s) => ctx.bowlingTypes[s]?.label ?? s)} /> : null}
-              {kinds.length ? <CountBars label="Wickets taken, by kind" caption="{n} wickets" rows={rows(kinds, capitalise)} /> : null}
+              {kinds.length ? <CountBars label="Wickets by mode of dismissal" caption={`How ${who} took wickets: {n} wickets`} rows={rows(kinds, capitalise)} /> : null}
             </div>
           </Section>
         ) : null}
       </Part>
 
       <Part id="numbers" eyebrow="Every figure behind the charts" title="The numbers">
-        <Section id="career" title="Career by format" sub="Only matches with ball-by-ball records are counted.">
-          {p.careers.length ? <CareerTable careers={p.careers} active={fk} /> : <Muted>No career records in this build.</Muted>}
-        </Section>
-
         {p.profile.length ? (
           <Section id="profile-numbers" title="Percentile profile">
             <div id="profile-table" tabIndex={-1}>
@@ -423,7 +378,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                   {p.profile.map((a) => (
                     <tr key={a.axis}>
                       <th scope="row" className="!font-normal">
-                        {a.label} <span className="text-xs text-muted">({a.discipline})</span>
+                        <span className="font-medium">{axisTerm(a).term}</span> <span className="text-xs text-muted">{axisTerm(a).help}</span>
                       </th>
                       <td className="num">{num(a.value)}</td>
                       <td className="num font-semibold">{num(a.percentile, 0)}</td>
@@ -446,10 +401,11 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                     <th scope="col">Date</th>
                     <th scope="col">Opposition</th>
                     <th scope="col" className="num">Runs</th>
-                    <th scope="col" className="num">Balls</th>
-                    <th scope="col" className="num">4s</th>
-                    <th scope="col" className="num">6s</th>
-                    <th scope="col" className="num">Pos</th>
+                    <ColHead abbr="BF" term="Balls faced" />
+                    <ColHead abbr="SR" term="Strike rate" help="runs per 100 balls" />
+                    <ColHead abbr="4s" term="Fours" />
+                    <ColHead abbr="6s" term="Sixes" />
+                    <ColHead abbr="Pos" term="Batting position" />
                     <th scope="col">Dismissal</th>
                   </tr>
                 </thead>
@@ -473,6 +429,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                         {i.out ? "" : "*"}
                       </td>
                       <td className="num">{int(i.ballsFaced)}</td>
+                      <td className="num">{num(inningsStrikeRate(i))}</td>
                       <td className="num">{int(i.fours)}</td>
                       <td className="num">{int(i.sixes)}</td>
                       <td className="num">{int(i.position)}</td>
@@ -491,10 +448,11 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                   <tr>
                     <th scope="col">Date</th>
                     <th scope="col">Opposition</th>
-                    <th scope="col" className="num">Balls</th>
-                    <th scope="col" className="num">Maidens</th>
-                    <th scope="col" className="num">Runs</th>
-                    <th scope="col" className="num">Wkts</th>
+                    <th scope="col" className="num">Overs</th>
+                    <ColHead abbr="Mdns" term="Maidens" />
+                    <ColHead abbr="Runs" term="Runs conceded" />
+                    <ColHead abbr="Wkts" term="Wickets" />
+                    <ColHead abbr="Econ" term="Economy rate" help="runs per over" />
                   </tr>
                 </thead>
                 <tbody>
@@ -511,10 +469,11 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                           {i.opponent}
                         </span>
                       </td>
-                      <td className="num">{int(i.ballsBowled)}</td>
+                      <td className="num">{overs(i.ballsBowled)}</td>
                       <td className="num">{int(i.maidens)}</td>
                       <td className="num">{int(i.runsConceded)}</td>
                       <td className="num font-semibold">{int(i.wickets)}</td>
+                      <td className="num">{num(inningsEconomy(i))}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -524,21 +483,21 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
           {!p.recentBatting.length && !p.recentBowling.length ? <Muted>No recent innings in this format.</Muted> : null}
         </Section>
 
-        <Section id="years" title="Career by year" sub="Every figure, with the innings behind it.">
+        <Section id="years" title={`${FORMAT_LABEL[fmt]} career by year`} sub="Every figure, with the innings behind it.">
           {p.yearly.length ? (
             <div id="year-table" tabIndex={-1}>
-              <TableWrap caption="Career by year">
+              <TableWrap caption={`${FORMAT_LABEL[fmt]} career by year`}>
                 <thead>
                   <tr>
                     <th scope="col">Year</th>
-                    <th scope="col" className="num">Inns</th>
+                    <ColHead abbr="Inns" term="Innings batted" />
                     <th scope="col" className="num">Runs</th>
-                    <th scope="col" className="num">Avg</th>
-                    <th scope="col" className="num">SR</th>
-                    <th scope="col" className="num">Bowl inns</th>
-                    <th scope="col" className="num">Wkts</th>
-                    <th scope="col" className="num">Bowl avg</th>
-                    <th scope="col" className="num">Econ</th>
+                    <ColHead abbr="Bat ave" term="Batting average" help="runs per dismissal" />
+                    <ColHead abbr="Bat SR" term="Strike rate" help="runs per 100 balls" />
+                    <ColHead abbr="Inns bowled" term="Innings bowled in" />
+                    <ColHead abbr="Wkts" term="Wickets" />
+                    <ColHead abbr="Bowl ave" term="Bowling average" help="runs per wicket" />
+                    <ColHead abbr="Econ" term="Economy rate" help="runs per over" />
                   </tr>
                 </thead>
                 <tbody>
@@ -565,21 +524,21 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
 
         {batted ? (
           <>
-            <Section id="matchups" title="Batting matchups" sub="Against each bowling type and family, by phase of the innings, and by how long the batter has been in.">
+            <Section id="matchups" title="Batting matchups" sub="Against each bowling type, and pace or spin; by phase of the innings; and by how many balls the batter has already faced.">
               <div className="space-y-6">
                 <SplitTable rows={bat("type")} label={lab} caption="Batting: bowling type" subjectHeader="Bowling type" empty={batEmpty} />
                 <SplitTable rows={bat("family")} label={lab} caption="Batting: pace or spin" subjectHeader="Pace or spin" empty={batEmpty} />
                 <SplitTable rows={bat("phase")} label={lab} caption="Batting: phase" subjectHeader="Phase" empty={batEmpty} />
-                <SplitTable rows={bat("typePhase")} label={lab} caption="Batting: type and phase" subjectHeader="Type and phase" empty={batEmpty} />
+                <SplitTable rows={bat("typePhase")} label={lab} caption="Batting: bowling type and phase" subjectHeader="Bowling type and phase" empty={batEmpty} />
                 <SplitTable rows={bat("entry")} label={lab} caption="Batting: stage of innings" subjectHeader="Stage of innings" empty={batEmpty} />
               </div>
             </Section>
-            <Section id="context" title="Batting by context">
+            <Section id="context" title="Batting by opposition, venue and position">
               <div className="space-y-6">
                 <SplitTable rows={bat("opposition")} label={lab} caption="Batting: opposition" subjectHeader="Opposition" empty={batEmpty} />
-                <SplitTable rows={[...bat("home"), ...bat("chase")]} label={lab} caption="Batting: home and chase" subjectHeader="Home and chase" empty={batEmpty} />
+                <SplitTable rows={[...bat("home"), ...bat("chase")]} label={lab} caption="Batting: home or away, batting first or chasing" subjectHeader="Home, away or chasing" empty={batEmpty} />
                 <SplitTable rows={bat("position").sort((a, b) => Number(a.subject) - Number(b.subject))} label={lab} caption="Batting: batting position" subjectHeader="Batting position" empty={batEmpty} />
-                <SplitTable rows={bat("inningsNo")} label={lab} caption="Batting: innings" subjectHeader="Innings" empty={batEmpty} />
+                <SplitTable rows={bat("inningsNo")} label={lab} caption="Batting: innings of the match" subjectHeader="Innings of the match" empty={batEmpty} />
                 <details className="group card p-4">
                   <summary className="flex min-h-8 items-center justify-between font-display text-lg font-bold uppercase tracking-[0.03em]">
                     Venues and host countries
@@ -602,12 +561,12 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
 
         {bowled ? (
           <>
-            <Section id="bowling" title="Bowling splits">
+            <Section id="bowling" title="Bowling by batting hand, phase and opposition">
               <div className="space-y-6">
-                <SplitTable rows={bowl("hand")} label={lab} caption="Bowling: by batting hand" subjectHeader="Batter" empty={bowlEmpty} />
+                <SplitTable rows={bowl("hand")} label={lab} caption="Bowling: batting hand" subjectHeader="Batting hand" empty={bowlEmpty} />
                 <SplitTable rows={bowl("phase")} label={lab} caption="Bowling: phase" subjectHeader="Phase" empty={bowlEmpty} />
                 <SplitTable rows={bowl("opposition")} label={lab} caption="Bowling: opposition" subjectHeader="Opposition" empty={bowlEmpty} />
-                <SplitTable rows={[...bowl("home"), ...bowl("inningsNo")]} label={lab} caption="Bowling: context" subjectHeader="Context" empty={bowlEmpty} />
+                <SplitTable rows={[...bowl("home"), ...bowl("inningsNo")]} label={lab} caption="Bowling: home or away, and innings of the match" subjectHeader="Home, away or innings" empty={bowlEmpty} />
                 <SplitTable rows={bowl("country")} label={lab} caption="Bowling: host country" subjectHeader="Host country" empty={bowlEmpty} />
               </div>
             </Section>
@@ -643,6 +602,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const team = player.teams.join(", ") || player.country;
   const mark = teamMark(side);
   const career = fk ? (careers.find((c) => c.formatKey === fk) ?? null) : null;
+  const several = careers.length > 1;
   const facts = [
     player.role,
     player.battingHand ? `${capitalise(player.battingHand)}-hand bat` : null,
@@ -689,21 +649,43 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             </p>
           </div>
         </div>
-        {fmt ? (
-          <div className="rise rise-3 mt-6 theme-dark">
-            <FormatTabs formats={careers.map((c) => c.format)} active={fmt} href={(f) => `/players/${slug}${qs({ f })}`} label="Format shown on this page" />
+        {several ? (
+          <div className="rise rise-3 mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span aria-hidden="true" className="font-display text-sm font-semibold uppercase tracking-[0.06em]">
+              Jump to
+            </span>
+            <div className="theme-dark">
+              <SegmentedLinks
+                label="Jump to a part of the career"
+                scroll
+                items={[
+                  { key: "overall", href: "#overall", label: "Overall", active: false },
+                  ...careers.map((c) => ({ key: c.format, href: `/players/${slug}${qs({ f: c.format })}#format`, label: FORMAT_LABEL[c.format], active: false })),
+                ]}
+              />
+            </div>
           </div>
         ) : null}
       </TeamBand>
 
       <div className="page">
         <DataCredit className="-mt-2 mb-6" />
-        {career && fk ? (
-          <section aria-labelledby="headline-title" className="mb-14">
-            <h2 id="headline-title" className="sr-only">
-              {formatKeyLabel(fk)} career
-            </h2>
-            <CareerTiles c={career} fk={fk} />
+        {careers.length ? (
+          <div className="mb-14">
+            <OverallCareer player={player} careers={careers} />
+          </div>
+        ) : null}
+
+        {/* With one format, the overall section already is that format's record. */}
+        {several && career && fk && fmt ? (
+          <section id="format" aria-labelledby="format-title" className="mb-14 border-t border-line pt-10">
+            <SectionHeader
+              id="format-title"
+              title={`${formatKeyLabel(fk)} career`}
+              sub="Everything from here down is for this format only."
+              actions={<FormatTabs formats={careers.map((c) => c.format)} active={fmt} href={(f) => `/players/${slug}${qs({ f })}`} label="Format shown below" />}
+            />
+            <CareerTiles c={career} fk={fk} lead={leadDiscipline(player.role, [career])} />
           </section>
         ) : null}
 
@@ -722,10 +704,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
           </Suspense>
         ) : (
           <>
-            {careers.length ? <CareerTable careers={careers} active={null} /> : null}
-            <div className="mt-6">
-              <Muted>No format has enough data for analysis.</Muted>
-            </div>
+            <Muted>No format has enough data for analysis.</Muted>
           </>
         )}
       </div>

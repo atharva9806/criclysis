@@ -1,56 +1,14 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { players, splits, traits } from "@/db/schema";
-import type { DossierLine, MatchupPlan, PlayerDossier, TraitRow } from "@/lib/contract/db";
+import { players, traits } from "@/db/schema";
+import type { DossierLine, MatchupPlan } from "@/lib/contract/db";
 import type { Fmt, PhaseRow, TeamFormat } from "@/lib/contract/pipeline";
 import { num, plural, record } from "@/lib/format";
-import { phaseRates, toSplitRow } from "@/lib/metrics";
+import { phaseRates } from "@/lib/metrics";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
-import { getPlayerSummary } from "./players";
 import { getHeadToHead, getTeam } from "./teams";
 import { fmtOfKey, toTraitRow } from "./rows";
-
-/**
- * A scouting dossier built only from stored evidence: the player's claims
- * (each with its value, baseline and balls) and their gated splits.
- */
-async function loadPlayerDossier(slug: string, fmt?: Fmt): Promise<PlayerDossier | null> {
-  const s = await getPlayerSummary(slug, fmt);
-  if (!s?.formatKey) return null;
-  const fk = s.formatKey;
-  const [p] = await db.select({ id: players.id }).from(players).where(eq(players.slug, slug)).limit(1);
-  const rows = await db
-    .select()
-    .from(splits)
-    .where(and(eq(splits.playerId, p.id), eq(splits.formatKey, fk), inArray(splits.dimension, ["type", "phase", "hand"])));
-  const all = rows.map(toSplitRow).sort((a, b) => b.balls - a.balls);
-  const career = s.careers.find((c) => c.formatKey === fk) ?? null;
-  const of = (ts: TraitRow[], d: "batting" | "bowling") => ts.filter((t) => t.discipline === d);
-  const batted = (career?.balls ?? 0) > 0;
-  const bowled = (career?.bowlBalls ?? 0) > 0;
-  return {
-    player: s.player,
-    formatKey: fk,
-    career,
-    batting: batted
-      ? {
-          attack: of(s.weaknesses, "batting"),
-          avoid: of(s.strengths, "batting"),
-          vsType: all.filter((x) => x.discipline === "batting" && x.dimension === "type"),
-          byPhase: all.filter((x) => x.discipline === "batting" && x.dimension === "phase"),
-        }
-      : null,
-    bowling: bowled
-      ? {
-          strengths: of(s.strengths, "bowling"),
-          weaknesses: of(s.weaknesses, "bowling"),
-          byHand: all.filter((x) => x.discipline === "bowling" && x.dimension === "hand"),
-          byPhase: all.filter((x) => x.discipline === "bowling" && x.dimension === "phase"),
-        }
-      : null,
-  };
-}
 
 function phaseLines(rows: PhaseRow[], what: "scores" | "concedes"): DossierLine[] {
   return rows
@@ -155,6 +113,4 @@ async function loadMatchupPlan(teamId: string, oppId: string, fmt: Fmt): Promise
   };
 }
 
-export const buildPlayerDossier = cached("buildPlayerDossier", loadPlayerDossier);
 export const buildMatchupPlan = cached("buildMatchupPlan", loadMatchupPlan);
-

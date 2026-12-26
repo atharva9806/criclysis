@@ -357,7 +357,7 @@
 
   /* A cricket term that opens its meaning (components/Term.tsx). */
   .term {
-    @apply inline min-h-6 cursor-help text-left underline decoration-dotted decoration-muted underline-offset-[3px] hover:decoration-accent;
+    @apply -my-1 inline-block py-1 align-baseline cursor-help text-left underline decoration-dotted decoration-muted underline-offset-[3px] hover:decoration-accent;
     font: inherit;
     color: inherit;
     letter-spacing: inherit;

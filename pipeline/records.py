@@ -1,0 +1,676 @@
+"""Full career records from Wikipedia, checked against our own figures.
+
+Cricsheet has no ball-by-ball data for some matches: it withholds Afghanistan
+men's matches, and older matches were never recorded ball by ball. So a career
+total worked out from it can be lower than the official one (V Kohli's only
+T20I hundred was against Afghanistan). This step reads each player's career
+figures from the infobox of their English Wikipedia article and compares them
+with ours, format by format.
+
+How a player is matched: Cricsheet's people register gives the ESPNcricinfo
+id, Wikidata's P2697 gives the item with that id, and the item names the
+article. Ids only, never names, and anything ambiguous is skipped
+(``photos.match_people``).
+
+What is trusted: Wikipedia is edited by volunteers, so a format's figures are
+used only when they agree with each other (:func:`problems`) and with ours
+(:func:`compare`): more matches than ours, and no figure lower. In every other
+case the site keeps its own figures, and disagreements are listed on the site's
+fact-check page.
+
+Network: one SPARQL query and one MediaWiki API call per 50 articles, serial,
+two seconds apart, with a budget. An outage means cached records or none, never
+a failed build.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+import urllib.parse
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from . import net
+from .config import CACHE_DIR
+from .photos import (CRICINFO_PROPERTY, FORMATTER_HOST, MAX_URL_LENGTH, USER_AGENT,
+                     WIKIDATA_SPARQL, _brief, _counts, cricinfo_ids, match_people)
+
+log = logging.getLogger(__name__)
+
+WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+ARTICLE_BASE = "https://en.wikipedia.org/wiki/"
+
+CACHE_FILE = CACHE_DIR / "records" / "records.json"
+#: refresh.yml puts this in the actions/cache key.
+CACHE_VERSION = 1
+#: A record younger than this is reused. Active players' articles change after
+#: every match; the others hardly ever.
+MAX_AGE_ACTIVE = timedelta(hours=20)
+MAX_AGE = timedelta(days=6)
+#: "Active": played within this long before the newest match in the data.
+ACTIVE_WINDOW = timedelta(days=120)
+BUDGET_SECONDS = 600
+BATCH = 50
+MAX_FAILURES = 3
+SPARQL_TIMEOUT, API_TIMEOUT = 75, 45
+RETRIES = 3
+
+QUERY = f"""SELECT ?item ?id ?article ?formatter WHERE {{
+  {{ wd:{CRICINFO_PROPERTY} wdt:P1630 ?formatter . }}
+  UNION
+  {{ ?item wdt:{CRICINFO_PROPERTY} ?id . ?article schema:about ?item ;
+     schema:isPartOf <{ARTICLE_BASE.removesuffix("wiki/")}> . }}
+}}"""
+
+
+class RecordSourceError(RuntimeError):
+    """Wikidata or Wikipedia gave no usable answer."""
+
+
+# ---------------------------------------------------------------------------
+# Wikitext
+# ---------------------------------------------------------------------------
+_TEMPLATE = re.compile(r"\{\{\s*infobox[ _]+(?:historic[ _]+)?cricketer(?:[ _]+biography)?\s*(?=[|}\n])",
+                       re.IGNORECASE)
+_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+_REF = re.compile(r"<ref\b[^>/]*/>|<ref\b[^>]*>.*?</ref\s*>", re.DOTALL | re.IGNORECASE)
+_TAG = re.compile(r"</?[a-zA-Z][^>]*>")
+_LINK = re.compile(r"\[\[(?:[^\[\]|]*\|)?([^\[\]|]*)\]\]")
+_INNER = re.compile(r"\{\{([^{}]*)\}\}")
+_NOT_OUT = {"not out", "notout", "no", "*"}
+#: Templates that only style their first argument.
+_WRAPPERS = {"nowrap", "small", "nobold", "nobr", "nts", "ntsh", "formatnum", "val", "abbr",
+             "sronly", "center"}
+_DASHES = "-‐‑‒–—−"
+
+
+def infobox(text: str) -> dict[str, str] | None:
+    """The parameters of the article's cricketer infobox.
+
+    None when there is none, or more than one: then nothing says which holds
+    the career figures.
+    """
+    text = _REF.sub("", _COMMENT.sub("", text))
+    found = list(_TEMPLATE.finditer(text))
+    if len(found) != 1:
+        return None
+    start = found[0].end()
+    params: list[str] = []
+    piece_start = i = start
+    braces, links = 0, 0
+    while i < len(text):
+        pair = text[i:i + 2]
+        if pair == "{{":
+            braces += 1
+            i += 2
+        elif pair == "}}":
+            if braces == 0:
+                params.append(text[piece_start:i])
+                break
+            braces -= 1
+            i += 2
+        elif pair == "[[":
+            links += 1
+            i += 2
+        elif pair == "]]":
+            links = max(0, links - 1)
+            i += 2
+        elif text[i] == "|" and not braces and not links:
+            params.append(text[piece_start:i])
+            i += 1
+            piece_start = i
+        else:
+            i += 1
+    else:
+        return None  # never closed
+    out: dict[str, str] = {}
+    for param in params:
+        key, eq, value = param.partition("=")
+        if eq:
+            out[re.sub(r"\s+", " ", key.strip().lower())] = value.strip()
+    return out
+
+
+def _template_text(match: re.Match) -> str:
+    parts = [p.strip() for p in match.group(1).split("|")]
+    name = parts[0].lower().replace("_", " ")
+    args = [p for p in parts[1:] if "=" not in p]
+    if name in _NOT_OUT:
+        return (args[0] if args else "") + "*"
+    if name in _WRAPPERS:
+        return args[0] if args else ""
+    if name in {"nbsp", "spaces", "0"}:
+        return " "
+    if name in {"ndash", "snd", "spaced ndash", "endash", "mdash", "dash", "n/a", "na"}:
+        return "–"
+    return "\0"  # something we do not know: the value stays unread
+
+
+def plain(value: str | None) -> str:
+    """A parameter's visible text. Contains NUL when a template is not known."""
+    text = value or ""
+    for _ in range(5):
+        new = _INNER.sub(_template_text, text)
+        if new == text:
+            break
+        text = new
+    text = _LINK.sub(r"\1", text)
+    text = _TAG.sub("", text.replace("'''", "").replace("''", ""))
+    text = text.replace("&nbsp;", " ").replace("&ndash;", "–").replace("&minus;", "–").replace("\xa0", " ")
+    text = "".join("–" if c in _DASHES else c for c in text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _int(text: str) -> int | None:
+    text = text.replace(",", "").replace(" ", "")
+    return int(text) if re.fullmatch(r"\d{1,6}", text) else None
+
+
+def _decimal(text: str) -> float | None:
+    text = text.replace(",", "").replace(" ", "")
+    return float(text) if re.fullmatch(r"\d{1,4}(\.\d{1,3})?", text) else None
+
+
+def _pair(text: str) -> tuple[int | None, int | None]:
+    a, slash, b = text.partition("/")
+    return (_int(a), _int(b)) if slash else (None, None)
+
+
+def _format_of(column: str) -> str | None:
+    """'WT20I' or "Women's Test cricket" -> our format; None for FC, List A, T20 ..."""
+    name = re.sub(r"[^a-z0-9 ]", "", column.lower()).strip()
+    name = re.sub(r"^(womens |mens |w(?=test|odi|t20i))", "", name)
+    name = re.sub(r"( cricket)?( match(es)?)?$", "", name)
+    return {
+        "test": "test", "tests": "test",
+        "odi": "odi", "odis": "odi", "one day international": "odi", "one day internationals": "odi",
+        "t20i": "t20i", "t20is": "t20i", "it20": "t20i", "twenty20 international": "t20i",
+        "twenty20 internationals": "t20i", "t20 international": "t20i",
+        "t20 internationals": "t20i",
+    }.get(name)
+
+
+_MONTHS = {m: i for i, m in enumerate(
+    ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+
+
+def _date(value: str) -> str | None:
+    """'25 December 2025', 'December 25, 2025', '2025-12-25' or a date template."""
+    text = re.sub(r"\{\{[^|{}]*\|([^{}]*)\}\}", lambda m: "-".join(
+        p.strip() for p in m.group(1).split("|") if "=" not in p), value)
+    text = plain(text)
+    m = re.search(r"\b(\d{4})[-–](\d{1,2})[-–](\d{1,2})\b", text)
+    if m:
+        y, mo, d = (int(x) for x in m.groups())
+    else:
+        m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?[ -–]([A-Za-z]{3})[a-z]*\.?,?[ -–](\d{4})\b", text)
+        if m:
+            d, mon, y = int(m.group(1)), m.group(2), int(m.group(3))
+        else:
+            m = re.search(r"\b([A-Za-z]{3})[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b", text)
+            if not m:
+                return None
+            mon, d, y = m.group(1), int(m.group(2)), int(m.group(3))
+        mo = _MONTHS.get(mon.lower(), 0)
+    try:
+        return datetime(y, mo, d).date().isoformat()
+    except ValueError:
+        return None
+
+
+def parse_article(text: str) -> dict | None:
+    """{"asOf": date or None, "formats": {format: figures}} from an article's
+    lead section; None when it has no single cricketer infobox."""
+    box = infobox(text)
+    if box is None:
+        return None
+    formats: dict[str, dict] = {}
+    repeated: set[str] = set()
+    for n in range(1, 9):
+        fmt = _format_of(plain(box.get(f"column{n}")))
+        if not fmt:
+            continue
+        if fmt in formats:
+            repeated.add(fmt)
+            continue
+
+        def get(*names: str, n: int = n) -> str:
+            return next((plain(box[f"{k}{n}"]) for k in names if box.get(f"{k}{n}")), "")
+
+        hundreds, fifties = _pair(get("100s/50s"))
+        catches, stumpings = _pair(get("catches/stumpings"))
+        top = get("top score").replace(" ", "")
+        best = re.fullmatch(r"(\d{1,2})/(\d{1,3})", get("best bowling").replace(" ", ""))
+        formats[fmt] = {
+            "matches": _int(get("matches")),
+            "runs": _int(get("runs")),
+            "batAvg": _decimal(get("bat avg")),
+            "hundreds": hundreds,
+            "fifties": fifties,
+            "highest": _int(top.rstrip("*")),
+            "highestNotOut": top.endswith("*"),
+            "balls": _int(get("deliveries", "balls")),
+            "wickets": _int(get("wickets")),
+            "bowlAvg": _decimal(get("bowl avg")),
+            "fiveWickets": _int(get("fivefor")),
+            "bestWickets": int(best.group(1)) if best else None,
+            "bestRuns": int(best.group(2)) if best else None,
+            "catches": catches,
+            "stumpings": stumpings,
+        }
+    for fmt in repeated:
+        del formats[fmt]
+    return {"asOf": _date(box.get("date", "")), "formats": formats}
+
+
+# ---------------------------------------------------------------------------
+# Do the figures agree with each other?
+# ---------------------------------------------------------------------------
+#: Averages are printed to two decimals, rounded or cut off.
+AVERAGE_SLACK = 0.0101
+
+
+def outs_from_average(runs: int | None, average: float | None) -> int | None:
+    """Dismissals, when runs and a two-decimal average leave only one answer."""
+    if not runs or not average:
+        return None
+    guess = round(runs / average)
+    fits = [n for n in range(max(1, guess - 3), guess + 4)
+            if abs(runs / n - average) <= AVERAGE_SLACK]
+    return fits[0] if len(fits) == 1 else None
+
+
+def problems(fmt: str, r: dict) -> list[str]:
+    """Why these figures cannot all be right; empty when they can.
+
+    Catches vandalism, typing errors and half-finished updates. Unknown
+    values are never a problem.
+    """
+    out = []
+    matches, runs, highest = r["matches"], r["runs"], r["highest"]
+    hundreds, fifties, wickets, balls = r["hundreds"], r["fifties"], r["wickets"], r["balls"]
+    if not matches:
+        return ["no match count"]
+    if runs is None:
+        return ["no run count"]
+    if highest is not None and highest > runs:
+        out.append("highest score above the run total")
+    if hundreds is not None and fifties is not None:
+        if 100 * hundreds + 50 * fifties > runs:
+            out.append("more hundreds and fifties than the runs allow")
+        if highest is not None:
+            if (highest >= 100) != (hundreds > 0):
+                out.append("highest score and hundreds disagree")
+            elif 50 <= highest < 100 and not fifties:
+                out.append("highest score and fifties disagree")
+    per_match = 2 if fmt == "test" else 1
+    if hundreds is not None and hundreds + (fifties or 0) > per_match * matches:
+        out.append("more hundreds and fifties than innings")
+    if runs and r["batAvg"]:
+        low = runs / (r["batAvg"] + AVERAGE_SLACK)
+        high = runs / max(0.01, r["batAvg"] - AVERAGE_SLACK)
+        if int(high) < low:
+            out.append("runs and batting average disagree")
+        elif low > per_match * matches:
+            out.append("more dismissals than innings")
+    if wickets is not None:
+        if wickets > 10 * per_match * matches:
+            out.append("more wickets than the matches allow")
+        if wickets and balls is not None and balls < wickets:
+            out.append("more wickets than balls bowled")
+        best = r["bestWickets"]
+        if best is not None:
+            if best > wickets:
+                out.append("best bowling above the wicket total")
+            if r["fiveWickets"] is not None and (best >= 5) != (r["fiveWickets"] > 0):
+                out.append("best bowling and five-wicket hauls disagree")
+        if r["fiveWickets"] and 5 * r["fiveWickets"] > wickets:
+            out.append("more five-wicket hauls than the wickets allow")
+    limit = {"odi": 60, "t20i": 24}.get(fmt)
+    if limit and balls is not None and balls > limit * matches:
+        out.append("more balls bowled than the matches allow")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Do they agree with ours?
+# ---------------------------------------------------------------------------
+#: Figures that can only grow over a career, and what the log calls them.
+GROWING = {"matches": "matches", "runs": "runs", "hundreds": "hundreds", "highest": "highest score",
+           "balls": "balls bowled", "wickets": "wickets", "fiveWickets": "five-wicket hauls"}
+#: Fifties grow too, but are checked with the rest only at equal matches.
+COMPARED = {**GROWING, "fifties": "fifties", "batAvg": "batting average",
+            "bowlAvg": "bowling average"}
+#: The most one more match could add to a figure: the matches we lack cannot
+#: explain a bigger gap. (The highest innings to date are 400, 264 and 175.)
+MOST_PER_MATCH = {
+    "test": {"runs": 800, "hundreds": 2, "wickets": 20, "fiveWickets": 2},
+    "odi": {"runs": 280, "hundreds": 1, "wickets": 10, "fiveWickets": 1, "balls": 60},
+    "t20i": {"runs": 190, "hundreds": 1, "wickets": 10, "fiveWickets": 1, "balls": 24},
+}
+
+
+def our_figures(payload: dict) -> dict:
+    """The same figures from our own data, for one format of a player file.
+    None where the player has too few balls for us to keep a record."""
+    bat, bowl = payload.get("batting"), payload.get("bowling")
+    b, bm = (bat["overall"], bat["milestones"]) if bat else ({}, {})
+    w, wm = (bowl["overall"], bowl["milestones"]) if bowl else ({}, {})
+    best = wm.get("best") or {}
+    return {
+        "matches": payload.get("matches"),
+        "runs": b.get("runs"), "batAvg": b.get("avg"),
+        "hundreds": bm.get("hundreds"), "fifties": bm.get("fifties"),
+        "highest": bm.get("highest"),
+        "balls": w.get("balls"), "wickets": w.get("wickets"), "bowlAvg": w.get("avg"),
+        "fiveWickets": wm.get("fiveWickets"),
+        "bestWickets": best.get("wickets"), "bestRuns": best.get("runs"),
+    }
+
+
+def compare(fmt: str, ours: dict, theirs: dict) -> tuple[str, list[str]]:
+    """(status, the figures that disagree) for one format.
+
+    * ``agrees``: as many matches as ours, and every figure the same.
+    * ``fuller``: more matches than ours, and no figure lower. The only case
+      in which the site shows Wikipedia's figures as the career record.
+    * ``behind``: fewer matches, and no figure higher: an article not yet
+      updated.
+    * ``differs``: as many matches, but some figure is different.
+    * ``conflict``: more matches with a lower figure or with more than those
+      matches could add, or fewer matches with a higher figure.
+    """
+    both = {k: (ours[k], theirs[k]) for k in COMPARED
+            if ours.get(k) is not None and theirs.get(k) is not None}
+    ahead = theirs["matches"] - ours["matches"]
+    if ahead == 0:
+        off = [k for k, (a, b) in both.items() if abs(a - b) > (AVERAGE_SLACK if "Avg" in k else 0)]
+        return ("differs", off) if off else ("agrees", [])
+    lower = [k for k in GROWING if k in both and both[k][1] < both[k][0]]
+    higher = [k for k in GROWING if k in both and both[k][1] > both[k][0]]
+    if ahead > 0:
+        off = lower + [k for k, most in MOST_PER_MATCH[fmt].items()
+                       if k in both and both[k][1] - both[k][0] > most * ahead]
+    else:
+        off = higher
+    if off:
+        return "conflict", off
+    return ("fuller" if ahead > 0 else "behind"), []
+
+
+def check_player(record: dict, payloads: dict[str, dict]) -> dict:
+    """The ``record`` block of a player file: each format's figures from
+    Wikipedia with what our own say about them."""
+    formats: dict[str, dict] = {}
+    for fmt, figures in record["formats"].items():
+        wrong = problems(fmt, figures)
+        entry = {"status": "", **figures, "outs": outs_from_average(figures["runs"], figures["batAvg"])}
+        payload = payloads.get(fmt)
+        if wrong:
+            entry.update(status="unusable", reasons=wrong)
+        elif payload is None or payload.get("matches") is None:
+            # We hold too little of this format to keep a record of it.
+            entry["status"] = "only"
+        else:
+            entry["status"], off = compare(fmt, our_figures(payload), figures)
+            if off:
+                entry["differs"] = off
+        formats[fmt] = entry
+    return {"source": "wikipedia", "title": record["title"], "url": article_url(record["title"]),
+            "revision": record["revision"], "checked": record["fetched"][:10],
+            "asOf": record["asOf"], "formats": formats}
+
+
+class Tally:
+    """Counts of every comparison, and each disagreement, for the manifest."""
+
+    def __init__(self) -> None:
+        self.statuses: dict[str, Counter] = defaultdict(Counter)
+        self.players = 0
+        self.disagreements: list[dict] = []
+
+    def add(self, player: dict, block: dict, payloads: dict[str, dict]) -> None:
+        self.players += 1
+        for fmt, entry in block["formats"].items():
+            self.statuses[fmt][entry["status"]] += 1
+            if entry["status"] in ("differs", "conflict"):
+                ours = our_figures(payloads[fmt])
+                self.disagreements.append({
+                    "slug": player["slug"], "name": player["name"], "gender": player["gender"],
+                    "format": fmt, "status": entry["status"], "url": block["url"],
+                    "figures": {k: [ours[k], entry[k]] for k in entry["differs"]},
+                    "matches": [ours["matches"], entry["matches"]]})
+
+    def totals(self) -> Counter:
+        total: Counter = Counter()
+        for counter in self.statuses.values():
+            total.update(counter)
+        return total
+
+    def to_json(self) -> dict:
+        self.disagreements.sort(key=lambda d: (d["name"], d["format"]))
+        return {"players": self.players,
+                "formats": {fmt: dict(sorted(c.items())) for fmt, c in sorted(self.statuses.items())},
+                "disagreements": self.disagreements}
+
+
+# ---------------------------------------------------------------------------
+# Network
+# ---------------------------------------------------------------------------
+def article_url(title: str) -> str:
+    return ARTICLE_BASE + urllib.parse.quote(title.replace(" ", "_"), safe="/:(),'!*")
+
+
+def parse_articles(payload: dict) -> dict[str, dict[str, str | None]]:
+    """SPARQL JSON -> {cricinfo id: {Wikidata item: article title}}."""
+    rows = payload.get("results", {}).get("bindings", [])
+    formatters = [r["formatter"]["value"] for r in rows if "formatter" in r]
+    if not any(FORMATTER_HOST in f.lower() for f in formatters):
+        raise RecordSourceError(f"Wikidata {CRICINFO_PROPERTY} no longer points at "
+                                f"{FORMATTER_HOST}: refusing to join on it")
+    out: dict[str, dict[str, str | None]] = defaultdict(dict)
+    for r in rows:
+        if "item" not in r or "id" not in r or "article" not in r:
+            continue
+        url = r["article"]["value"]
+        if not url.startswith(ARTICLE_BASE):
+            continue
+        title = urllib.parse.unquote(url[len(ARTICLE_BASE):]).replace("_", " ")
+        out[r["id"]["value"].strip()][r["item"]["value"].rsplit("/", 1)[-1]] = title
+    return dict(out)
+
+
+def _get_json(url: str, timeout: float, accept: str) -> dict:
+    text = net.get(url, use_cache=False, timeout=timeout, retries=RETRIES,
+                   headers={"User-Agent": USER_AGENT, "Accept": accept})
+    try:
+        return json.loads(text)
+    except ValueError as exc:
+        raise RecordSourceError(f"answered with something other than JSON ({exc})") from exc
+
+
+def fetch_titles() -> dict[str, dict[str, str | None]]:
+    url = WIKIDATA_SPARQL + "?" + urllib.parse.urlencode({"query": QUERY, "format": "json"})
+    return parse_articles(_get_json(url, SPARQL_TIMEOUT, "application/sparql-results+json"))
+
+
+def api_url(titles: list[str]) -> str:
+    return WIKIPEDIA_API + "?" + urllib.parse.urlencode({
+        "action": "query", "prop": "revisions", "rvprop": "ids|content", "rvslots": "main",
+        "rvsection": "0", "redirects": "1", "format": "json", "formatversion": "2",
+        "maxlag": "5", "titles": "|".join(titles)})
+
+
+def batches(titles: list[str]) -> list[list[str]]:
+    out: list[list[str]] = []
+    for title in titles:
+        if out and len(out[-1]) < BATCH and len(api_url([*out[-1], title])) <= MAX_URL_LENGTH:
+            out[-1].append(title)
+        else:
+            out.append([title])
+    return out
+
+
+def parse_pages(payload: dict, asked: list[str]) -> dict[str, dict]:
+    """MediaWiki JSON -> {asked title: {"title", "revision", "text"}}; titles
+    without an article are left out."""
+    if "error" in payload:
+        raise RecordSourceError(f"Wikipedia API error {payload['error'].get('code')}")
+    query = payload.get("query", {})
+    renamed = {r["from"]: r["to"] for key in ("normalized", "redirects")
+               for r in query.get(key, [])}
+    pages = {}
+    for page in query.get("pages", []):
+        for rev in page.get("revisions", [])[:1]:
+            text = rev.get("slots", {}).get("main", {}).get("content")
+            if text is not None:
+                pages[page["title"]] = {"title": page["title"], "revision": rev.get("revid"),
+                                        "text": text}
+    out = {}
+    for title in asked:
+        final, hops = title, 0
+        while final in renamed and hops < 5:
+            final, hops = renamed[final], hops + 1
+        if final in pages:
+            out[title] = pages[final]
+    return out
+
+
+def fetch_articles(titles: list[str]) -> dict[str, dict]:
+    return parse_pages(_get_json(api_url(titles), API_TIMEOUT, "application/json"), titles)
+
+
+# ---------------------------------------------------------------------------
+# Cache and the whole step
+# ---------------------------------------------------------------------------
+def load_cache(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) and data.get("version") == CACHE_VERSION else {}
+
+
+def _age(entry: dict | None, now: datetime) -> timedelta:
+    try:
+        return now - datetime.fromisoformat((entry or {})["fetched"])
+    except (KeyError, TypeError, ValueError):
+        return timedelta.max
+
+
+def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
+                    cache_file: Path | None = None, now: datetime | None = None,
+                    budget: float = BUDGET_SECONDS) -> tuple[dict[str, dict], dict]:
+    """{person id: parsed record} and counts, for the players in
+    ``last_played`` (person id -> date of their latest match)."""
+    now = now or datetime.now(timezone.utc)
+    cache_file = cache_file or CACHE_FILE
+    deadline = time.monotonic() + budget
+    stats: dict = {"players": len(last_played), "matched": 0, "withInfobox": 0, "calls": 0,
+                   "failedCalls": 0, "fetched": 0, "wikidata": ""}
+    ids = {pid: cids for pid, cids in cricinfo_ids(register).items() if pid in last_played}
+    if not ids:
+        log.warning("records: no people register, so no player can be matched; "
+                    "building without career records")
+        return {}, stats
+
+    cache = load_cache(cache_file)
+    wikidata = cache.get("wikidata")
+    if _age(wikidata, now) <= MAX_AGE:
+        stats["wikidata"] = f"cached from {wikidata['fetched'][:10]}"
+    else:
+        try:
+            wikidata = {"fetched": now.isoformat(timespec="seconds"), "titles": fetch_titles()}
+            stats["wikidata"] = f"queried, {len(wikidata['titles'])} articles"
+        except (net.Blocked, net.FetchError, RecordSourceError, OSError) as exc:
+            stats["wikidata"] = (f"unavailable, using the list from {wikidata['fetched'][:10]}"
+                                 if wikidata else "unavailable, and nothing cached")
+            log.warning("records: Wikidata query failed (%s); %s", _brief(exc), stats["wikidata"])
+    matched, skipped = match_people(ids, (wikidata or {}).get("titles", {}))
+    titles = {pid: title for pid, (_qid, title) in matched.items() if title}
+    # One article for two players (a pair of brothers, say) is nobody's record.
+    shared = {t for t, n in Counter(titles.values()).items() if n > 1}
+    titles = {pid: t for pid, t in titles.items() if t not in shared}
+    stats["matched"] = len(titles)
+
+    newest = max((d for d in last_played.values() if d), default="")
+    active_from = ((datetime.fromisoformat(newest) - ACTIVE_WINDOW).date().isoformat()
+                   if newest else "")
+    articles: dict[str, dict] = cache.get("articles", {})
+    limits = {title: MAX_AGE_ACTIVE if last_played[pid] >= active_from else MAX_AGE
+              for pid, title in titles.items()}
+    stale = sorted((t for t in limits if _age(articles.get(t), now) > limits[t]),
+                   key=lambda t: (limits[t], str(articles.get(t, {}).get("fetched", "")), t))
+    failures = 0
+    pending = batches(stale)
+    for i, batch in enumerate(pending):
+        why = (f"the {budget:.0f}s budget is spent" if time.monotonic() > deadline else
+               f"{failures} calls failed in a row" if failures >= MAX_FAILURES else "")
+        if why:
+            log.warning("records: %s; %d articles keep their cached record or go without",
+                        why, sum(len(b) for b in pending[i:]))
+            break
+        stats["calls"] += 1
+        try:
+            pages = fetch_articles(batch)
+        except (net.Blocked, net.FetchError, RecordSourceError, OSError) as exc:
+            failures += 1
+            stats["failedCalls"] += 1
+            log.warning("records: call for %d articles failed (%s)", len(batch), _brief(exc))
+            continue
+        failures = 0
+        stamp = now.isoformat(timespec="seconds")
+        for title in batch:
+            page = pages.get(title)
+            parsed = parse_article(page["text"]) if page else None
+            articles[title] = {"fetched": stamp, "record": parsed and {
+                "title": page["title"], "revision": page["revision"], **parsed}}
+            stats["fetched"] += 1
+
+    if wikidata:
+        try:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(json.dumps(
+                {"version": CACHE_VERSION, "wikidata": wikidata,
+                 "articles": {t: articles[t] for t in sorted(limits) if t in articles}},
+                ensure_ascii=False), encoding="utf-8")
+        except OSError as exc:
+            log.warning("records: could not write the cache %s (%s)", cache_file, exc)
+
+    out = {}
+    for pid, title in titles.items():
+        entry = articles.get(title)
+        if entry and entry.get("record") and entry["record"]["formats"]:
+            out[pid] = {**entry["record"], "fetched": entry["fetched"]}
+    stats["withInfobox"] = len(out)
+    log.info("records: %d players, %d matched to a Wikipedia article, %d with international "
+             "figures in the infobox%s", stats["players"], stats["matched"], len(out),
+             f"; skipped: {_counts(skipped)}" if skipped else "")
+    log.info("records: wikidata %s; %d calls (%d failed), %d articles read, the rest cached",
+             stats["wikidata"], stats["calls"], stats["failedCalls"], stats["fetched"])
+    return out, stats
+
+
+def records_for_build(last_played: dict[str, str], register: dict[str, str],
+                      **kwargs) -> dict[str, dict]:
+    """:func:`resolve_records`, but an unexpected error means no records,
+    never a failed build."""
+    try:
+        return resolve_records(last_played, register, **kwargs)[0]
+    except Exception:  # noqa: BLE001 - optional; the build must go on
+        log.exception("records: failed unexpectedly; building without career records")
+        return {}
+
+
+def log_tally(tally: Tally) -> None:
+    log.info("records: %d players compared; formats: %s", tally.players,
+             _counts(tally.totals()) or "none")
+    for d in tally.disagreements[:40]:
+        log.info("records: %s, %s %s (matches %s): %s", d["status"], d["name"], d["format"],
+                 " / ".join(str(v) for v in d["matches"]),
+                 ", ".join(f"{COMPARED[k]} {a} here, {b} on Wikipedia"
+                           for k, (a, b) in d["figures"].items()))
+

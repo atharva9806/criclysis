@@ -5,6 +5,7 @@
     python -m pipeline winprob   # fit and validate the win-probability models
     python -m pipeline replays   --all --genders male female
     python -m pipeline verify-replays   # every replay against the rest of data/out
+    python -m pipeline audit            # does every figure of the build add up?
     python -m pipeline fingerprint --out data/out/fingerprint.json
     python -m pipeline fixtures  --out fixtures/data-out
     python -m pipeline all       # fetch then build
@@ -12,10 +13,11 @@
 ``build`` is the one that matters: it streams the downloaded archives, fills the
 aggregates, runs the strengths/weaknesses analysis and writes data/out in the
 shape docs/ARCHITECTURE.md §1 describes. Nothing here scrapes. The network is
-used by ``fetch``, which downloads Cricsheet's archives, and by ``build
+used by ``fetch``, which downloads Cricsheet's archives, by ``build
 --photos``, which asks Wikidata and Wikimedia Commons for freely licensed
-player photos (optional: an outage means cached photos or none, never a failed
-build).
+player photos, and by ``build --records``, which reads career records from
+Wikipedia (both optional: an outage means cached answers or none, never a
+failed build).
 """
 from __future__ import annotations
 
@@ -72,7 +74,8 @@ def cmd_build(args) -> int:
         build_dataset(Path(args.out), formats=tuple(args.formats), genders=tuple(args.genders),
                       styles_file=Path(args.styles_file) if args.styles_file else None,
                       limit_matches=args.limit_matches, pretty=args.pretty,
-                      photos=getattr(args, "photos", False))
+                      photos=getattr(args, "photos", False),
+                      records=getattr(args, "records", False))
     except FileNotFoundError as exc:
         log.error("%s", exc)
         return 1
@@ -123,6 +126,22 @@ def cmd_verify_replays(args) -> int:
         return 1
     log.info("every replay agrees with matches.json, the player files and the team files")
     return 0
+
+
+def cmd_audit(args) -> int:
+    from .audit import audit_build
+    try:
+        checks = audit_build(Path(args.data))
+    except FileNotFoundError as exc:
+        log.error("%s", exc)
+        return 1
+    for c in checks:
+        log.log(logging.INFO if c.passed else logging.ERROR, "audit: %s: %d checked, %d failed",
+                c.label, c.checked, c.failed)
+        for e in c.examples[:args.max_errors]:
+            where = " ".join(f"{k}={v}" for k, v in e.items() if k != "detail")
+            log.log(logging.INFO if c.passed else logging.ERROR, "audit:   %s (%s)", e["detail"], where)
+    return 0 if all(c.passed for c in checks) else 1
 
 
 def cmd_fingerprint(args) -> int:
@@ -200,6 +219,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--photos", action="store_true",
                          help="add freely licensed player photos from Wikidata and Wikimedia "
                               "Commons (network; cached in .cache/photos; never fails the build)")
+    p_build.add_argument("--records", action="store_true",
+                         help="compare each player's figures with the career record on Wikipedia "
+                              "and add it (network; cached in .cache/records; never fails the build)")
     p_build.set_defaults(func=cmd_build)
 
     p_wp = sub.add_parser("winprob", help="fit and validate the win-probability models")
@@ -224,6 +246,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_vr.add_argument("--max-errors", type=int, default=20, dest="max_errors",
                       help="how many mismatches to list (default: %(default)s)")
     p_vr.set_defaults(func=cmd_verify_replays)
+
+    p_au = sub.add_parser("audit", help="work every figure of the build out again and compare")
+    p_au.add_argument("--data", default=str(WEB_DATA_DIR),
+                      help="the build directory to check (default: %(default)s)")
+    p_au.add_argument("--max-errors", type=int, default=10, dest="max_errors",
+                      help="how many failures to list per check (default: %(default)s)")
+    p_au.set_defaults(func=cmd_audit)
 
     p_fp = sub.add_parser("fingerprint", help="fingerprint the downloaded archives")
     add_formats(p_fp, choices=tuple(FORMATS))

@@ -83,6 +83,13 @@ class BowlingInnings:
         }
 
 
+#: Splits by a fact of the match rather than of the ball: they count every
+#: dismissal of the batter, so their baseline is ``bat_overall``.
+MATCH_SPLITS = frozenset({
+    "bat_by_opposition", "bat_by_country", "bat_by_venue", "bat_by_home", "bat_by_innings_no",
+    "bat_by_chase", "bat_by_year", "bat_by_position"})
+
+
 @dataclass
 class PlayerFormat:
     """Everything we know about one player in one format."""
@@ -97,10 +104,12 @@ class PlayerFormat:
     # --- batting ---------------------------------------------------------
     bat_overall: BatSplit = field(default_factory=BatSplit)
     # The same balls with only the dismissals that happened while facing
-    # them, i.e. the accounting every per-ball split uses. bat_overall also
-    # counts the batter's dismissals at the other end (run out backing up,
-    # timed out), which no split can hold; comparing a split with
-    # bat_overall would tilt every average towards "above their baseline".
+    # them, i.e. the accounting of the splits about the ball faced (bowling
+    # type, phase, stage of the innings, bowler). bat_overall also counts the
+    # batter's dismissals at the other end (run out backing up, timed out),
+    # which those splits cannot hold; comparing them with bat_overall would
+    # tilt every average towards "above their baseline". The splits about the
+    # match (MATCH_SPLITS) count every dismissal, as bat_overall does.
     bat_per_ball: BatSplit = field(default_factory=BatSplit)
     bat_by_type: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_family: defaultdict[str, BatSplit] = field(default_factory=_bat)
@@ -154,28 +163,41 @@ class PlayerFormat:
         if bowler_family:
             self.bat_by_family[bowler_family].add(*args)
         self.bat_by_phase[d.phase].add(*args)
-        if d.bowling_team:
-            self.bat_by_opposition[d.bowling_team].add(*args)
-        if d.country:
-            self.bat_by_country[d.country].add(*args)
-        if d.venue_key:
-            self.bat_by_venue[d.venue_key].add(*args)
-        if home:
-            self.bat_by_home[home].add(*args)
-        self.bat_by_innings_no[str(d.innings)].add(*args)
-        # Chasing versus batting first is a limited-overs question. In a Test
-        # only the fourth innings chases, and innings two and three are not
-        # "batting first"; byInningsNo already splits Tests by innings.
-        if self.fmt != "test":
-            self.bat_by_chase["chasing" if d.chasing else "setting"].add(*args)
-        if year:
-            self.bat_by_year[year].add(*args)
-        if position:
-            self.bat_by_position[str(position)].add(*args)
+        for split in self.match_splits(d, home=home, position=position, year=year):
+            split.add(*args)
         # bat_by_entry is filled by add_entry_phase(), which needs the ball
         # index within the batter's own innings rather than the team's.
         if d.bowler_id:
             self.vs_bowler[d.bowler_id].add(*args)
+
+    def match_splits(self, d, *, home: str, position: int, year: str) -> list[BatSplit]:
+        """The splits that describe the match or the innings, not the ball."""
+        out = []
+        if d.bowling_team:
+            out.append(self.bat_by_opposition[d.bowling_team])
+        if d.country:
+            out.append(self.bat_by_country[d.country])
+        if d.venue_key:
+            out.append(self.bat_by_venue[d.venue_key])
+        if home:
+            out.append(self.bat_by_home[home])
+        out.append(self.bat_by_innings_no[str(d.innings)])
+        # Chasing versus batting first is a limited-overs question. In a Test
+        # only the fourth innings chases, and innings two and three are not
+        # "batting first"; byInningsNo already splits Tests by innings.
+        if self.fmt != "test":
+            out.append(self.bat_by_chase["chasing" if d.chasing else "setting"])
+        if year:
+            out.append(self.bat_by_year[year])
+        if position:
+            out.append(self.bat_by_position[str(position)])
+        return out
+
+    def add_dismissal_off_strike(self, d, *, home: str, position: int, year: str) -> None:
+        """Out without facing the ball: run out at the other end, timed out."""
+        for split in (self.bat_overall,
+                      *self.match_splits(d, home=home, position=position, year=year)):
+            split.outs += 1
 
     def add_entry_phase(self, phase_key: str, runs: int, faced: bool,
                         out: bool, dot: bool) -> None:

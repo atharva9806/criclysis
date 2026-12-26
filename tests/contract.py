@@ -184,6 +184,27 @@ FORMAT_SUMMARY = Obj({
     "matches": Int(), "deliveries": Int(), "players": Int(), "venues": Int(),
     "bowlersMissingStyle": Int(), "firstDate": Str(DATE), "lastDate": Str(DATE),
 })
+# Optional: the fact check (pipeline/audit.py, pipeline/records.py).
+RECORD_STATUS = ("agrees", "fuller", "behind", "differs", "conflict", "unusable", "only")
+QUALITY = Obj({
+    "checkedAt?": Str(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00"),
+    "checks?": Arr(Obj({"key": Str(), "label": Str(), "kind": Lit("arithmetic", "source"),
+                        "checked": Int(), "failed": Int(),
+                        "examples": Arr(Obj({"detail": Str(), "slug?": Str(), "name?": Str(),
+                                             "format?": FMT, "match?": Str(), "date?": Str(DATE),
+                                             "team?": Str()}))})),
+    "coverage?": Map(Obj({"held": Int(), "official": Int(), "firstNumber": Int(),
+                          "lastNumber": Int(), "firstDate": Str(DATE), "lastDate": Str(DATE),
+                          "unnumbered": Int()}), keys=FORMAT_KEY),
+    "records?": Obj({
+        "players": Int(),
+        "formats": Map(Map(Int(), allowed=RECORD_STATUS), allowed=("test", "odi", "t20i")),
+        "disagreements": Arr(Obj({
+            "slug": Str(), "name": Str(), "gender": GENDER, "format": FMT,
+            "status": Lit("differs", "conflict"), "url": Str(r"https://en\.wikipedia\.org/wiki/\S+"),
+            "figures": Map(Tup(NUM, NUM)), "matches": Tup(Int(), Int())})),
+    }),
+})
 PHASE = Obj({"key": Str(), "from": Int(), "to": Int(), "label": Str()})
 MANIFEST = Obj({
     "schemaVersion": Lit(2),
@@ -209,6 +230,7 @@ MANIFEST = Obj({
                          # Added in the metadata-join fix (audit item 3).
                          "resolvedById?": Int(), "resolvedByName?": Int(), "rejected?": Int()}),
     }),
+    "quality?": QUALITY,
 })
 FINGERPRINT = Obj({
     "archives": Map(Obj({"files": Int(), "sha256": Str(r"[0-9a-f]{64}")})),
@@ -286,9 +308,22 @@ PLAYER_META = Obj({
     "teamIds": Arr(Str(TEAM_ID)), "debut": Str(f"({DATE})?"), "lastPlayed": Str(f"({DATE})?"),
     "gender": GENDER, "photo?": PHOTO,
 })
+# Optional: career figures from Wikipedia, per format, and how ours compare (pipeline/records.py).
+NINT = Null(Int())
+RECORD = Obj({
+    "source": Lit("wikipedia"), "title": Str(), "url": Str(r"https://en\.wikipedia\.org/wiki/\S+"),
+    "revision": Int(), "checked": Str(DATE), "asOf": Null(Str(DATE)),
+    "formats": Map(Obj({
+        "status": Lit(*RECORD_STATUS), "matches": NINT, "runs": NINT, "batAvg": NNUM, "outs": NINT,
+        "hundreds": NINT, "fifties": NINT, "highest": NINT, "highestNotOut": Bool(),
+        "balls": NINT, "wickets": NINT, "bowlAvg": NNUM, "fiveWickets": NINT,
+        "bestWickets": NINT, "bestRuns": NINT, "catches": NINT, "stumpings": NINT,
+        "reasons?": Arr(Str()), "differs?": Arr(Str()),
+    }), allowed=("test", "odi", "t20i")),
+})
 PLAYER_FILE = Obj({
     "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "gender": GENDER, "meta": PLAYER_META,
-    "formats": Map(FORMAT_PAYLOAD, allowed=("test", "odi", "t20i")),
+    "formats": Map(FORMAT_PAYLOAD, allowed=("test", "odi", "t20i")), "record?": RECORD,
 })
 PLAYERS_INDEX = Obj({"players": Arr(Obj({
     "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "fullName": Str(), "gender": GENDER,

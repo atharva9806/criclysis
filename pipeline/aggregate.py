@@ -205,7 +205,8 @@ class Aggregator:
         # --- every wicket on the ball ------------------------------------
         # A batter dismissed without facing it - run out at the other end,
         # timed out - is out all the same and counts against their average.
-        # We record it in the overall figures and the innings log, but
+        # We record it in the overall figures, the innings log and the splits
+        # that describe the match (year, opposition, country, ground ...), but
         # deliberately keep it out of the per-ball splits: being run out
         # backing up says nothing about how the batter plays leg spin.
         for w in d.wickets:
@@ -222,7 +223,8 @@ class Aggregator:
             winn.dismissed_by = d.bowler if w.bowler_credited else ""
             winn.dismissed_by_id = d.bowler_id if w.bowler_credited else ""
             if w.player_out_id != d.batter_id:
-                self.player(w.player_out_id, w.player_out).bat_overall.outs += 1
+                self.player(w.player_out_id, w.player_out).add_dismissal_off_strike(
+                    d, home=bat_home, position=order[(d.innings, w.player_out_id)], year=year)
 
         # --- bowler ------------------------------------------------------
         if d.bowler_id:

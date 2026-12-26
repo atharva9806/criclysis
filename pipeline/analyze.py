@@ -27,6 +27,7 @@ from dataclasses import asdict, dataclass, field
 
 from .config import BOWLING_TYPES, PHASES, THRESHOLDS
 from .metrics.base import BatSplit, BowlSplit
+from .metrics.player import MATCH_SPLITS
 from .stats import median, percentile_of, quantile, shrink
 from .styles import label as style_label
 
@@ -185,11 +186,16 @@ def _metric_value(split, metric: str) -> float | None:
 def _baseline(record, dimension: Dimension) -> float | None:
     """The player's own figure that a split is compared with.
 
-    For batting it is taken over every ball faced with the same accounting
-    as the splits (dismissals while facing), so a split and its baseline
-    are like for like.
+    For batting it counts dismissals the way the split does, so the two are
+    like for like: every dismissal for the splits about the match, only those
+    while facing for the splits about the ball.
     """
-    overall = record.bat_per_ball if dimension.discipline == "batting" else record.bowl_overall
+    if dimension.discipline == "bowling":
+        overall = record.bowl_overall
+    elif dimension.attr in MATCH_SPLITS:
+        overall = record.bat_overall
+    else:
+        overall = record.bat_per_ball
     return _metric_value(overall, dimension.metric)
 
 

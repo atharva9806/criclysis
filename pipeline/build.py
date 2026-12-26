@@ -28,6 +28,7 @@ from .enrich import resolve, split_maps
 from .export import export_players, write_json
 from .fingerprint import fingerprint, generated_at
 from .matches import build_match_row, sort_key
+from .records import log_tally, records_for_build
 from .replay import featured_ranks
 from .sources.cricsheet import archive_path, iter_raw, load_register, parse_match
 from .teams import TeamBook
@@ -153,16 +154,26 @@ class Builder:
         return {pid for agg in self.aggregators.values() for pid, r in agg.players.items()
                 if r.has_batting() or r.has_bowling()}
 
+    def last_played(self) -> dict[str, str]:
+        """Person id -> date of their latest innings, for the players export will write."""
+        out: dict[str, str] = {}
+        for agg in self.aggregators.values():
+            for pid, r in agg.players.items():
+                out[pid] = max(out.get(pid, ""), r.career_span()[1])
+        return {pid: out[pid] for pid in self.person_ids()}
+
     def write(self, out_dir: Path, *, metadata: dict, provenance: dict, fingerprint_payload: dict,
               generated: str, build_id: str, pretty: bool = False,
-              photos: dict[str, dict] | None = None) -> dict:
+              photos: dict[str, dict] | None = None,
+              records: dict[str, dict] | None = None) -> dict:
         out_dir.mkdir(parents=True, exist_ok=True)
         self.aggregators = {fk: self.aggregators[fk] for fk in FORMAT_KEYS
                             if fk in self.aggregators}
         for agg in self.aggregators.values():
             agg.finalise()
 
-        players = export_players(self.aggregators, metadata, out_dir, pretty=pretty, photos=photos)
+        players = export_players(self.aggregators, metadata, out_dir, pretty=pretty, photos=photos,
+                                 records=records)
         self._warn_dual_gender(players["index"])
 
         ranks = featured_ranks((row["id"], row["startDate"], row["event"]) for row in self.matches)
@@ -187,6 +198,10 @@ class Builder:
         manifest = self.manifest(player_count=len(players["index"]), provenance=provenance,
                                  fingerprint_payload=fingerprint_payload,
                                  generated=generated, build_id=build_id)
+        if records:
+            # The rest of `quality` is added by the audit (audit.py).
+            manifest["quality"] = {"records": players["tally"].to_json()}
+            log_tally(players["tally"])
         write_json(out_dir / "manifest.json", manifest, pretty=True)
         return {"players": len(players["index"]), "matches": len(self.matches),
                 "teams": len(files), "venues": len(self.venues.stats),
@@ -244,14 +259,16 @@ def build_dataset(out_dir: Path, *, formats=tuple(FORMATS), genders=tuple(GENDER
                   limit_matches: int | None = None, only_ids: set[str] | None = None,
                   corpus=None, extra_sources: list[dict] | None = None,
                   sha: str | None = None, pretty: bool = False,
-                  register: dict[str, str] | None = None, photos: bool = False) -> dict:
+                  register: dict[str, str] | None = None, photos: bool = False,
+                  records: bool = False) -> dict:
     """Build every players/matches/teams/venues file into ``out_dir``.
 
     ``register`` maps ESPNcricinfo ids to Cricsheet ids; by default it is
     Cricsheet's people register if `fetch` downloaded it, else empty.
-    ``photos`` adds player photos from Wikimedia Commons (``photos.py``), the
-    build's only network access; it falls back to the cache, or to none, and
-    never fails the build.
+    ``photos`` adds player photos from Wikimedia Commons (``photos.py``) and
+    ``records`` full career records from Wikipedia (``records.py``), the
+    build's only network access; both fall back to their cache, or to none,
+    and never fail the build.
     """
     started = time.time()
     paths = archive_paths(formats, archives)
@@ -296,6 +313,16 @@ def build_dataset(out_dir: Path, *, formats=tuple(FORMATS), genders=tuple(GENDER
                     "only CC0, public domain, CC BY, CC BY-SA and GODL-India images, each credited with its "
                     "author and licence"}]
 
+    record_map: dict[str, dict] = {}
+    if records:
+        record_map = records_for_build(builder.last_played(), register)
+        photo_sources.append({
+            "id": "wikipedia", "used": bool(record_map),
+            "note": f"Career records of {len(record_map)} players from their English Wikipedia "
+                    "infoboxes (CC BY-SA 4.0), found through Wikidata's ESPNcricinfo player id "
+                    "(P2697) and compared with the ball-by-ball figures; shown only where they "
+                    "cover more matches and contradict nothing"})
+
     provenance = {
         "sources": [
             {"id": "cricsheet", "used": True,
@@ -322,7 +349,8 @@ def build_dataset(out_dir: Path, *, formats=tuple(FORMATS), genders=tuple(GENDER
     build_id = f"{generated}-{sha or git_sha7()}"
     summary = builder.write(out_dir, metadata=metadata, provenance=provenance,
                             fingerprint_payload=fp, generated=generated,
-                            build_id=build_id, pretty=pretty, photos=photo_map)
+                            build_id=build_id, pretty=pretty, photos=photo_map,
+                            records=record_map)
     for agg in builder.aggregators.values():
         log.info("  %s", agg.summary())
     log.info("wrote %s to %s in %.1fs", summary, out_dir, time.time() - started)

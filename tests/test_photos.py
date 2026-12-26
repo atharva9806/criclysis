@@ -585,13 +585,15 @@ class BuildTests(PhotoTestCase):
 
 
 class RobotsExemptionTests(unittest.TestCase):
-    def test_only_the_two_api_endpoints_skip_robots(self):
+    def test_only_the_api_endpoints_skip_robots(self):
         self.assertTrue(net.robots_exempt("https://query.wikidata.org/sparql?query=x"))
         self.assertTrue(net.robots_exempt("https://commons.wikimedia.org/w/api.php?action=query"))
+        self.assertTrue(net.robots_exempt("https://en.wikipedia.org/w/api.php?action=query"))
         for url in ("https://commons.wikimedia.org/wiki/File:X.jpg",
                     "https://commons.wikimedia.org/w/index.php?title=X",
                     "http://commons.wikimedia.org/w/api.php",
-                    "https://en.wikipedia.org/w/api.php",
+                    "https://en.wikipedia.org/wiki/Virat_Kohli",
+                    "https://de.wikipedia.org/w/api.php",
                     "https://query.wikidata.org/bigdata/namespace/wdq/sparql",
                     "https://cricsheet.org/downloads/odis_json.zip"):
             self.assertFalse(net.robots_exempt(url), url)

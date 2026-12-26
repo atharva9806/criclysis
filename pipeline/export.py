@@ -19,6 +19,7 @@ from .analyze import Cohort, analyse_player, cohort_reference
 from .config import ALL_FORMATS, BOWLING_TYPES, FORMATS, THRESHOLDS
 from .ids import slugify, team_id
 from .metrics.base import dict_of_splits
+from .records import Tally, check_player
 
 log = logging.getLogger(__name__)
 
@@ -236,14 +237,19 @@ def cohorts_by_key(aggregators: dict) -> dict[str, Cohort]:
 
 
 def export_players(aggregators: dict, metadata: dict, out_dir: Path,
-                   *, pretty: bool = False, photos: dict[str, dict] | None = None) -> dict:
+                   *, pretty: bool = False, photos: dict[str, dict] | None = None,
+                   records: dict[str, dict] | None = None) -> dict:
     """Write players/, players.json and cohorts.json.
 
     ``aggregators`` is keyed by formatKey. ``photos`` maps person ids to the
-    optional photo (``photos.resolve_photos``). Returns the index rows and the
-    slug of every exported player, keyed by person id.
+    optional photo (``photos.resolve_photos``), ``records`` to their career
+    figures from Wikipedia (``records.resolve_records``). Returns the index
+    rows, the slug of every exported player, keyed by person id, and the tally
+    of the comparison with those records.
     """
     photos = photos or {}
+    records_of = records or {}
+    tally = Tally()
     players_dir = out_dir / "players"
     players_dir.mkdir(parents=True, exist_ok=True)
     for stale in players_dir.glob("*.json"):
@@ -308,9 +314,13 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
             "sampleBalls": sum(r.bat_overall.balls + r.bowl_overall.balls
                                for _a, r in per_fmt.values()),
         }
+        record_block = {}
+        if player_id in records_of:
+            record_block["record"] = check_player(records_of[player_id], payloads)
+            tally.add(player, record_block["record"], payloads)
         total_bytes += write_json(players_dir / f"{slug}.json", {
             "id": player_id, "slug": slug, "name": name, "gender": gender,
-            "meta": meta, "formats": payloads,
+            "meta": meta, "formats": payloads, **record_block,
         }, pretty=pretty)
         index.append(index_entry(player, payloads))
 
@@ -320,4 +330,4 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
     write_json(out_dir / "players.json", {"players": index}, pretty=pretty)
     write_json(out_dir / "cohorts.json",
                {fk: cohort_reference(c) for fk, c in cohorts.items()}, pretty=pretty)
-    return {"index": index, "slugs": slugs, "bytes": total_bytes}
+    return {"index": index, "slugs": slugs, "bytes": total_bytes, "tally": tally}

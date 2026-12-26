@@ -24,6 +24,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import type {
+  CareerRecord,
   Cohorts,
   GoldenState,
   Manifest,
@@ -71,6 +72,8 @@ export const players = pgTable(
     photoAuthor: text("photo_author"),
     photoLicense: text("photo_license"),
     photoLicenseUrl: text("photo_license_url"),
+    // Optional career record from Wikipedia (§1.4 CareerRecord); null when there is none.
+    record: jsonb("record").$type<CareerRecord>(),
     // Reserved and unpopulated; never rendered.
     overallRating: real("overall_rating"),
     formIndex: real("form_index"),
@@ -406,7 +409,7 @@ export const winModels = pgTable("win_models", {
 });
 
 /** Manifest fields kept per import run, normalised to the v2 shape. */
-export type StoredManifest = Pick<Manifest, "formats" | "phases" | "bowlingTypes" | "thresholds" | "sources" | "provenance">;
+export type StoredManifest = Pick<Manifest, "formats" | "phases" | "bowlingTypes" | "thresholds" | "sources" | "provenance" | "quality">;
 
 export type TableChanges = Record<string, { inserted: number; updated: number; deleted: number }>;
 

@@ -50,6 +50,8 @@ export function normaliseManifest(raw) {
       thresholds: { ...V2_THRESHOLD_DEFAULTS, ...raw.thresholds },
       sources: raw.sources,
       provenance: raw.provenance,
+      // The fact check (pipeline/audit.py), from builds that have one.
+      ...(raw.quality ? { quality: raw.quality } : {}),
     },
   };
 }

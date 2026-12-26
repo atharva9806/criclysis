@@ -16,14 +16,14 @@ export default async function StrategyPage({ searchParams }: { searchParams: Pro
       <PageHeader
         eyebrow="Strategy"
         title="Game plans from the record."
-        // With a player chosen, the plan comes first; its own "How this plan is made" says the same.
-        sub={mode === "player" && str(sp.p) ? undefined : "Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."}
+        // With a plan on the page, the plan comes first; its own "How this plan is made" says the same.
+        sub={(mode === "player" ? str(sp.p) : str(sp.team) && str(sp.opp)) ? undefined : "Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."}
       />
       <nav className="segmented" aria-label="Mode">
         <Link href="/strategy?mode=player" aria-current={mode === "player" ? "true" : undefined}>Plan for a player</Link>
         <Link href="/strategy?mode=team" aria-current={mode === "team" ? "true" : undefined}>Plan for a match</Link>
       </nav>
-      {mode === "player" ? <PlayerMode p={str(sp.p)} fmt={fmt} meta={meta} /> : <TeamMode team={str(sp.team)} opp={str(sp.opp)} fmt={fmt} minMatches={meta?.thresholds.teamMinMatches ?? 5} />}
+      {mode === "player" ? <PlayerMode p={str(sp.p)} fmt={fmt} meta={meta} /> : <TeamMode team={str(sp.team)} opp={str(sp.opp)} fmt={fmt} period={str(sp.period) === "all" ? "all" : "recent"} meta={meta} />}
     </div>
   );
 }

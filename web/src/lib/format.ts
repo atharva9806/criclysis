@@ -59,10 +59,15 @@ export function winPct(r: Decided & { winPct: number | null }, minMatches: numbe
   return decided(r) >= minMatches ? pct(r.winPct) : DASH;
 }
 
-/** "won 9 of 14 (64.3%)": the percentage only from `minMatches` decided matches. */
+/**
+ * "won 9 of 14 (64.3%)", or "won 9 of 12 completed matches (75.0%)" when some
+ * had no result: the percentage only from `minMatches` decided matches, and
+ * always of the count beside it.
+ */
 export function record(r: Decided & { matches: number; winPct: number | null }, minMatches: number): string {
-  const base = `won ${r.won} of ${r.matches}`;
-  return decided(r) >= minMatches && r.winPct !== null ? `${base} (${r.winPct.toFixed(1)}%)` : base;
+  const n = decided(r);
+  if (n < minMatches || r.winPct === null) return `won ${r.won} of ${r.matches}`;
+  return `won ${r.won} of ${n}${n < r.matches ? " completed matches" : ""} (${r.winPct.toFixed(1)}%)`;
 }
 
 /**

@@ -71,6 +71,7 @@ export type Manifest = {
     dataset: "live" | "demo";
     identity: { ambiguousNames: number; stylesSkippedAmbiguous: number };
   };
+  quality?: Quality; // the fact check, absent from older builds
 };
 
 export type Thresholds = {
@@ -271,6 +272,107 @@ export type PlayerPhoto = {
   licenseUrl: string | null;
 };
 
+/**
+ * How the record on Wikipedia compares with ours for one format
+ * (pipeline/records.py):
+ * - `agrees`: as many matches, and every figure the same;
+ * - `fuller`: more matches than ours and nothing lower, so it is shown as the career record;
+ * - `only`: we keep no record of this format, so it is shown too;
+ * - `mixed`: each has matches the other lacks, so the figures are the higher of the two: null
+ *   where that is ours (see settle in pipeline/records.py);
+ * - `behind`: fewer matches than ours, an article not yet updated;
+ * - `differs`, `conflict`: the two disagree, and ours is shown;
+ * - `unusable`: its own figures contradict each other.
+ */
+export type RecordStatus = "agrees" | "fuller" | "only" | "mixed" | "behind" | "differs" | "conflict" | "unusable";
+
+/** One format's career figures from the infobox of a Wikipedia article; null where it gives none. */
+export type RecordFigures = {
+  status: RecordStatus;
+  matches: number | null;
+  runs: number | null;
+  batAvg: number | null;
+  /** Dismissals that runs and average allow, when only one number does. */
+  outs: number | null;
+  hundreds: number | null;
+  fifties: number | null;
+  highest: number | null;
+  highestNotOut: boolean;
+  balls: number | null;
+  wickets: number | null;
+  bowlAvg: number | null;
+  fiveWickets: number | null;
+  bestWickets: number | null;
+  bestRuns: number | null;
+  catches: number | null;
+  stumpings: number | null;
+  /** `differs`, `conflict` and `mixed`: which figures disagree. */
+  differs?: string[];
+  /** `mixed`: Wikipedia's own figure for each of them, and its matches. */
+  theirs?: Record<string, number>;
+  /** `unusable`: why. */
+  reasons?: string[];
+};
+
+/** A player's career record on the English Wikipedia (CC BY-SA 4.0). */
+export type CareerRecord = {
+  source: "wikipedia";
+  title: string;
+  url: string;
+  revision: number;
+  /** The day it was read. */
+  checked: string;
+  /** The date the article gives for its figures, when it gives one. */
+  asOf: string | null;
+  formats: Partial<Record<Fmt, RecordFigures>>;
+};
+
+/** One of the checks of a finished build (pipeline/audit.py). */
+export type QualityCheck = {
+  key: string;
+  label: string;
+  /** `arithmetic` must never fail; `source` checks may find a few slips in Cricsheet's own files. */
+  kind: "arithmetic" | "source" | "records";
+  checked: number;
+  failed: number;
+  examples: { detail: string; slug?: string; name?: string; format?: Fmt; match?: MatchId; date?: string; team?: TeamId }[];
+};
+
+/** Official matches between the first and last we hold, from Cricsheet's match numbers. */
+export type QualityCoverage = {
+  held: number;
+  official: number;
+  firstNumber: number;
+  lastNumber: number;
+  firstDate: string;
+  lastDate: string;
+  unnumbered: number;
+};
+
+export type RecordDisagreement = {
+  slug: string;
+  name: string;
+  gender: Gender;
+  format: Fmt;
+  status: "differs" | "conflict" | "mixed";
+  url: string;
+  /** Figure -> [ours, Wikipedia's]. */
+  figures: Record<string, [number, number]>;
+  matches: [number, number];
+};
+
+/** The fact check of a build. Every part is optional: older builds have none. */
+export type Quality = {
+  checkedAt?: string;
+  checks?: QualityCheck[];
+  coverage?: Partial<Record<FormatKey, QualityCoverage>>;
+  records?: {
+    players: number;
+    formats: Partial<Record<Fmt, Partial<Record<RecordStatus, number>>>>;
+    disagreements: RecordDisagreement[];
+  };
+};
+
 export type PlayerFile = {
   id: PersonId;
   slug: string;
@@ -292,6 +394,7 @@ export type PlayerFile = {
     photo?: PlayerPhoto; // optional enrichment, absent when there is none
   };
   formats: Partial<Record<Fmt, FormatPayload>>;
+  record?: CareerRecord; // optional, absent when none was found
 };
 
 export type PlayersIndexRow = {
@@ -364,9 +467,9 @@ export type Cohorts = Partial<
   Record<FormatKey, Partial<Record<CohortMetric, { n: number; p10: number; p25: number; p50: number; p75: number; p90: number }>>>
 >;
 
-/** Which bowling a ground has helped, against the format's norm. */
+/** Which bowling has done better at a ground than it usually does in the format. */
 export type GroundAssist = "pace" | "spin" | "even";
-/** How freely runs have come at a ground, against the format's norm. */
+/** How freely runs have come at a ground, against what the same teams usually make in the same years. */
 export type GroundScoring = "high" | "par" | "low";
 /** Position of the batter facing: 1-3, 4-7, 8-11. */
 export type BatOrder = "top" | "middle" | "tail";
@@ -374,14 +477,16 @@ export type BatOrder = "top" | "middle" | "tail";
 /**
  * How a ground has played in one formatKey, worked out from the balls bowled
  * there. Cricsheet records nothing about pitches, so this is a rating of
- * results, not a pitch report. The labels are null below the sample gate.
+ * results, not a pitch report. A label and its index are null together: below
+ * the sample gate, or where ratings did not hold up in testing (women's Tests
+ * and ODIs; assist in women's T20Is; scoring in men's Tests). ARCHITECTURE.md §1.10.
  */
 export type GroundRating = {
   pace: { balls: number; runs: number; wickets: number };
   spin: { balls: number; runs: number; wickets: number };
   assist: GroundAssist | null;
   scoring: GroundScoring | null;
-  /** Shrunk ratios to the format's norm behind the labels; 1 = the norm. assistIndex above 1 favours spin, scoringIndex above 1 means more runs. */
+  /** Shrunk ratios to the norm behind the labels; 1 = the norm. assistIndex above 1 favours spin, scoringIndex above 1 means more runs. */
   assistIndex: number | null;
   scoringIndex: number | null;
 };

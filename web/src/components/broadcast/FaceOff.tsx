@@ -34,10 +34,11 @@ function Half({ mark, href, align, children }: { mark: TeamMark; href?: string; 
   );
 }
 
-export function FaceOff({ a, b, hrefA, hrefB }: { a: TeamMark; b: TeamMark; hrefA?: string; hrefB?: string }) {
+/** `noteA` and `noteB` go under the names, e.g. each side's record. */
+export function FaceOff({ a, b, hrefA, hrefB, noteA, noteB }: { a: TeamMark; b: TeamMark; hrefA?: string; hrefB?: string; noteA?: ReactNode; noteB?: ReactNode }) {
   return (
     <div className="relative flex flex-col overflow-hidden rounded-panel shadow-pop md:flex-row">
-      <Half mark={a} href={hrefA} align="left" />
+      <Half mark={a} href={hrefA} align="left">{noteA}</Half>
       <span
         aria-hidden="true"
         className="absolute left-1/2 top-1/2 z-[1] hidden h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-4 border-bg bg-surface font-display text-xl font-extrabold uppercase text-fg md:grid"
@@ -45,7 +46,7 @@ export function FaceOff({ a, b, hrefA, hrefB }: { a: TeamMark; b: TeamMark; href
         v
       </span>
       <span aria-hidden="true" className="h-1 bg-bg md:hidden" />
-      <Half mark={b} href={hrefB} align="right" />
+      <Half mark={b} href={hrefB} align="right">{noteB}</Half>
     </div>
   );
 }

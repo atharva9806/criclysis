@@ -11,7 +11,7 @@ import { EmptyState, Stat } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Method and data · Criclysis",
-  description: "Where Criclysis's numbers come from: Cricsheet data and licence, the refresh every 6 hours, how strengths and weaknesses are measured, and how the win-probability model is validated.",
+  description: "Where Criclysis's numbers come from: Cricsheet data and licence, the refresh every 6 hours, how strengths, weaknesses and grounds are rated, and how the win-probability model is validated.",
 };
 
 // Rendered per request (data cached under the dataset tag), so the build never needs the database.
@@ -21,6 +21,7 @@ const TOC: [string, string][] = [
   ["data", "Data and licence"],
   ["live", "Refresh and “live”"],
   ["traits", "Strengths and weaknesses"],
+  ["grounds", "Grounds"],
   ["winprob", "Win probability"],
 ];
 
@@ -35,6 +36,22 @@ const THRESHOLDS: { key: keyof Thresholds; label: string; unit: string; note: st
   { key: "weaknessPercentile", label: "Weakness", unit: "percentile or below", note: "Where a split must rank to be called a weakness." },
   { key: "teamMinMatches", label: "Team win %", unit: "decided matches", note: "A team's win percentage is shown from this many won, lost, tied or drawn matches." },
   { key: "venueMinInnings", label: "Venue average", unit: "innings", note: "A ground's first-innings average is shown from this many innings." },
+];
+
+/**
+ * How ground labels made from each ground's earlier matches did on its later
+ * ones. Printed by scripts/analysis/ground_ratings.py on the full archives and
+ * copied here by hand; rerun it if the rules in pipeline/grounds.py change.
+ */
+const GROUND_CHECK_AS_OF = "2026-12-21";
+const GROUND_CHECK_MATCHES = 10177;
+const GROUND_CHECKS: { formatKey: FormatKey; what: string; labelled: number; right: number; gap: string }[] = [
+  { formatKey: "test-m", what: "Pace or spin", labelled: 27, right: 22, gap: "44%" },
+  { formatKey: "odi-m", what: "Pace or spin", labelled: 10, right: 7, gap: "46%" },
+  { formatKey: "t20i-m", what: "Pace or spin", labelled: 11, right: 8, gap: "20%" },
+  { formatKey: "odi-m", what: "Scoring", labelled: 8, right: 7, gap: "10%" },
+  { formatKey: "t20i-m", what: "Scoring", labelled: 46, right: 40, gap: "16%" },
+  { formatKey: "t20i-w", what: "Scoring", labelled: 24, right: 16, gap: "9%" },
 ];
 
 function Prose({ children }: { children: ReactNode }) {
@@ -178,7 +195,7 @@ export default async function MethodPage() {
       <PageHeader
         eyebrow="Method"
         title="How the numbers are made"
-        sub="Every figure on Criclysis is computed from Cricsheet's ball-by-ball records. This page explains where the data comes from, how often it changes, how strengths and weaknesses are found, and how well the win-probability model does on matches it never saw. Every number below is read from the current build."
+        sub="Figures on Criclysis are computed from Cricsheet's ball-by-ball records, except career totals where Cricsheet lacks matches: those come from Wikipedia and are marked. This page explains where the data comes from, how often it changes, how strengths and weaknesses are found, how grounds are rated, and how well the win-probability model does on matches it never saw. Every number below is read from the current build, except the check on ground ratings, which carries its own date."
       />
 
       <nav aria-label="On this page" className="mb-10">
@@ -207,8 +224,29 @@ export default async function MethodPage() {
             , which is why every data view on this site credits it.
           </p>
           <p>
-            <strong>Ball-by-ball coverage does not reach back to the start of international cricket.</strong> A career that began before coverage starts is
-            counted only from that point, so some totals here are partial and will not match a player&apos;s full career record.
+            <strong>Ball-by-ball coverage does not reach back to the start of international cricket.</strong> Splits, form and
+            strategy for a career that began earlier cover only the matches from that point on.
+          </p>
+          <p>
+            <strong>Career totals are checked, and completed, against Wikipedia.</strong> Each player&apos;s matches, runs, wickets, averages, hundreds and best
+            performances are compared with the career table in their English Wikipedia article (
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" className="link">
+              CC BY-SA 4.0
+            </a>
+            ), found by ESPNcricinfo id. Where it covers more matches than Cricsheet has, that full record is shown and the article is linked. Where each has
+            matches the other lacks, the higher figure is shown. Everything else, including strike rates, splits, strengths, weaknesses and strategy, uses
+            only ball-by-ball data.{" "}
+            <Link href="/fact-check" className="link">
+              See what the last check found
+            </Link>
+            .
+          </p>
+          <p>
+            <strong>There are no Afghanistan men&apos;s matches.</strong> Cricsheet&apos;s policy is to{" "}
+            <a href="https://cricsheet.org/withheld-matches" className="link">
+              withhold them
+            </a>
+            , so the site has no Afghanistan men&apos;s team, and other teams&apos; records and players&apos; splits leave out their matches against Afghanistan.
           </p>
           <p>
             Players are keyed by Cricsheet&apos;s person id, never by name, so two cricketers with the same name stay separate.
@@ -344,9 +382,14 @@ export default async function MethodPage() {
       >
         <ol className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <Step n={1} title="Split every ball">
-            Each player&apos;s balls are split by bowling type and family, phase of the innings, time at the crease, opposition, venue, home or away,
-            chasing or setting, batting position, and the individual bowlers or batters faced.
-            {t ? ` Batting splits are shown from ${int(t.minBallsSplit)} balls faced and bowling splits from ${int(t.minBallsBowledSplit)} balls bowled.` : ""}
+            Each player&apos;s balls are split by bowling type and family, phase of the innings, time at the crease, opposition, venue,{" "}
+            <a href="#grounds" className="link">
+              how the ground has played
+            </a>
+            , home or away, chasing or setting, batting position, and the individual bowlers or batters faced.
+            {t ? ` Batting splits are shown from ${int(t.minBallsSplit)} balls faced and bowling splits from ${int(t.minBallsBowledSplit)} balls bowled.` : ""}{" "}
+            Splits about the match (opponent, country, ground, year) count every dismissal. Splits about the ball (bowling type, phase) count only dismissals while
+            facing it, so a run-out at the other end is left out of those.
           </Step>
           <Step n={2} title="Choose a comparable cohort">
             Players are compared only with players of the same gender in the same format, never across men&apos;s and women&apos;s cricket.
@@ -432,6 +475,95 @@ export default async function MethodPage() {
             </p>
           </div>
         ) : null}
+      </Section>
+
+      <Section
+        id="grounds"
+        title="How grounds are rated"
+        sub="Cricsheet does not record the pitch or where the ball landed, so nothing here is a pitch report. Labels such as “spin-friendly” and “high-scoring” are worked out from the results of the matches played at the ground."
+      >
+        <Prose>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>Pace or spin.</strong> We take the runs per wicket of the pace bowlers at a ground and of the spin bowlers there, and compare the two
+              with the same comparison at a typical ground in the format. A ground is spin-friendly when spin has done better there, against pace, than it
+              usually does. Only bowlers whose style is known are counted.
+            </li>
+            <li>
+              <strong>Scoring.</strong> We compare the runs made at a ground with what the same teams usually make from as many balls in the same years. The
+              years matter because scoring has risen, so an old ground should not look slow for its age. The teams matter because some grounds mostly host
+              stronger sides than others.
+            </li>
+            <li>
+              <strong>Small samples.</strong> Every figure is pulled towards normal, and more so when a ground has few matches. A pace-or-spin label needs
+              about 40 wickets by each kind of bowler, or more of one to make up for fewer of the other. A scoring label needs 8 matches.
+            </li>
+            <li>
+              <strong>Labels.</strong> After that pull, a ground takes a side when it is about 7% away from normal for pace or spin, or about 4% for
+              scoring. In between it is called even, or average-scoring.
+            </li>
+          </ul>
+          <p>
+            Men&apos;s and women&apos;s matches are rated separately, and so is each format: a ground can be spin-friendly in Tests and not in T20Is.
+          </p>
+        </Prose>
+
+        <h3 className="sub-title mb-2 mt-8">Do the labels hold up?</h3>
+        <Prose>
+          <p>
+            To find out, we labelled each ground from the earlier half of its matches and then looked at the later half. If labels were only luck, about half
+            would land on the wrong side. This used {int(GROUND_CHECK_MATCHES)} matches up to {date(GROUND_CHECK_AS_OF)}.
+          </p>
+        </Prose>
+        <div className="mt-4">
+          <TableWrap caption="Ground labels from earlier matches, checked against later matches">
+            <thead>
+              <tr>
+                <th scope="col">Format</th>
+                <th scope="col">Label</th>
+                <th scope="col" className="num">Right side later</th>
+                <th scope="col" className="num">Gap later</th>
+              </tr>
+            </thead>
+            <tbody>
+              {GROUND_CHECKS.map((c) => (
+                <tr key={c.formatKey + c.what}>
+                  <th scope="row">{formatKeyLabel(c.formatKey)}</th>
+                  <td>{c.what}</td>
+                  <td className="num font-semibold">
+                    {int(c.right)} of {int(c.labelled)}
+                  </td>
+                  <td className="num">{c.gap}</td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrap>
+          <p className="mt-2 max-w-prose text-sm text-muted">
+            &ldquo;Right side later&rdquo; counts the labelled grounds that landed on the side of their label. &ldquo;Gap later&rdquo; is how far apart the two kinds of ground were in the later matches: how much better spin did, against pace, at grounds
+            labelled spin-friendly than at grounds labelled pace-friendly, or how many more runs came at high-scoring grounds than at low-scoring ones.
+          </p>
+        </div>
+
+        <Prose>
+          <h3 className="sub-title mt-8 text-fg">What this cannot tell you</h3>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>Some formats have no label.</strong> Scoring labels for men&apos;s Tests, and pace-or-spin labels for women&apos;s T20Is, did not hold up
+              in this check, so we do not show them. Women&apos;s ODIs and Tests have too few matches at each ground to check at all.
+            </li>
+            <li>
+              <strong>Pace or spin in ODIs and T20Is is weaker evidence.</strong> Few grounds clear the bar, and for men&apos;s T20Is the 8 of 11 above could
+              still be luck. Read those labels as a lean, not a rule.
+            </li>
+            <li>
+              <strong>A label covers every match on record.</strong> It does not know about a relaid pitch, the weather, or the pitch for the next match. It also
+              reflects who bowled there: a home side with great spinners makes its own ground look better for spin.
+            </li>
+            <li>
+              <strong>The check is a little generous.</strong> We chose the minimums above after looking at these same matches.
+            </li>
+          </ul>
+        </Prose>
       </Section>
 
       <Section id="winprob" title="Win probability, projected score and par">

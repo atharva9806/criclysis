@@ -6,6 +6,7 @@ import unittest
 
 from pipeline.aggregate import Aggregator
 from pipeline.analyze import Cohort, Dimension, _baseline, _claim_text, analyse_player
+from pipeline.metrics.player import MATCH_SPLITS, PlayerFormat
 from pipeline.sources.cricsheet import parse_match
 from tests.test_dismissals import PEOPLE, ball, match
 
@@ -79,6 +80,41 @@ class LikeForLikeBaselineTests(unittest.TestCase):
             self.assertEqual(sum(s.outs for s in record.bat_by_phase.values()),
                              record.bat_per_ball.outs)
 
+    def test_splits_about_the_match_count_every_dismissal(self):
+        agg = Aggregator("t20i")
+        agg.add_match(*parse_match(match([
+            ball("A", "B", 4), ball("B", "A", 6), ball("A", "B", 0, ("run out", "B")),
+            ball("A", "C", 1)]), "m1", "t20i"))
+        b = agg.players[PEOPLE["B"]]
+        self.assertEqual((b.bat_overall.runs, b.bat_overall.outs, b.bat_per_ball.outs), (6, 1, 0))
+        # The test match has no country, so no split by country or home and away,
+        # and its ground is not rated.
+        for attr in MATCH_SPLITS - {"bat_by_home", "bat_by_country", "bat_by_ground_assist",
+                                    "bat_by_ground_scoring"}:
+            splits = getattr(b, attr)
+            self.assertEqual((sum(s.outs for s in splits.values()), sum(s.runs for s in splits.values())),
+                             (1, 6), attr)
+        self.assertEqual(b.bat_by_position["2"].outs, 1)
+        dim = Dimension("opposition", "Opposition", "bat_by_opposition", "batting", "average",
+                        "average", True)
+        self.assertEqual(_baseline(b, dim), 6.0)
+
+
+class GroundClaimTests(unittest.TestCase):
+    def test_no_claim_about_grounds_that_favour_neither_side(self):
+        """The same poor split counts at spin-friendly grounds and not at even ones."""
+        def bowler(runs_in_split):
+            r = PlayerFormat("p", "P", "t20i")
+            r.bowl_overall.balls, r.bowl_overall.runs, r.bowl_overall.wickets = 3000, 3000, 100
+            for side in ("spin", "even"):
+                s = r.bowl_by_ground_assist[side]
+                s.balls, s.runs, s.wickets = 1000, runs_in_split, 33
+            return r
+        records = {str(i): bowler(990) for i in range(20)}
+        records["poor"] = bowler(2000)
+        out = analyse_player(records["poor"], Cohort("t20i", records), "t20i")
+        self.assertEqual([c["id"] for c in out["weaknesses"]], ["bowling.ground_assist.spin"])
+
 
 class ClaimTextTests(unittest.TestCase):
     def test_text_reports_the_change_that_was_ranked(self):
@@ -109,9 +145,11 @@ class ClaimTextTests(unittest.TestCase):
             for claim in result["strengths"] + result["weaknesses"]:
                 seen += 1
                 if claim["discipline"] == "batting":
-                    per_ball = record.bat_per_ball
-                    expected = {"average": per_ball.average, "strike_rate": per_ball.strike_rate,
-                                "balls_per_dismissal": per_ball.balls_per_dismissal}[claim["metric"]]
+                    whole = claim["dimensionKey"] in {
+                        "home", "chase", "country", "opposition", "ground_assist", "ground_scoring"}
+                    own = record.bat_overall if whole else record.bat_per_ball
+                    expected = {"average": own.average, "strike_rate": own.strike_rate,
+                                "balls_per_dismissal": own.balls_per_dismissal}[claim["metric"]]
                     self.assertAlmostEqual(claim["baseline"], round(expected, 2), places=6)
                 change = re.search(r"\(([+-]\d+)%\) —", claim["text"])
                 self.assertIsNotNone(change, claim["text"])

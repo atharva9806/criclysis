@@ -11,17 +11,20 @@ import {
   MIN_WICKETS,
   battingTotal,
   bowlingTotal,
+  careerCover,
   careerYears,
   formatList,
   hasRecord,
   isAllRounder,
   leadDiscipline,
   matchesTotal,
+  withFullRecord,
   type BattingTotal,
   type BowlingTotal,
   type Discipline,
 } from "@/lib/career";
-import type { CareerRow, PlayerHeader } from "@/lib/contract/db";
+import type { PlayerHeader } from "@/lib/contract/db";
+import type { FullCareerRow as CareerRow } from "@/lib/career";
 import type { Fmt } from "@/lib/contract/pipeline";
 import { getCareerYears } from "@/lib/data";
 import { DASH, FORMAT_LABEL, capitalise, int, num, plural } from "@/lib/format";
@@ -29,6 +32,7 @@ import { oversNotation } from "@/lib/metrics";
 import { shortName } from "@/lib/names";
 import { SectionSkeleton } from "@/components/Loading";
 import { ColHead, Section, TableWrap } from "@/components/data";
+import { CareerSource } from "@/components/career/CareerSource";
 import { ChartFrame } from "@/components/charts/Charts";
 import { RateByFormat, YearsByFormat, type FormatRate } from "@/components/charts/CareerCharts";
 import { Term } from "@/components/Term";
@@ -40,32 +44,40 @@ const overs = (balls: number | null) => (balls === null ? DASH : oversNotation(b
 /** "262 dismissals"; nothing when the count is unknown. */
 const count = (n: number | null, one: string, many?: string) => (n === null ? null : plural(n, one, many));
 const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(", ");
+/** Marks a figure that covers only the matches we have ball by ball (careerCover explains it under the section title). */
+const DAGGER = "\u2020";
+type Total = { partial: ReadonlySet<string> };
+const mark = (t: Total, field: string, text: string) => (t.partial.has(field) && text !== DASH ? `${text}${DAGGER}` : text);
 
 // ---------------------------------------------------------------- headline
 
 type Figure = { key: string; label: ReactNode; value: string; sample: string };
 
+/** A count behind a figure; left out when it covers fewer matches than the figure does. */
+const behind = (t: Total, field: string, n: number | null, one: string, many?: string) => (t.partial.has(field) ? null : count(n, one, many));
+
 function battingFigures(t: BattingTotal, lead: boolean): Figure[] {
+  const partial = t.partial.has("innings");
   return [
-    lead
-      ? { key: "m", label: "Matches", value: int(t.matches), sample: line(count(t.innings, "innings", "innings")) }
+    lead || partial
+      ? { key: "m", label: "Matches", value: int(t.matches), sample: line(behind(t, "innings", t.innings, "innings", "innings")) }
       : { key: "i", label: "Innings", value: int(t.innings), sample: line(count(t.notOuts, "not out", "not out")) },
-    { key: "r", label: "Runs", value: int(t.runs), sample: line(count(t.balls, "ball faced", "balls faced")) },
-    { key: "a", label: <Term id="battingAverage" />, value: num(t.average), sample: line("runs per dismissal", count(t.outs, "dismissal")) },
-    { key: "s", label: <Term id="strikeRate" />, value: num(t.strikeRate), sample: "runs per 100 balls" },
-    { key: "h", label: "Hundreds / fifties", value: `${int(t.hundreds)} / ${int(t.fifties)}`, sample: "scores of 100 or more / 50 to 99" },
-    { key: "hs", label: "Highest score", value: score(t.highest, t.highestNotOut), sample: t.highestNotOut ? "not out" : "" },
+    { key: "r", label: "Runs", value: mark(t, "runs", int(t.runs)), sample: line(behind(t, "balls", t.balls, "ball faced", "balls faced")) },
+    { key: "a", label: <Term id="battingAverage" />, value: mark(t, "average", num(t.average)), sample: line("runs per dismissal", count(t.outs, "dismissal")) },
+    { key: "s", label: <Term id="strikeRate" />, value: mark(t, "strikeRate", num(t.strikeRate)), sample: "runs per 100 balls" },
+    { key: "h", label: "Hundreds / fifties", value: `${mark(t, "hundreds", int(t.hundreds))} / ${mark(t, "fifties", int(t.fifties))}`, sample: "scores of 100 or more / 50 to 99" },
+    { key: "hs", label: "Highest score", value: mark(t, "highest", score(t.highest, t.highestNotOut)), sample: t.highestNotOut ? "not out" : "" },
   ];
 }
 
 function bowlingFigures(t: BowlingTotal, lead: boolean): Figure[] {
   return [
-    { key: "w", label: "Wickets", value: int(t.wickets), sample: line(lead ? count(t.matches, "match", "matches") : null, count(t.innings, "innings", "innings")) },
-    { key: "a", label: <Term id="bowlingAverage" />, value: num(t.average), sample: "runs per wicket" },
-    { key: "e", label: <Term id="economy" />, value: num(t.economy), sample: line("runs per over", t.balls === null ? null : `${overs(t.balls)} overs`) },
-    { key: "s", label: <Term id="bowlingStrikeRate" />, value: num(t.strikeRate, 1), sample: "balls per wicket" },
-    { key: "b", label: <Term id="bestFigures" />, value: figures(t.best), sample: "wickets / runs, one innings" },
-    { key: "5", label: <Term id="fiveWickets">Five-wicket hauls</Term>, value: int(t.fiveWkts), sample: line(count(t.fourWkts, "four-wicket haul")) },
+    { key: "w", label: "Wickets", value: mark(t, "wickets", int(t.wickets)), sample: line(lead || t.partial.has("innings") ? count(t.matches, "match", "matches") : null, behind(t, "innings", t.innings, "innings", "innings")) },
+    { key: "a", label: <Term id="bowlingAverage" />, value: mark(t, "average", num(t.average)), sample: "runs per wicket" },
+    { key: "e", label: <Term id="economy" />, value: mark(t, "economy", num(t.economy)), sample: line("runs per over", t.balls === null ? null : `${overs(t.balls)} overs`) },
+    { key: "s", label: <Term id="bowlingStrikeRate" />, value: mark(t, "strikeRate", num(t.strikeRate, 1)), sample: "balls per wicket" },
+    { key: "b", label: <Term id="bestFigures" />, value: mark(t, "best", figures(t.best)), sample: "wickets / runs, one innings" },
+    { key: "5", label: <Term id="fiveWickets">Five-wicket hauls</Term>, value: mark(t, "fiveWkts", int(t.fiveWkts)), sample: line(behind(t, "fourWkts", t.fourWkts, "four-wicket haul")) },
   ];
 }
 
@@ -125,15 +137,17 @@ const BOWL_COLUMNS: Column[] = [
 
 function battingCells(t: BattingTotal): string[] {
   return [
-    int(t.matches), int(t.innings), int(t.notOuts), int(t.runs), score(t.highest, t.highestNotOut), num(t.average),
-    int(t.balls), num(t.strikeRate), int(t.hundreds), int(t.fifties), int(t.fours), int(t.sixes),
+    int(t.matches), mark(t, "innings", int(t.innings)), mark(t, "notOuts", int(t.notOuts)), mark(t, "runs", int(t.runs)),
+    mark(t, "highest", score(t.highest, t.highestNotOut)), mark(t, "average", num(t.average)), mark(t, "balls", int(t.balls)), mark(t, "strikeRate", num(t.strikeRate)),
+    mark(t, "hundreds", int(t.hundreds)), mark(t, "fifties", int(t.fifties)), mark(t, "fours", int(t.fours)), mark(t, "sixes", int(t.sixes)),
   ];
 }
 
 function bowlingCells(t: BowlingTotal): string[] {
   return [
-    int(t.matches), int(t.innings), overs(t.balls), int(t.maidens), int(t.conceded), int(t.wickets), figures(t.best),
-    num(t.average), num(t.economy), num(t.strikeRate, 1), int(t.fourWkts), int(t.fiveWkts),
+    int(t.matches), mark(t, "innings", int(t.innings)), mark(t, "balls", overs(t.balls)), mark(t, "maidens", int(t.maidens)), mark(t, "conceded", int(t.conceded)),
+    mark(t, "wickets", int(t.wickets)), mark(t, "best", figures(t.best)), mark(t, "average", num(t.average)), mark(t, "economy", num(t.economy)),
+    mark(t, "strikeRate", num(t.strikeRate, 1)), mark(t, "fourWkts", int(t.fourWkts)), mark(t, "fiveWkts", int(t.fiveWkts)),
   ];
 }
 
@@ -239,7 +253,7 @@ function ColumnGuide({ disciplines }: { disciplines: Discipline[] }) {
       <p className="border-t border-line py-3 text-sm leading-relaxed text-muted">
         A format&apos;s batting record starts at {MIN_BALLS_FACED} balls faced, and its bowling record at {MIN_BALLS_BOWLED} balls bowled or {MIN_WICKETS} wickets. Smaller
         records are not kept, so they are not in the totals. Combined averages, strike rates and economy rates are worked out from the total runs, balls, dismissals
-        and wickets, not by averaging the formats.
+        and wickets, not by averaging the formats. A dagger ({DAGGER}) marks a figure that covers only the matches with ball-by-ball data.
       </p>
     </details>
   );
@@ -249,25 +263,27 @@ function ColumnGuide({ disciplines }: { disciplines: Discipline[] }) {
 
 function rates(careers: CareerRow[], d: Discipline): { title: string; unit: string; note: string; data: FormatRate[] }[] {
   const rows = careers.filter((c) => hasRecord(c, d));
-  const rate = (c: CareerRow, value: number | null, sample: string | null): FormatRate => ({ format: c.format, value, text: num(value), sample: sample ?? "" });
+  const rate = (c: CareerRow, t: Total, field: string, value: number | null, sample: string | null): FormatRate => ({
+    format: c.format, value, text: mark(t, field, num(value)), sample: sample ?? "",
+  });
   if (d === "batting") {
     const of = rows.map((c) => ({ c, t: battingTotal([c])! }));
     return [
-      { title: "Batting average", unit: "runs per dismissal", note: "runs per dismissal", data: of.map(({ c, t }) => rate(c, t.average, count(t.outs, "dismissal"))) },
-      { title: "Strike rate", unit: "runs per 100 balls", note: "runs per 100 balls", data: of.map(({ c, t }) => rate(c, t.strikeRate, count(t.balls, "ball"))) },
+      { title: "Batting average", unit: "runs per dismissal", note: "runs per dismissal", data: of.map(({ c, t }) => rate(c, t, "average", t.average, count(t.outs, "dismissal"))) },
+      { title: "Strike rate", unit: "runs per 100 balls", note: "runs per 100 balls", data: of.map(({ c, t }) => rate(c, t, "strikeRate", t.strikeRate, count(t.balls, "ball"))) },
     ];
   }
   const of = rows.map((c) => ({ c, t: bowlingTotal([c])! }));
   return [
-    { title: "Bowling average", unit: "runs per wicket", note: "runs per wicket, lower is better", data: of.map(({ c, t }) => rate(c, t.average, count(t.wickets, "wicket"))) },
-    { title: "Economy rate", unit: "runs per over", note: "runs per over, lower is better", data: of.map(({ c, t }) => rate(c, t.economy, count(t.balls, "ball"))) },
+    { title: "Bowling average", unit: "runs per wicket", note: "runs per wicket, lower is better", data: of.map(({ c, t }) => rate(c, t, "average", t.average, count(t.wickets, "wicket"))) },
+    { title: "Economy rate", unit: "runs per over", note: "runs per over, lower is better", data: of.map(({ c, t }) => rate(c, t, "economy", t.economy, count(t.balls, "ball"))) },
   ];
 }
 
 function RatesCard({ careers, d, tableId }: { careers: CareerRow[]; d: Discipline; tableId: string }) {
   const panels = rates(careers, d);
   const label = panels
-    .map((p) => `${p.title} by format (${p.note}): ${p.data.map((r) => `${FORMAT_LABEL[r.format]} ${r.text} from ${r.sample}`).join(", ")}.`)
+    .map((p) => `${p.title} by format (${p.note}): ${p.data.map((r) => `${FORMAT_LABEL[r.format]} ${r.text.replace(DAGGER, "")} from ${r.sample}${r.text.endsWith(DAGGER) ? " in ball-by-ball matches only" : ""}`).join(", ")}.`)
     .join(" ");
   return (
     <div className="card p-4 sm:p-5">
@@ -276,7 +292,7 @@ function RatesCard({ careers, d, tableId }: { careers: CareerRow[]; d: Disciplin
         {panels.map((p) => (
           <div key={p.title}>
             <p className="text-sm font-semibold">
-              {p.title} <span className="text-xs font-normal text-muted">{p.note}</span>
+              {p.title} <span className="text-xs font-normal text-muted">{p.data.some((r) => r.text.endsWith(DAGGER)) ? `${p.note}, ${DAGGER} ball-by-ball matches only` : p.note}</span>
             </p>
             <div className="mt-1" style={{ height: Math.max(100, 40 * p.data.length) }}>
               <RateByFormat data={p.data} unit={p.unit} />
@@ -298,7 +314,7 @@ async function YearsCard({ slug, d, careerSum }: { slug: string; d: Discipline; 
         <>
           {careerSum !== null && sum !== careerSum ? (
             <p className="mt-1 text-xs text-muted">
-              Yearly records add up to {int(sum)} of the {int(careerSum)} career {unit}.
+              These years add up to {int(sum)} of the {int(careerSum)} career {unit}: only matches with ball-by-ball data can be placed in a year.
             </p>
           ) : null}
           <div className="mt-3">
@@ -370,7 +386,9 @@ function DisciplineBlock({ d, prominent, careers, slug }: { d: Discipline; promi
   );
 }
 
-export function OverallCareer({ player, careers }: { player: PlayerHeader; careers: CareerRow[] }) {
+export function OverallCareer({ player, careers: own }: { player: PlayerHeader; careers: CareerRow[] }) {
+  const careers = withFullRecord(own, player.record, player.gender);
+  const cover = careerCover(own, player.record);
   const lead = leadDiscipline(player.role, careers);
   if (!lead) return null;
   const order: Discipline[] = lead === "batting" ? ["batting", "bowling"] : ["bowling", "batting"];
@@ -393,11 +411,12 @@ export function OverallCareer({ player, careers }: { player: PlayerHeader; caree
       title="Overall career"
       sub={
         <>
-          {intro} Only matches with ball-by-ball records are counted, so totals can be lower than official career records.
+          {intro}
           {total ? " Each format is played so differently that the per-format rows are the fairer comparison." : ""}
         </>
       }
     >
+      <CareerSource who={who} record={player.record} cover={cover} careers={own} gender={player.gender} />
       {disciplines.map((d) => (
         <DisciplineBlock key={d} d={d} prominent={d === lead || allRounder} careers={careers} slug={player.slug} />
       ))}

@@ -5,6 +5,7 @@
     python -m pipeline winprob   # fit and validate the win-probability models
     python -m pipeline replays   --all --genders male female
     python -m pipeline verify-replays   # every replay against the rest of data/out
+    python -m pipeline audit            # does every figure of the build add up?
     python -m pipeline fingerprint --out data/out/fingerprint.json
     python -m pipeline fixtures  --out fixtures/data-out
     python -m pipeline all       # fetch then build
@@ -12,14 +13,16 @@
 ``build`` is the one that matters: it streams the downloaded archives, fills the
 aggregates, runs the strengths/weaknesses analysis and writes data/out in the
 shape docs/ARCHITECTURE.md §1 describes. Nothing here scrapes. The network is
-used by ``fetch``, which downloads Cricsheet's archives, and by ``build
+used by ``fetch``, which downloads Cricsheet's archives, by ``build
 --photos``, which asks Wikidata and Wikimedia Commons for freely licensed
-player photos (optional: an outage means cached photos or none, never a failed
-build).
+player photos, and by ``build --records``, which reads career records from
+Wikipedia (both optional: an outage means cached answers or none, never a
+failed build).
 """
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
@@ -72,7 +75,8 @@ def cmd_build(args) -> int:
         build_dataset(Path(args.out), formats=tuple(args.formats), genders=tuple(args.genders),
                       styles_file=Path(args.styles_file) if args.styles_file else None,
                       limit_matches=args.limit_matches, pretty=args.pretty,
-                      photos=getattr(args, "photos", False))
+                      photos=getattr(args, "photos", False),
+                      records=getattr(args, "records", False))
     except FileNotFoundError as exc:
         log.error("%s", exc)
         return 1
@@ -125,6 +129,28 @@ def cmd_verify_replays(args) -> int:
     return 0
 
 
+def cmd_audit(args) -> int:
+    from .audit import audit_build, missing_records
+    root = Path(args.data)
+    try:
+        checks = audit_build(root)
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        players = len(json.loads((root / "players.json").read_text(encoding="utf-8"))["players"])
+    except FileNotFoundError as exc:
+        log.error("%s", exc)
+        return 1
+    for c in checks:
+        log.log(logging.INFO if c.passed else logging.ERROR, "audit: %s: %d checked, %d failed",
+                c.label, c.checked, c.failed)
+        for e in c.examples[:args.max_errors]:
+            where = " ".join(f"{k}={v}" for k, v in e.items() if k != "detail")
+            log.log(logging.INFO if c.passed else logging.ERROR, "audit:   %s (%s)", e["detail"], where)
+    gap = missing_records(manifest, players)
+    if gap:
+        log.error("audit: %s", gap)
+    return 0 if all(c.passed for c in checks) and not gap else 1
+
+
 def cmd_fingerprint(args) -> int:
     from .export import write_json
     from .fingerprint import fingerprint
@@ -142,7 +168,7 @@ def cmd_fingerprint(args) -> int:
 def cmd_fixtures(args) -> int:
     from .fixtures import build_fixtures
     try:
-        build_fixtures(Path(args.out))
+        build_fixtures(Path(args.out), records=args.records)
     except FileNotFoundError as exc:
         log.error("%s", exc)
         return 1
@@ -200,6 +226,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--photos", action="store_true",
                          help="add freely licensed player photos from Wikidata and Wikimedia "
                               "Commons (network; cached in .cache/photos; never fails the build)")
+    p_build.add_argument("--records", action="store_true",
+                         help="compare each player's figures with the career record on Wikipedia "
+                              "and add it (network; cached in .cache/records; never fails the build)")
     p_build.set_defaults(func=cmd_build)
 
     p_wp = sub.add_parser("winprob", help="fit and validate the win-probability models")
@@ -225,6 +254,13 @@ def build_parser() -> argparse.ArgumentParser:
                       help="how many mismatches to list (default: %(default)s)")
     p_vr.set_defaults(func=cmd_verify_replays)
 
+    p_au = sub.add_parser("audit", help="work every figure of the build out again and compare")
+    p_au.add_argument("--data", default=str(WEB_DATA_DIR),
+                      help="the build directory to check (default: %(default)s)")
+    p_au.add_argument("--max-errors", type=int, default=10, dest="max_errors",
+                      help="how many failures to list per check (default: %(default)s)")
+    p_au.set_defaults(func=cmd_audit)
+
     p_fp = sub.add_parser("fingerprint", help="fingerprint the downloaded archives")
     add_formats(p_fp, choices=tuple(FORMATS))
     p_fp.add_argument("--out", default=str(WEB_DATA_DIR / "fingerprint.json"))
@@ -232,6 +268,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_fx = sub.add_parser("fixtures", help="write the small deterministic fixture dataset")
     p_fx.add_argument("--out", default="fixtures/data-out")
+    p_fx.add_argument("--records", action="store_true",
+                      help="with career records from Wikipedia (network; cached)")
     p_fx.set_defaults(func=cmd_fixtures)
 
     p_all = sub.add_parser("all", help="fetch then build")

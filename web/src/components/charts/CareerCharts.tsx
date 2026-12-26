@@ -97,7 +97,7 @@ export function RateByFormat({ data, unit }: { data: FormatRate[]; unit: string 
   const still = useReducedMotion();
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart layout="vertical" data={data} margin={{ left: 0, right: 56, top: 0, bottom: 0 }} accessibilityLayer={false}>
+      <BarChart layout="vertical" data={data} margin={{ left: 0, right: 64, top: 0, bottom: 0 }} accessibilityLayer={false}>
         <XAxis type="number" hide domain={[0, "dataMax"]} />
         <YAxis type="category" dataKey="format" width={104} axisLine={false} tickLine={false} interval={0} tick={<RateTick data={data} />} />
         <Tooltip

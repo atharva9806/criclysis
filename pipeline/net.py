@@ -9,9 +9,10 @@ place to enforce the things that keep a scraper welcome:
 * on-disk caching so a re-run costs zero requests
 * exponential backoff that respects ``Retry-After``
 
-The one exception to the robots.txt check is :data:`ROBOTS_EXEMPT`: two
-documented Wikimedia APIs that the player-photo step (``pipeline/photos.py``)
-calls a handful of times per build.
+The one exception to the robots.txt check is :data:`ROBOTS_EXEMPT`: three
+documented Wikimedia APIs that the player-photo and career-record steps
+(``pipeline/photos.py``, ``pipeline/records.py``) call a few dozen times per
+build.
 """
 from __future__ import annotations
 
@@ -33,16 +34,17 @@ _last_request: dict[str, float] = {}
 
 #: Documented APIs, built for programmatic clients, that skip the robots.txt
 #: check. Wikimedia's robots.txt is aimed at crawlers of its pages and
-#: disallows paths such as ``/w/`` for every user-agent, while these two
+#: disallows paths such as ``/w/`` for every user-agent, while these three
 #: endpoints exist to be called by scripts (Wikimedia's API and User-Agent
 #: policies, which ``pipeline/photos.py`` follows: a descriptive User-Agent
-#: with a contact, serial requests, ``maxlag`` and few calls: one SPARQL query
-#: and about one Commons call per 50 photos). The match is exact on scheme,
+#: with a contact, serial requests, ``maxlag`` and few calls: a SPARQL query
+#: per step and about one API call per 50 photos or 50 articles). The match is exact on scheme,
 #: host and path: every other URL on these hosts, and every other host, is
 #: still checked against robots.txt.
 ROBOTS_EXEMPT = frozenset({
     ("https", "query.wikidata.org", "/sparql"),            # Wikidata Query Service
     ("https", "commons.wikimedia.org", "/w/api.php"),      # MediaWiki Action API
+    ("https", "en.wikipedia.org", "/w/api.php"),           # MediaWiki Action API
 })
 _robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
 

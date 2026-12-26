@@ -10,6 +10,10 @@ up to 24 claims, so 60 matches of every format came to almost 5 MB. Everything i
 real Cricsheet data, run through the same build as the full dataset;
 ``manifest.provenance.sources`` says it is a subset.
 
+With ``--records`` the players also carry their career records from Wikipedia
+(CC BY-SA 4.0; ``records.py``). A fixture holds a few of each player's
+matches, so nearly all of those records are fuller than its own figures.
+
 ``winprob.json`` is the full model, fitted on every match, because a model
 fitted on 60 matches would be useless to test against. The fixture also holds
 ``replays/1384439.wincurve.json``: ``[innings, ballIndex, p]`` after every
@@ -24,6 +28,7 @@ from pathlib import Path
 
 from . import corpus as corpus_mod
 from . import replay, winprob
+from .audit import audit_build
 from .build import archive_paths, build_dataset
 from .config import FORMATS
 from .enrich import resolve, split_maps
@@ -71,7 +76,8 @@ def select(archives: dict[str, Path] | None = None) -> dict[str, list[str]]:
     return chosen
 
 
-def build_fixtures(out_dir: Path, archives: dict[str, Path] | None = None) -> dict:
+def build_fixtures(out_dir: Path, archives: dict[str, Path] | None = None, *,
+                   records: bool = False) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = archive_paths(FORMATS, archives)
     corpus = corpus_mod.scan(archives=paths)
@@ -82,6 +88,7 @@ def build_fixtures(out_dir: Path, archives: dict[str, Path] | None = None) -> di
             f"{', '.join(m for ms in REQUIRED.values() for m in ms)}. "
             "winprob.json is fitted on every match.")
     summary = build_dataset(out_dir, archives=paths, only_ids=ids, corpus=corpus, sha="local",
+                            records=records,
                             extra_sources=[{"id": "fixture", "used": True, "note": note}])
 
     winprob.build(out_dir=out_dir, archives=paths, genders=("male",),
@@ -101,6 +108,7 @@ def build_fixtures(out_dir: Path, archives: dict[str, Path] | None = None) -> di
             (out_dir / "replays" / f"{mid}.wincurve.json").write_text(
                 json.dumps([list(row) for row in curve], separators=(",", ":")))
             break
+    audit_build(out_dir)
     size = sum(p.stat().st_size for p in out_dir.rglob("*") if p.is_file())
     log.info("fixtures: %s, %.2f MB in %s", summary, size / 1e6, out_dir)
     return {**summary, "bytes": size}

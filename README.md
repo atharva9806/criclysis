@@ -1,6 +1,6 @@
 # Criclysis
 
-**Cricket analytics for every men's and women's international team, built only
+**Cricket analytics for every men's and women's international team, built
 from open ball-by-ball data.**
 
 Criclysis turns [Cricsheet](https://cricsheet.org)'s public ball-by-ball
@@ -96,6 +96,9 @@ How the models work, and how well: [docs/WINPROB.md](docs/WINPROB.md).
   colours and country flags ([flag-icons](https://github.com/lipis/flag-icons),
   MIT), and a pink accent.
 - Player photos from Wikimedia Commons, each shown with its credit.
+- A [fact-check page](https://criclysis.vercel.app/fact-check): every total is
+  worked out twice at each refresh, and every career is compared with the
+  player's record on Wikipedia, which fills in the matches Cricsheet lacks.
 - Dark by default, with a light mode; the choice is remembered and doesn't
   flash on load.
 - A Men/Women switch kept in the URL (`?gender=women`), so a filtered view can

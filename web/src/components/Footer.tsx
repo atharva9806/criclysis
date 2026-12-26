@@ -17,6 +17,7 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
       ["/compare", "Compare players"],
       ["/strategy", "Strategy dossiers"],
       ["/method", "Method and data"],
+      ["/fact-check", "Fact check"],
     ],
   },
 ];
@@ -29,8 +30,8 @@ export function Footer() {
         <div className="max-w-md">
           <p className="font-display text-xl font-extrabold uppercase tracking-[0.04em]">Criclysis</p>
           <p className="mt-2 leading-relaxed text-muted">
-            International cricket analysis built only from Cricsheet&apos;s public ball-by-ball records. The data is refreshed from Cricsheet&apos;s public
-            files every 6 hours; there is no live-score feed.
+            International cricket analysis built from Cricsheet&apos;s public ball-by-ball records, with career totals checked against Wikipedia. Cricsheet&apos;s
+            public files are checked every 6 hours; there is no live-score feed.
           </p>
           <DataCredit className="mt-3" />
         </div>

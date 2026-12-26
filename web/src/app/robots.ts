@@ -10,7 +10,7 @@ import type { MetadataRoute } from "next";
  * Vercel then disabled the project for exceeding its usage limits.
  *
  * Search engines may crawl the canonical pages (home, team, player and match
- * pages, /live, /method). Blocked for every crawler:
+ * pages, /live, /method, /fact-check). Blocked for every crawler:
  * - query-string variants (sorting, filters, format and gender tabs, paging):
  *   they multiply into an unbounded URL space with no new content to index;
  * - /compare and /strategy, which take any pair of players or teams;

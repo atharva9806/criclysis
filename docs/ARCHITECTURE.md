@@ -139,6 +139,14 @@ type PlayerPhoto = {
   licenseUrl: string | null; // Commons "LicenseUrl"; null when there is none (public domain, usually)
 };
 
+// `record` on the player file (pipeline/records.py), only with `build --records`: each format's career
+// figures from the player's English Wikipedia article, with how they compare with ours
+// (DATA_SOURCES.md §4; the types are CareerRecord and RecordFigures in web/src/lib/contract/pipeline.ts).
+// The site lays them over career_stats for the statuses fuller, only and mixed (web/src/lib/career.ts).
+//
+// `manifest.quality` (pipeline/audit.py, `python -m pipeline audit`): the checks and their failures, official
+// matches held per formatKey, and every disagreement with Wikipedia. Shown on /fact-check.
+
 type FormatPayload = {
   format: Fmt; formatLabel: string;
   formatKey: FormatKey; gender: Gender;               // NEW
@@ -154,6 +162,8 @@ type FormatPayload = {
     byTypePhase: Rec<BatSplit>;            // key "<type>|<phase>", e.g. "lb|middle"
     byOpposition: Rec<BatSplit>; byCountry: Rec<BatSplit>;
     byVenue: Rec<BatSplit>;                // CHANGED: keyed by VenueKey
+    byGroundAssist?: Rec<BatSplit>;        // "pace" | "spin" | "even": the per-venue splits summed by ground rating (§1.10), then gated
+    byGroundScoring?: Rec<BatSplit>;       // "high" | "par" | "low"
     byHome: Rec<BatSplit>; byInningsNo: Rec<BatSplit>; byChase: Rec<BatSplit>; byPosition: Rec<BatSplit>;
     byYear: Rec<BatSplit>;
     dismissals: Rec<number>; dismissedByType: Rec<number>;
@@ -166,6 +176,10 @@ type FormatPayload = {
     overall: BowlSplit;
     milestones: { best: { wickets: number; runs: number } | null; fiveWickets: number; fourWickets: number };
     // CHANGED: exported only when balls >= thresholds.minBallsBowledSplit (90). byYear is not gated.
+    byHandPhase?: Rec<BowlSplit>;          // key "<hand>|<phase>", e.g. "left|new_ball"
+    byBatOrder?: Rec<BowlSplit>;           // position of the batter facing: "top" 1-3, "middle" 4-7, "tail" 8-11
+    byVenue?: Rec<BowlSplit>;              // keyed by VenueKey
+    byGroundAssist?: Rec<BowlSplit>; byGroundScoring?: Rec<BowlSplit>;     // as for batting
     byHand: Rec<BowlSplit>; byPhase: Rec<BowlSplit>; byOpposition: Rec<BowlSplit>; byCountry: Rec<BowlSplit>;
     byHome: Rec<BowlSplit>; byInningsNo: Rec<BowlSplit>; byYear: Rec<BowlSplit>;
     wicketKinds: Rec<number>;
@@ -196,8 +210,19 @@ type Cohorts = Partial<Record<FormatKey,          // CHANGED: was keyed by Fmt; 
 type Venues = { venues: Record<VenueKey, {         // CHANGED: keyed by VenueKey, not the raw name
   key: VenueKey; name: string; city: string; country: string;
   formats: Partial<Record<FormatKey, { matches: number; runsPerOver: number; ballsPerWicket: number | null;
-                                       firstInnings: { n: number; avg: number | null } }>>;   // firstInnings NEW
+                                       firstInnings: { n: number; avg: number | null };       // firstInnings NEW
+                                       ground?: GroundRating }>>;
 }> };
+
+// How a ground has played in one formatKey, from the balls bowled there; not a pitch report (§1.10).
+type GroundRating = {
+  pace: { balls: number; runs: number; wickets: number };    // runs charged and wickets credited to the bowler,
+  spin: { balls: number; runs: number; wickets: number };    // for bowlers whose type is known
+  assist: "pace" | "spin" | "even" | null;                   // null: below the sample gate, or not rated in this formatKey
+  scoring: "high" | "par" | "low" | null;
+  assistIndex: number | null;                                // shrunk ratios to the norm; null exactly when the label is
+  scoringIndex: number | null;                               // above 1: spin has done better than usual; more runs than usual
+};
 ```
 
 ### 1.6 `matches.json` (NEW)
@@ -269,7 +294,18 @@ type TeamFormat = {
   topBowlers: Array<{ playerId: PersonId; name: string; slug: string | null; innings: number; balls: number;
                       runsConceded: number; wickets: number; fiveWickets: number }>;                       // top 15
   recentMatchIds: MatchId[];                                                // last 10, newest first
+  // All-time, and again inside `recent`:
+  battingVsType?: TeamTypeRow[]; bowlingByType?: TeamTypeRow[];             // in manifest.bowlingTypes order
+  groundAssist?: Record<"pace" | "spin" | "even", Record5>;                 // matches at unrated grounds are left out
+  groundScoring?: Record<"high" | "par" | "low", Record5>;
+  firstInnings?: { scored: { n: number; avg: number | null };               // completed first innings, batting first ...
+                   conceded: { n: number; avg: number | null } };           // ... and bowling first
+  recent?: TeamRecent | null;                                               // null: no match in the window
 };
+type TeamSections = Pick<TeamFormat, "headToHead" | "venueType" | "batFirstChase" | "toss" | "phases" | "topBatters" | "topBowlers" |
+                                     "battingVsType" | "bowlingByType" | "groundAssist" | "groundScoring" | "firstInnings">;
+type TeamRecent = TeamSections & { months: number; from: string; to: string; record: Record5 };
+type TeamTypeRow = { type: string; innings: number; balls: number; runs: number; wickets: number; dots: number; fours: number; sixes: number };
 type PhaseRow = { phase: string; label: string; innings: number; balls: number; runs: number;
                   wickets: number; dots: number; fours: number; sixes: number };
 ```
@@ -381,6 +417,37 @@ Examples (indexes illustrative):
   - Legal balls; runs include extras.
   - Wickets exclude retired hurt and retired not out.
   - Phases come from `config.PHASES`.
+- **Batting splits** come in two kinds.
+  - About the match (`byOpposition`, `byCountry`, `byVenue`, `byGroundAssist`, `byGroundScoring`, `byHome`, `byInningsNo`, `byChase`, `byYear`, `byPosition`): every dismissal counts, as in `overall`.
+  - About the ball faced (`byType`, `byFamily`, `byPhase`, `byEntry`, `byTypePhase`, `vsBowler`): only dismissals while facing count. A run-out at the other end is in none of them, so their averages run slightly above the career average. Claims compare each kind with a career figure counted the same way.
+- **Bowling-type rows.**
+  - Only balls from bowlers whose type is known, and wickets credited to the bowler.
+  - Batting (`battingVsType`): balls faced and the batter's runs. Bowling (`bowlingByType`): legal balls and the runs charged to the bowler.
+- **Recent window (`TeamFormat.recent`).**
+  - `to` is the newest start date in the whole build, `from` the same day `config.TEAM_RECENT_MONTHS` (24) months earlier; both days count. The clock is never read, so the same archives give the same file.
+  - A match belongs by its start date. Every section is worked out again from those matches alone.
+- **Ground ratings** (`pipeline/grounds.py`), per ground and formatKey.
+  - Cricsheet records nothing about pitches. These are ratings of results, and the site must say so wherever they appear.
+  - `assistIndex`: (pace average / spin average) at the ground, over the same ratio at the typical ground (the geometric mean of the grounds' ratios, weighted by sample). Not adjusted for who bowled.
+  - `scoringIndex`: runs scored there, over the runs the same teams would usually make from as many balls in those years, over the same figure at the typical ground. Usual runs per ball are a rate for the year (with one year either side) times a factor for the batting side, the bowling side and the ground, fitted together. By years alone, 40 of the 50 rated men's T20I grounds that mostly host full members came out high-scoring, only because most T20Is are now between weaker sides; allowing for the teams, 13 do.
+  - Both are shrunk towards 1 on the log scale: `ratio ** (n / (n + k))`. The label takes a side at `cut` or above, or at `1/cut` or below. The assist sample `n` is `Wp·Ws/(Wp+Ws)`, from the pace and spin wickets, so 20 is 40 of each; the scoring sample is matches.
+  - A formatKey is rated only where labels made from half of each ground's matches hold up in the other half. "Later" columns: labels from each ground's earlier matches, checked on its later ones. *Right side* counts the labelled grounds whose later figure fell on the labelled side of the norm; *gap* is the later figure at grounds labelled spin (high) over that at grounds labelled pace (low); *p* is how often shuffled grounds gave a gap as large (1,000 shuffles). "Halves" is the same over 40 random halvings.
+
+    | formatKey, index | k | gate | cut | Later: right side | Later: gap | Later: p | Halves: right side | Halves: p | Labels, all matches |
+    |---|---|---|---|---|---|---|---|---|---|
+    | test-m assist | 75 | 20 | 1.07 | 22 of 27 | 1.44 | <0.001 | 83% | <0.001 | 21 spin, 27 even, 20 pace |
+    | odi-m assist | 110 | 20 | 1.07 | 7 of 10 | 1.46 | 0.009 | 70% | 0.002 | 7 spin, 85 even, 9 pace |
+    | t20i-m assist | 110 | 20 | 1.07 | 8 of 11 | 1.20 | 0.125 | 71% | 0.002 | 18 spin, 99 even, 15 pace |
+    | odi-m scoring | 20 | 8 | 1.04 | 7 of 8 | 1.10 | 0.031 | 92% | <0.001 | 9 high, 80 par, 10 low |
+    | t20i-m scoring | 4 | 8 | 1.04 | 40 of 46 | 1.16 | <0.001 | 88% | <0.001 | 37 high, 66 par, 36 low |
+    | t20i-w scoring | 4 | 8 | 1.04 | 16 of 24 | 1.09 | 0.008 | 88% | <0.001 | 30 high, 40 par, 25 low |
+    | *Tried, not rated:* test-m scoring (runs per wicket) | 25 | 8 | 1.04 | 3 of 8 | 1.03 | 0.386 | 64% | 0.028 | none given |
+    | *Tried, not rated:* t20i-w assist | 110 | 20 | 1.07 | 2 of 5 | 1.09 | 0.333 | 69% | 0.060 | none given |
+    | *Not rated:* odi-w and test-w, both indexes | | | | too few to test | | | | | none given |
+
+  - Full corpus of 10,177 matches to 21 December 2026. The constants were chosen with these figures in view, so the table is a consistency check, not a test on untouched data. Men's T20I assist is the weakest rating kept: its halves agree, but 11 grounds are too few for the later check to rule out chance.
+  - To repeat it: `python scripts/analysis/ground_ratings.py dump --out innings.csv`, then `... report innings.csv` (needs the archives).
+- **Claims about grounds** are made only for grounds that take a side: none about "even" or "par".
 - **VenueKey.**
   - The ground name before the first comma.
   - When that name occurs in more than one normalised city, `|<city>` is appended.
@@ -407,6 +474,7 @@ players                                    PK id
   role text | batting_hand text | bowling_type text | cricinfo_id text | born text
   debut date | last_played date | sample_balls int NOT NULL
   photo_thumb_url, photo_page_url, photo_author, photo_license, photo_license_url text NULL   -- §1.4 PlayerPhoto; migration 0001
+  record jsonb NULL                                    -- §1.4 career record from Wikipedia; migration 0002
   overall_rating real NULL | form_index real NULL      -- reserved, unpopulated; never rendered
   content_hash text NOT NULL | updated_at timestamptz NOT NULL default now()
   idx (gender, last_played)
@@ -436,8 +504,8 @@ splits         -- no PK; replaced per (player_id, format_key)
   player_id | format_key | discipline | dimension text | subject text | label text NULL (names for vsBowler/vsBatter)
   balls int NOT NULL | runs int NOT NULL | outs int NULL | wickets int NULL | dots int | fours int | sixes int | innings smallint NULL
   idx (player_id, format_key)
-  dimension: batting type|family|phase|entry|typePhase|opposition|country|venue|home|inningsNo|chase|position|vsBowler
-             bowling hand|phase|opposition|country|home|inningsNo|vsBatter      (overall -> career_stats, byYear -> yearly_stats)
+  dimension: batting type|family|phase|entry|typePhase|opposition|country|venue|groundAssist|groundScoring|home|inningsNo|chase|position|vsBowler
+             bowling hand|handPhase|batOrder|phase|opposition|country|venue|groundAssist|groundScoring|home|inningsNo|vsBatter      (overall -> career_stats, byYear -> yearly_stats)
   derived values (avg, sr, econ, dot%, boundary%) are computed in web/src/lib/metrics.ts, not stored
 
 traits                                      idx (player_id, format_key)
@@ -526,16 +594,18 @@ The step numbers below are the ones the comments in `refresh.yml` cite. Steps 4 
 1. **Triggers:** `schedule: "23 */6 * * *"` (UTC; daily `"23 4 * * *"` until 25 Dec 2026) plus `workflow_dispatch` with inputs `force` (bool, default false) and `import` (bool, default true). Scheduled runs import and never force. Concurrency group `refresh`, no cancelling. Timeout 90 minutes.
    - **Plan.** `scripts/ci/refresh-plan.sh` runs first. It decides which steps may run (`fingerprint`, `build_mode`, `winprob`, `replays`, `golden`, `migrate`, `check_fingerprint`, `import`, `revalidate`, `node`) and writes a table of reasons to the run summary. `build_mode` is `genders` now that `build --genders` exists, so the legacy single-gender build steps in the workflow are switched off.
    - **Early web steps.** `npm ci`, then `npm run db:migrate` (idempotent). Migrate runs on every run that may import, even when the archives turn out to be unchanged; it is skipped when `import=false` or the `DATABASE_URL` secret is missing.
-2. `python -m pipeline fetch --refresh --no-mirror --formats test odi t20i` fetches from cricsheet.org. The mirror has no women's data, no Afghanistan matches, and stops at 2026-06-28 (R2).
+2. `python -m pipeline fetch --refresh --no-mirror --formats test odi t20i` fetches from cricsheet.org. The mirror has no women's data and stops at 2026-06-28 (R2).
 3. `python -m pipeline fingerprint --out data/out/fingerprint.json`.
 4. `npm run check-fingerprint -- ../data/out/fingerprint.json` compares against the latest complete `dataset_meta.source_fingerprint` and prints `changed` or `unchanged`. If unchanged, steps 5 to 8 are skipped and the run ends successfully with an "Unchanged, skipped" notice. The check is skipped (so everything is rebuilt) when `force=true`, when `import=false`, or when `DATABASE_URL` is missing.
 5. Build, then check the replays in Python:
-   - `python -m pipeline build --genders male female --photos`. `--photos` adds player photos (§1.4, `DATA_SOURCES.md` §3) with one Wikidata query and about one Commons call per 50 photos. The answers are cached in `.cache/photos/photos.json` for six days; `actions/cache` keeps that directory under the key `player-photos-v<cache version>-<ISO week>` (restore-keys `player-photos-v<cache version>-`), restored before the build and saved after it, both allowed to fail. The first run of a week starts from the newest earlier cache, refreshes it and saves it; later runs that week reuse it and make no requests. An outage means cached photos or none, never a failed build. The build log has two summary lines, copied to the run summary, and any Wikidata or Commons failure also becomes a warning:
+   - `python -m pipeline build --genders male female --photos --records`. `--photos` adds player photos (§1.4, `DATA_SOURCES.md` §3) with one Wikidata query and about one Commons call per 50 photos. The answers are cached in `.cache/photos/photos.json` for six days; `actions/cache` keeps that directory under the key `player-photos-v<cache version>-<ISO week>` (restore-keys `player-photos-v<cache version>-`), restored before the build and saved after it, both allowed to fail. The first run of a week starts from the newest earlier cache, refreshes it and saves it; later runs that week reuse it and make no requests. An outage means cached photos or none, never a failed build. The build log has two summary lines, copied to the run summary, and any Wikidata or Commons failure also becomes a warning:
      - `photos: N players with a cricinfo id, M matched on Wikidata, I with an image, K accepted (licences: CC BY-SA 4.0 n, …), J rejected (GFDL n, file missing on Commons n [File:…; up to 3 examples], …)[, U without Commons metadata]`. Reasons other than a licence (file missing, invalid title, no thumbnail, no licence given) name up to 3 example files. Commons calls count every request, including the repeats for files answered without a thumbnail.
      - `photos: wikidata <queried, n ESPNcricinfo ids | cached from <date> | unavailable (…)>; commons C calls (F failed), X files fetched, Y from the cache[ (Z older than 6 days)][; skipped: …]`
+     - `--records` adds the career records (`DATA_SOURCES.md` §4) with one Wikidata query and one Wikipedia call per 50 articles. The answers are cached in `.cache/records/records.json`: 20 hours for players active in the last 120 days, six days for the rest. `actions/cache` keeps the directory under `career-records-v<cache version>-<date>`, with restore-keys as for the photos. Its `records:` lines go to the run summary.
    - `python -m pipeline winprob --genders male female`
    - `python -m pipeline replays --all --genders male female`
    - `python -m pipeline verify-replays --data data/out` checks every replay against the rest of the build (§1.9): innings totals, wickets, legal balls and penalty runs against `matches.json`, bowler figures against the player files, and team top bowlers against the replays summed. It lists the first mismatches and fails the run.
+   - `python -m pipeline audit --data data/out` is the fact check (`DATA_SOURCES.md` §5): it works every total out again, stops the run on one wrong sum, and writes the outcome to `manifest.json`.
    - `scripts/ci/volume_summary.py` writes the build's size to the run summary (it always runs once a build was attempted).
 6. Check the TypeScript side against the new build:
    - `WINPROB_FILE=../data/out/winprob.json npm run test:golden` checks the TypeScript port against all four models. This is the only place the women's models are checked.
@@ -897,9 +967,10 @@ Branches: `feat/pipeline-v2`, `feat/db-importer`, `feat/replay-engine`, `ci/refr
 | **Men's total** | | | **≈ 87 MB** |
 
 **Totals.**
-- Men's: about 87 MB, or about 91 MB with the missing Afghanistan matches (+~5%, unverified).
+- Men's: about 87 MB. Cricsheet withholds Afghanistan men's matches (`DATA_SOURCES.md` §1), so none are counted.
 - Assumption, as given: women's adds 35 to 50% of men's volume.
 - Data total: about 123 to 137 MB. With Postgres and Neon fixed overhead (catalogs; estimated at 10 to 30 MB, unverified): **≈ 135 to 170 MB**.
+- Ground ratings, the new splits and claims, and the teams' recent window add about 8 MB. That is worked out from the full build of 26 Dec 2026: 54,658 more split rows and 3,455 more claims at the row sizes measured on a 143-player import (105 and 428 bytes, indexes included), plus 1.2 MB measured for teams and venues.
 - A naive port (every exported row, derived columns stored, venue text kept in innings) would be about 115 MB for men's, or about 175 to 210 MB in total.
 
 **Peak headroom on the 0.5 GB (about 512 MB) cap.**
@@ -933,7 +1004,7 @@ Branches: `feat/pipeline-v2`, `feat/db-importer`, `feat/replay-engine`, `ci/refr
    - Mitigation: A2 and its tests.
 2. **R2: the source mirror (verified).**
    - The mirror has no women's archives (404 for `*_female_json.zip`).
-   - It has **no Afghanistan matches in any format**.
+   - It has no Afghanistan matches, and neither does cricsheet.org, which withholds them (`DATA_SOURCES.md` §1).
    - Its latest match is 2026-06-28.
    - cricsheet.org is blocked from this sandbox.
    - Mitigation: production builds only from cricsheet.org in Actions (`--no-mirror`); fixtures are labelled men's-only.

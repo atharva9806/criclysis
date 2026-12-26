@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
+from .grounds import new_ground, rate_grounds
+from .styles import family
+
 CITY_COUNTRY: dict[str, str] = {
     # India
     "Mumbai": "India", "Delhi": "India", "Kolkata": "India", "Chennai": "India",
@@ -324,9 +327,14 @@ class VenueBook:
         self.index = index
         self.stats: dict[str, dict[str, dict]] = {}
         self.countries: dict[str, Counter] = defaultdict(Counter)
+        # formatKey -> VenueKey -> the sums a ground is rated from (grounds.py)
+        self.grounds: dict[str, dict[str, dict]] = defaultdict(dict)
+        self._ratings: dict[str, dict[str, dict]] | None = None
 
-    def add(self, row: dict) -> None:
-        """Add one matches.json row."""
+    def add(self, row: dict, bowling: dict[str, list] | None = None) -> None:
+        """Add one matches.json row. ``bowling`` maps bowling types to the
+        match's [innings, balls, runs, wickets, ...] by bowlers of that type
+        (``teams.MatchFigures.bowling_totals``)."""
         from .matches import first_innings_total
 
         key = row["venueKey"]
@@ -345,6 +353,31 @@ class VenueBook:
             s["firstRuns"] += total
         if row["country"]:
             self.countries[key][row["country"]] += 1
+        self._add_ground(row, bowling or {})
+
+    def _add_ground(self, row: dict, bowling: dict[str, list]) -> None:
+        ground = self.grounds[row["formatKey"]].get(row["venueKey"])
+        if ground is None:
+            ground = self.grounds[row["formatKey"]][row["venueKey"]] = new_ground()
+        ground["matches"] += 1
+        year = ground["years"][row["startDate"][:4]]
+        for inn in row["innings"]:
+            year[0] += inn["runs"] - inn["penaltyRuns"]
+            year[1] += inn["balls"]
+            year[2] += inn["wickets"]
+        for bowling_type, (_innings, balls, runs, wickets, *_rest) in bowling.items():
+            fam = ground[family(bowling_type)]
+            fam["balls"] += balls
+            fam["runs"] += runs
+            fam["wickets"] += wickets
+
+    def ratings(self) -> dict[str, dict[str, dict]]:
+        """formatKey -> VenueKey -> GroundRating. Call once every match is in:
+        a ground is rated against the whole build."""
+        if self._ratings is None:
+            self._ratings = {fk: rate_grounds(fk.partition("-")[0], grounds)
+                             for fk, grounds in self.grounds.items()}
+        return self._ratings
 
     def first_innings(self, key: str, fk: str) -> dict:
         s = self.stats.get(key, {}).get(fk)
@@ -358,6 +391,7 @@ class VenueBook:
 
     def to_json(self, format_keys: list[str]) -> dict:
         order = {fk: i for i, fk in enumerate(format_keys)}
+        ratings = self.ratings()
         venues = {}
         for key in sorted(self.stats):
             formats = {}
@@ -369,6 +403,7 @@ class VenueBook:
                     "runsPerOver": round(6.0 * s["runs"] / balls, 2) if balls else 0.0,
                     "ballsPerWicket": round(balls / s["wickets"], 1) if s["wickets"] else None,
                     "firstInnings": self.first_innings(key, fk),
+                    "ground": ratings[fk][key],
                 }
             venues[key] = {"key": key, "name": canonical_venue(key.partition("|")[0]),
                            "city": self.index.city(key), "country": self.country(key),

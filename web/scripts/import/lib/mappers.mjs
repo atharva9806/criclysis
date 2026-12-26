@@ -72,6 +72,8 @@ const BAT_DIMS = [
   ["opposition", "byOpposition"],
   ["country", "byCountry"],
   ["venue", "byVenue"],
+  ["groundAssist", "byGroundAssist"],
+  ["groundScoring", "byGroundScoring"],
   ["home", "byHome"],
   ["inningsNo", "byInningsNo"],
   ["chase", "byChase"],
@@ -80,9 +82,14 @@ const BAT_DIMS = [
 ];
 const BOWL_DIMS = [
   ["hand", "byHand"],
+  ["handPhase", "byHandPhase"],
+  ["batOrder", "byBatOrder"],
   ["phase", "byPhase"],
   ["opposition", "byOpposition"],
   ["country", "byCountry"],
+  ["venue", "byVenue"],
+  ["groundAssist", "byGroundAssist"],
+  ["groundScoring", "byGroundScoring"],
   ["home", "byHome"],
   ["inningsNo", "byInningsNo"],
   ["vsBatter", "vsBatter"],

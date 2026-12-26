@@ -43,6 +43,13 @@ ENTRY_LABELS = {"new": "New at the crease (first 15 balls)",
 HOME_LABELS = {"home": "At home", "away": "Away from home"}
 CHASE_LABELS = {"chasing": "Chasing", "setting": "Batting first"}
 HAND_LABELS = {"right": "Right-handed batters", "left": "Left-handed batters"}
+# The same words as splitLabel in web/src/lib/format.ts.
+ORDER_LABELS = {"top": "Top order (1-3)", "middle": "Middle order (4-7)",
+                "tail": "Lower order (8-11)"}
+ASSIST_LABELS = {"pace": "Pace-friendly grounds", "spin": "Spin-friendly grounds",
+                 "even": "Grounds that favour neither"}
+SCORING_LABELS = {"high": "High-scoring grounds", "par": "Average-scoring grounds",
+                  "low": "Low-scoring grounds"}
 
 
 @dataclass
@@ -143,6 +150,14 @@ def batting_dimensions(fmt: str) -> list[Dimension]:
         Dimension("opposition", "Opposition", "bat_by_opposition", "batting",
                   "average", "average", True, None,
                   T.min_balls_split, T.min_balls_claim),
+        Dimension("ground_assist", "Pace or spin at the ground", "bat_by_ground_assist",
+                  "batting", "average", "average", True,
+                  lambda k: ASSIST_LABELS.get(k, k),
+                  T.min_balls_split, T.min_balls_claim),
+        Dimension("ground_scoring", "Scoring at the ground", "bat_by_ground_scoring",
+                  "batting", "average", "average", True,
+                  lambda k: SCORING_LABELS.get(k, k),
+                  T.min_balls_split, T.min_balls_claim),
     ]
 
 
@@ -168,6 +183,17 @@ def bowling_dimensions(fmt: str) -> list[Dimension]:
                   T.min_balls_bowled_split, T.min_balls_bowled_claim),
         Dimension("opposition", "Opposition", "bowl_by_opposition", "bowling",
                   "average", "average", False, None,
+                  T.min_balls_bowled_split, T.min_balls_bowled_claim),
+        Dimension("ground_assist", "Pace or spin at the ground", "bowl_by_ground_assist",
+                  "bowling", "average", "average", False,
+                  lambda k: ASSIST_LABELS.get(k, k),
+                  T.min_balls_bowled_split, T.min_balls_bowled_claim),
+        Dimension("ground_scoring", "Scoring at the ground", "bowl_by_ground_scoring",
+                  "bowling", "economy", "economy", False,
+                  lambda k: SCORING_LABELS.get(k, k),
+                  T.min_balls_bowled_split, T.min_balls_bowled_claim),
+        Dimension("bat_order", "Batting order", "bowl_by_bat_order", "bowling",
+                  "average", "average", False, lambda k: ORDER_LABELS.get(k, k),
                   T.min_balls_bowled_split, T.min_balls_bowled_claim),
     ]
 

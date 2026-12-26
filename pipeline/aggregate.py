@@ -229,7 +229,7 @@ class Aggregator:
             bowler = self.player(d.bowler_id, d.bowler)
             bowler.teams.add(d.bowling_team)
             bowler.add_bowling_ball(d, batter_hand=batter_hand, home=bowl_home,
-                                    year=year, wicket=wicket_credited)
+                                    year=year, wicket=wicket_credited, position=position)
             binn = bowl_innings.get(bowl_key)
             if binn is None:
                 binn = BowlingInnings(
@@ -250,6 +250,12 @@ class Aggregator:
         for pid, record in self.players.items():
             record.name = self.name_of(pid) if pid in self.names else record.name
             record.teams |= self.team_of.get(pid, set())
+
+    def add_ground_splits(self, ratings: dict[str, dict]) -> None:
+        """Split every player by how the grounds have played. ``ratings`` maps
+        VenueKeys to GroundRatings (grounds.py), which need the whole build."""
+        for record in self.players.values():
+            record.add_ground_splits(ratings)
 
     def summary(self) -> dict:
         return {

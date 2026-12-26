@@ -4,10 +4,13 @@ One pass over the ball-by-ball stream fills every dimension we display:
 
 batting   overall, vs bowling type, vs pace/spin, by phase, by opposition,
           by venue country, home/away, by innings number, chasing vs setting,
-          by calendar year, by batting position, by dismissal kind, and a
-          head-to-head record against individual bowlers
-bowling   overall, vs batter hand, by phase, by opposition, by venue country,
-          by calendar year, dismissal kinds induced, head-to-head vs batters
+          by calendar year, by batting position, by dismissal kind, by ground
+          and how the ground has played, and a head-to-head record against
+          individual bowlers
+bowling   overall, vs batter hand (and hand by phase), by the position of the
+          batter facing, by phase, by opposition, by venue country, by
+          calendar year, by ground and how the ground has played, dismissal
+          kinds induced, head-to-head vs batters
 
 Plus an innings-by-innings log, which is what the career-progression chart and
 the rolling-form line are drawn from.
@@ -21,6 +24,11 @@ from ..config import THRESHOLDS
 from .base import BatSplit, BowlSplit, dict_of_splits
 
 MIN_HEAD_TO_HEAD_BALLS = 24
+
+
+def bat_order(position: int) -> str:
+    """Where in the order a batting position is: 1-3, 4-7, 8 and below."""
+    return "top" if position <= 3 else "middle" if position <= 7 else "tail"
 
 
 def _bat() -> defaultdict[str, BatSplit]:
@@ -114,6 +122,9 @@ class PlayerFormat:
     bat_by_year: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_position: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_entry: defaultdict[str, BatSplit] = field(default_factory=_bat)
+    # Summed from bat_by_venue once the grounds are rated (add_ground_splits).
+    bat_by_ground_assist: defaultdict[str, BatSplit] = field(default_factory=_bat)
+    bat_by_ground_scoring: defaultdict[str, BatSplit] = field(default_factory=_bat)
     # Keyed "<bowling type>|<phase>". This is what makes a phase plan genuinely
     # phase-specific rather than a global ranking filtered by convention.
     bat_by_type_phase: defaultdict[str, BatSplit] = field(default_factory=_bat)
@@ -127,6 +138,12 @@ class PlayerFormat:
     bowl_overall: BowlSplit = field(default_factory=BowlSplit)
     bowl_by_hand: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     bowl_by_phase: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
+    # Keyed "<batter's hand>|<phase>".
+    bowl_by_hand_phase: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
+    bowl_by_bat_order: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
+    bowl_by_venue: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
+    bowl_by_ground_assist: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
+    bowl_by_ground_scoring: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     bowl_by_opposition: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     bowl_by_country: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     bowl_by_home: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
@@ -199,7 +216,7 @@ class PlayerFormat:
     # Bowling
     # ------------------------------------------------------------------
     def add_bowling_ball(self, d, *, batter_hand: str, home: str,
-                         year: str, wicket: bool) -> None:
+                         year: str, wicket: bool, position: int = 0) -> None:
         # A bowler is charged with everything except byes and leg byes.
         conceded = d.runs_batter + d.wides + d.noballs
         legal = d.is_legal
@@ -211,7 +228,12 @@ class PlayerFormat:
         self.bowl_overall.add(*args)
         if batter_hand:
             self.bowl_by_hand[batter_hand].add(*args)
+            self.bowl_by_hand_phase[f"{batter_hand}|{d.phase}"].add(*args)
         self.bowl_by_phase[d.phase].add(*args)
+        if position:
+            self.bowl_by_bat_order[bat_order(position)].add(*args)
+        if d.venue_key:
+            self.bowl_by_venue[d.venue_key].add(*args)
         if d.batting_team:
             self.bowl_by_opposition[d.batting_team].add(*args)
         if d.country:
@@ -229,6 +251,26 @@ class PlayerFormat:
     def add_bowling_innings(self, inn: BowlingInnings) -> None:
         self.bowl_innings.append(inn)
         self.bowl_overall.innings += 1
+
+    # ------------------------------------------------------------------
+    def add_ground_splits(self, ratings: dict[str, dict]) -> None:
+        """Group the per-ground splits by how each ground has played.
+
+        ``ratings`` maps VenueKeys to GroundRatings for this formatKey. Balls
+        at a ground without a label are left out rather than called "even".
+        """
+        for by_venue, by_assist, by_scoring in (
+            (self.bat_by_venue, self.bat_by_ground_assist, self.bat_by_ground_scoring),
+            (self.bowl_by_venue, self.bowl_by_ground_assist, self.bowl_by_ground_scoring),
+        ):
+            for key, split in by_venue.items():
+                rating = ratings.get(key)
+                if rating is None:
+                    continue
+                if rating["assist"]:
+                    by_assist[rating["assist"]].merge(split)
+                if rating["scoring"]:
+                    by_scoring[rating["scoring"]].merge(split)
 
     # ------------------------------------------------------------------
     def has_batting(self) -> bool:

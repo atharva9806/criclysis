@@ -143,6 +143,10 @@ class Thresholds:
 
 THRESHOLDS = Thresholds()
 
+#: A team's recent figures cover this many months up to the newest match in
+#: the whole build (teams.py). Counted from the data, never from today's date.
+TEAM_RECENT_MONTHS = 24
+
 # ---------------------------------------------------------------------------
 # Networking
 # ---------------------------------------------------------------------------

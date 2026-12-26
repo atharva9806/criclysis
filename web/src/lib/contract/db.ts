@@ -372,6 +372,8 @@ export type PlayerDossier = {
   bowling: { strengths: TraitRow[]; weaknesses: TraitRow[]; splits: SplitsByDimension } | null;
   /** The grounds named in the `venue` splits: where they are, and how they have played when the build rates grounds. */
   grounds: Record<VenueKey, { city: string | null; country: string | null; assist: GroundAssist | null; scoring: GroundScoring | null }>;
+  /** Whether this build rates any ground in this format: results don't tell enough in every format. */
+  rated: { assist: boolean; scoring: boolean };
 };
 
 /** Splits by dimension ("type", "phase", "country", ...), most balls first. A dimension this build doesn't have is missing. */

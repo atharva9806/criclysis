@@ -19,6 +19,16 @@ async function loadGrounds(keys: string[], fk: FormatKey): Promise<PlayerDossier
   return Object.fromEntries(rows.map((r) => [r.key, { city: r.city, country: r.country, assist: r.rating?.assist ?? null, scoring: r.rating?.scoring ?? null }]));
 }
 
+const NOT_RATED: PlayerDossier["rated"] = { assist: false, scoring: false };
+
+/** The formats this build rates grounds in, over every venue. */
+const getRatedFormats = cached("ratedFormats", async (): Promise<Partial<Record<FormatKey, PlayerDossier["rated"]>>> => {
+  const { rows } = await db.execute<{ key: FormatKey; assist: boolean; scoring: boolean }>(sql`
+    select f.key, bool_or(f.value -> 'ground' ->> 'assist' is not null) as assist, bool_or(f.value -> 'ground' ->> 'scoring' is not null) as scoring
+    from ${venues}, jsonb_each(${venues.formats}) f group by f.key`);
+  return Object.fromEntries(rows.map(({ key, assist, scoring }) => [key, { assist, scoring }]));
+});
+
 /**
  * A scouting dossier built only from stored evidence: the player's claims
  * (each with its value, baseline and balls) and their gated splits.
@@ -33,7 +43,7 @@ async function loadPlayerDossier(slug: string, fmt?: Fmt): Promise<PlayerDossier
     .from(splits)
     .where(and(eq(splits.playerId, p.id), eq(splits.formatKey, fk), inArray(splits.dimension, DIMENSIONS)));
   const all = rows.map(toSplitRow).sort((a, b) => b.balls - a.balls);
-  const grounds = await loadGrounds([...new Set(all.filter((x) => x.dimension === "venue").map((x) => x.subject))], fk);
+  const [grounds, rated] = await Promise.all([loadGrounds([...new Set(all.filter((x) => x.dimension === "venue").map((x) => x.subject))], fk), getRatedFormats()]);
   const career = s.careers.find((c) => c.formatKey === fk) ?? null;
   const claims = (ts: TraitRow[], d: "batting" | "bowling") => ts.filter((t) => t.discipline === d);
   const by = (d: "batting" | "bowling") => {
@@ -48,8 +58,9 @@ async function loadPlayerDossier(slug: string, fmt?: Fmt): Promise<PlayerDossier
     batting: (career?.balls ?? 0) > 0 ? { attack: claims(s.weaknesses, "batting"), avoid: claims(s.strengths, "batting"), splits: by("batting") } : null,
     bowling: (career?.bowlBalls ?? 0) > 0 ? { strengths: claims(s.strengths, "bowling"), weaknesses: claims(s.weaknesses, "bowling"), splits: by("bowling") } : null,
     grounds,
+    rated: rated[fk] ?? NOT_RATED,
   };
 }
 
 // The key changes with the dossier's shape: hosted caches outlive a deployment.
-export const buildPlayerDossier = cached("buildPlayerDossier.2", loadPlayerDossier);
+export const buildPlayerDossier = cached("buildPlayerDossier.3", loadPlayerDossier);

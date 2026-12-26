@@ -128,10 +128,10 @@ function Side({ side, name, title, inFormat }: { side: PlanSide; name: string; t
         spots={side.weakSpots}
         name={name}
         discipline={side.discipline}
-        sub={`The plan in brief, from ${side.overall.balls.toLocaleString("en-GB")} balls ${bat ? "faced" : "bowled"} ${inFormat}. Each card sets the weak spot against ${possessive(name)} overall figure and the strongest situation.`}
+        sub={`The plan in brief, from ${side.overall.balls.toLocaleString("en-GB")} balls ${bat ? "faced" : "bowled"} ${inFormat}.${side.weakSpots.some((s) => s.weakest || s.strongest) ? ` Each card sets the weak spot against ${possessive(name)} overall figure and the strongest situation.` : ""}`}
       />
-      <PlayerBreakdown side={side} name={name} />
-      {side.map ? <ThreatMap map={side.map} name={name} discipline={side.discipline} /> : null}
+      <PlayerBreakdown side={side} name={name} inFormat={inFormat} />
+      {side.map ? <ThreatMap map={side.map} name={name} discipline={side.discipline} gate={side.gate} /> : null}
       <section aria-labelledby={`${side.discipline}-plan`} className="mt-12 first:mt-8">
         <h2 id={`${side.discipline}-plan`} className="section-title">
           {title}
@@ -153,10 +153,16 @@ function Side({ side, name, title, inFormat }: { side: PlanSide; name: string; t
             ))}
           </div>
         ) : null}
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <ClaimCard key={`attack-${group}`} claims={side.attack.filter(inGroup)} all={side.attack.length} filtered={group !== "all"} kind="attack" title={bat ? `Where to attack ${name}` : `Where to score off ${name}`} name={name} max={max} empty={none("weakness")} />
-          <ClaimCard key={`avoid-${group}`} claims={side.avoid.filter(inGroup)} all={side.avoid.length} filtered={group !== "all"} kind="avoid" title={bat ? `What to avoid against ${name}` : `Where to be careful against ${name}`} name={name} max={max} empty={none("strength")} />
-        </div>
+        {some ? (
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <ClaimCard key={`attack-${group}`} claims={side.attack.filter(inGroup)} all={side.attack.length} filtered={group !== "all"} kind="attack" title={bat ? `Where to attack ${name}` : `Where to score off ${name}`} name={name} max={max} empty={none("weakness")} />
+            <ClaimCard key={`avoid-${group}`} claims={side.avoid.filter(inGroup)} all={side.avoid.length} filtered={group !== "all"} kind="avoid" title={bat ? `What to avoid against ${name}` : `Where to be careful against ${name}`} name={name} max={max} empty={none("strength")} />
+          </div>
+        ) : (
+          <p className="mt-4 max-w-3xl text-sm leading-relaxed text-muted">
+            No {side.discipline} strength or weakness stands out in this format yet: none has enough balls behind it and a big enough difference.
+          </p>
+        )}
       </section>
     </>
   );

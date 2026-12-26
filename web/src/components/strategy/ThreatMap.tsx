@@ -42,7 +42,7 @@ function scale(m: PlanMetric, values: number[]): (v: number) => number {
   const all = [...values, 0.9 * centre, 1.1 * centre];
   const lo = Math.min(...all);
   const hi = Math.max(...all);
-  const pad = (hi - lo || 1) * 0.16;
+  const pad = (hi - lo || 1) * 0.24; // keeps the dots off the corner labels on a phone
   return (v) => {
     const f = (v - lo + pad) / (hi - lo + 2 * pad);
     return m.higherIsBetter ? f : 1 - f;
@@ -58,7 +58,7 @@ const size = (balls: number, most: number) => Math.round(Math.max(26, 46 * Math.
  * figures. Every dot is numbered and listed beside the map with its figures,
  * so nothing depends on colour, hovering or reading a position.
  */
-export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: string; discipline: "batting" | "bowling" }) {
+export function ThreatMap({ map, name, discipline, gate }: { map: PlanMap; name: string; discipline: "batting" | "bowling"; gate: number }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [viewKey, setViewKey] = useState(map.views[0].key);
   const view = map.views.find((v) => v.key === viewKey) ?? map.views[0];
@@ -181,10 +181,19 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
               </li>
             ))}
           </ul>
-          {view.missing.length ? (
-            <p className="border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
-              Not on the map, because {name} {discipline === "batting" ? "has not got out there" : "has no wicket there"}: {view.missing.join(", ")}.
-            </p>
+          {view.missing.length || view.small.length ? (
+            <div className="space-y-1 border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
+              {view.missing.length ? (
+                <p>
+                  Not on the map, because {name} {discipline === "batting" ? "has not got out there" : "has no wicket there"}: {view.missing.join(", ")}.
+                </p>
+              ) : null}
+              {view.small.length ? (
+                <p>
+                  Not on the map, with fewer than {gate} balls: {view.small.join(", ")}.
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>

@@ -97,7 +97,8 @@ export type PlanRow = {
 export type RowsByDimension = Partial<Record<string, PlanRow[]>>;
 
 export type MapPoint = { key: string; n: number; label: string; balls: number; x: number; y: number; zone: "attack" | "avoid" | "mixed" };
-export type MapView = { key: string; label: string; points: MapPoint[]; missing: string[] };
+/** `missing`: no dismissal or wicket, so no place on the map. `small`: too few balls to judge. */
+export type MapView = { key: string; label: string; points: MapPoint[]; missing: string[]; small: string[] };
 /**
  * The splits by scoring rate and by how hard the player is to get out (or how
  * often they take wickets). Phases and bowling types are separate views: the
@@ -116,6 +117,7 @@ export type PlanSide = {
   /** The whole record in this format, to compare the splits with. */
   overall: PlanRow;
   weakSpots: WeakSpot[];
+  rated: PlayerDossier["rated"];
   views: BreakdownView[];
   map: PlanMap | null;
 };
@@ -276,10 +278,11 @@ export function versusOverall(v: number, m: PlanMetric): -1 | 0 | 1 {
   return v > m.overall === m.higherIsBetter ? 1 : -1;
 }
 
-function toView(key: string, label: string, rows: PlanRow[], x: PlanMetric, y: PlanMetric): MapView {
+function toView(key: string, label: string, rows: PlanRow[], x: PlanMetric, y: PlanMetric, gate: number): MapView {
   const points: MapPoint[] = [];
   const missing: string[] = [];
   for (const r of rows) {
+    if (r.balls < gate) continue;
     const [vx, vy] = [r.values[x.key], r.values[y.key]];
     if (vx === null || vy === null) {
       missing.push(r.label);
@@ -289,20 +292,20 @@ function toView(key: string, label: string, rows: PlanRow[], x: PlanMetric, y: P
     const zone = score.every((s) => s > 0) ? "avoid" : score.every((s) => s < 0) ? "attack" : "mixed";
     points.push({ key: r.key, n: points.length + 1, label: r.label, balls: r.balls, x: vx, y: vy, zone });
   }
-  return { key, label, points, missing };
+  return { key, label, points, missing, small: rows.filter((r) => r.balls < gate).map((r) => r.label) };
 }
 
-/** The map needs both overall figures, for its centre, and a view needs at least two points to compare. */
-function toMap(metrics: PlanMetric[], bat: boolean, rows: RowsByDimension): PlanMap | null {
+/** The map needs both overall figures, for its centre, and a view needs at least two points with `gate` balls to compare. */
+function toMap(metrics: PlanMetric[], bat: boolean, rows: RowsByDimension, gate: number): PlanMap | null {
   const x = metrics.find((m) => m.key === (bat ? "strikeRate" : "economy"));
   const y = metrics.find((m) => m.key === (bat ? "average" : "strikeRate"));
   if (!x || !y || x.overall === null || y.overall === null) return null;
   const of = (...ds: string[]) => ds.flatMap((d) => rows[d] ?? []);
   const views = [
-    bat ? toView("kind", "Type of bowling", of("type"), x, y) : toView("kind", "Batter", of("hand", "batOrder"), x, y),
-    toView("phase", "Phase", of("phase"), x, y),
-    toView("ground", "Ground", of("groundAssist", "groundScoring"), x, y),
-    toView("country", "Country", of("country"), x, y),
+    bat ? toView("kind", "Type of bowling", of("type"), x, y, gate) : toView("kind", "Batter", of("hand", "batOrder"), x, y, gate),
+    toView("phase", "Phase", of("phase"), x, y, gate),
+    toView("ground", "Ground", of("groundAssist", "groundScoring"), x, y, gate),
+    toView("country", "Country", of("country"), x, y, gate),
   ].filter((v) => v.points.length > 1);
   return views.length ? { x, y, views } : null;
 }
@@ -347,8 +350,9 @@ export function planSide(d: PlayerDossier, discipline: "batting" | "bowling", ct
     gate,
     overall: overallRow(ctx.name, bat !== null, d.career, all, metrics),
     weakSpots: weakSpots({ discipline, name: ctx.name, attack, avoid, rows, metrics, gate }),
+    rated: d.rated,
     views: breakdownViews(rows, discipline, ctx.phaseOrder, gate),
-    map: toMap(metrics, bat !== null, rows),
+    map: toMap(metrics, bat !== null, rows, gate),
   };
 }
 

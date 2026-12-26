@@ -129,9 +129,10 @@ describe("grounds", () => {
 describe("the threat map", () => {
   // Overall 90 runs per 100 balls and 59.41 per dismissal.
   const types = [split("type", "fast", 100, 120, 1), split("type", "slow", 100, 60, 3), split("type", "swing", 100, 120, 3), split("type", "never", 80, 70, 0)];
+  const judged = (d: PlayerDossier) => planSide(d, "batting", { ...ctx(), gates: { batting: 50, bowling: 50 } })!;
 
   it("puts better-on-both in the danger zone and worse-on-both in the attack zone", () => {
-    const m = plan(dossier({}, { splits: { type: types } })).map!;
+    const m = judged(dossier({}, { splits: { type: types } })).map!;
     expect(m.views.map((v) => v.label)).toEqual(["Type of bowling"]);
     expect(m.views[0].points.map((p) => [p.n, p.label, p.zone])).toEqual([
       [1, "fast", "avoid"],
@@ -139,10 +140,11 @@ describe("the threat map", () => {
       [3, "swing", "mixed"],
     ]);
     expect(m.views[0].missing).toEqual(["never"]);
+    expect(m.views[0].small).toEqual([]);
   });
 
   it("says in words what a dot means", () => {
-    const m = plan(dossier({}, { splits: { type: types } })).map!;
+    const m = judged(dossier({}, { splits: { type: types } })).map!;
     const [fast, slow, swing] = m.views[0].points;
     expect([fast, slow, swing].map((p) => mapVerdict(p, m, "Kohli", "batting"))).toEqual([
       "Kohli scores faster and makes more runs before getting out than usual.",
@@ -157,7 +159,7 @@ describe("the threat map", () => {
   });
 
   it("keeps the phases in a view of their own", () => {
-    const m = plan(dossier({}, { splits: { type: types, phase: phases } })).map!;
+    const m = judged(dossier({}, { splits: { type: types, phase: phases } })).map!;
     expect(m.views.map((v) => [v.key, v.points.map((p) => p.label)])).toEqual([
       ["kind", ["fast", "slow", "swing"]],
       ["phase", ["powerplay", "death"]],
@@ -165,8 +167,14 @@ describe("the threat map", () => {
   });
 
   it("is left out without a centre or enough points", () => {
-    expect(plan(dossier({}, { splits: { type: types.slice(0, 1) } })).map).toBeNull();
-    expect(plan(dossier({}, { attack: [], avoid: [], splits: { type: types } })).map).toBeNull();
+    expect(judged(dossier({}, { splits: { type: types.slice(0, 1) } })).map).toBeNull();
+    expect(judged(dossier({}, { attack: [], avoid: [], splits: { type: types } })).map).toBeNull();
+  });
+
+  it("leaves out what has too few balls to judge", () => {
+    const m = judged(dossier({}, { splits: { type: [...types, split("type", "rare", 49, 70, 1)] } })).map!;
+    expect([m.views[0].points.length, m.views[0].small]).toEqual([3, ["rare"]]);
+    expect(planSide(dossier({}, { splits: { type: types } }), "batting", ctx())!.map).toBeNull();
   });
 });
 

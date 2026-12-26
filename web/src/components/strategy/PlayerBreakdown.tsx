@@ -32,7 +32,7 @@ function Row({ r, scale, side, metric }: Common & { r: PlanRow; scale: Diverging
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="grid min-h-12 w-full grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-2 text-left transition-colors hover:bg-surface-2 sm:grid-cols-[minmax(0,11rem)_1fr_4.75rem] sm:px-5 sm:py-0"
+        className={`grid min-h-12 w-full grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-2 text-left transition-colors hover:bg-surface-2 sm:px-5 sm:py-0 ${r.dimension === "venue" ? "sm:grid-cols-[minmax(0,15rem)_1fr_4.75rem]" : "sm:grid-cols-[minmax(0,11rem)_1fr_4.75rem]"}`}
       >
         <span className="min-w-0 py-1 leading-tight sm:py-2.5">
           <span className="text-sm font-medium">
@@ -91,9 +91,10 @@ function Row({ r, scale, side, metric }: Common & { r: PlanRow; scale: Diverging
   );
 }
 
-function BarCard({ group, scale, common, sub }: { group: RowGroup; scale: Diverging | null; common: Common; sub?: string }) {
+function BarCard({ group, scale, common, sub, strongestFirst = false }: { group: RowGroup; scale: Diverging | null; common: Common; sub?: string; strongestFirst?: boolean }) {
   const { side, metric } = common;
   const { ranked, small } = rankRows(group.rows, metric, side.gate);
+  if (strongestFirst) ranked.reverse();
   return (
     <figure className="card m-0 h-fit overflow-hidden">
       <figcaption className="border-b border-line px-4 py-3.5 sm:px-5">
@@ -141,8 +142,35 @@ function Grounds({ venues, scale, common }: { venues: PlanRow[]; scale: Divergin
   return (
     <>
       <BarCard group={{ title: "Weakest grounds", rows: two.weakest }} scale={scale} common={common} sub={`Of ${ranked.length} with at least ${side.gate} balls, allowing for the size of each sample`} />
-      <BarCard group={{ title: "Strongest grounds", rows: two.strongest }} scale={scale} common={common} sub={rest ?? "The table has every ground"} />
+      <BarCard group={{ title: "Strongest grounds", rows: two.strongest }} scale={scale} common={common} sub={rest ?? "The table has every ground"} strongestFirst />
     </>
+  );
+}
+
+/** Where the kinds of ground come from, and which of them this format doesn't have. */
+function GroundNote({ rated, inFormat }: { rated: PlanSide["rated"]; inFormat: string }) {
+  const { assist, scoring } = rated;
+  return (
+    <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted">
+      {assist || scoring ? (
+        <>
+          The data has no pitch reports. Grounds are rated on past results:{" "}
+          {assist ? (
+            <>
+              whether <Term id="pace">pace</Term> or <Term id="spin">spin</Term> has done better there than usual
+            </>
+          ) : null}
+          {assist && scoring ? ", and " : null}
+          {scoring ? "how freely runs have come" : null}.
+          {assist && scoring ? null : ` ${scoring ? "Pace- and spin-friendly" : "High- and low-scoring"} grounds aren’t rated ${inFormat}.`}
+        </>
+      ) : (
+        <>No ground is rated {inFormat} as pace- or spin-friendly, or as high- or low-scoring.</>
+      )}{" "}
+      <Link href="/method#grounds" className="link">
+        How grounds are rated
+      </Link>
+    </p>
   );
 }
 
@@ -241,7 +269,7 @@ function Table({ view, side, metric, name }: Common & { view: BreakdownView }) {
  * measure at a time, each split drawn as a bar away from the player's own
  * overall figure, weakest first.
  */
-export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }) {
+export function PlayerBreakdown({ side, name, inFormat }: { side: PlanSide; name: string; inFormat: string }) {
   const [viewKey, setView] = useState(side.views[0]?.key);
   const [metricKey, setMetric] = useState(side.metrics[0].key);
   const view = side.views.find((v) => v.key === viewKey) ?? side.views[0];
@@ -249,11 +277,11 @@ export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }
   if (!view) return null;
   const bat = side.discipline === "batting";
   const common = { side, metric, name };
-  const drawn = [...view.groups.flatMap((g) => g.rows), ...view.venues].filter((r) => r.balls >= side.gate).flatMap((r) => r.values[metric.key] ?? []);
-  const scale = divergingScale(metric, drawn);
+  // Single grounds reach far further than the kinds of ground, which would shrink to nothing on the same scale.
+  const scaleOf = (rows: PlanRow[]) => divergingScale(metric, rows.filter((r) => r.balls >= side.gate).flatMap((r) => r.values[metric.key] ?? []));
+  const scale = scaleOf(view.groups.flatMap((g) => g.rows));
   const cards = view.groups.map((g) => <BarCard key={`${view.key}-${g.title}`} group={g} scale={scale} common={common} />);
   const judged = [...view.groups.flatMap((g) => g.rows), ...view.venues].some((r) => r.balls >= side.gate);
-  const kinds = view.key === "ground" && view.groups.length > 0;
   return (
     <section aria-labelledby={`${side.discipline}-breakdown`} className="mt-12">
       <h2 id={`${side.discipline}-breakdown`} className="section-title">
@@ -304,14 +332,7 @@ export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }
           <span>There is no overall figure to compare with, so there are no bars.</span>
         ) : null}
       </p>
-      {kinds ? (
-        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted">
-          The data has no pitch reports. Each ground is rated on results: whether <Term id="pace">pace</Term> or <Term id="spin">spin</Term> has done better there than usual, and how freely runs have come.{" "}
-          <Link href="/method" className="link">
-            How grounds are rated
-          </Link>
-        </p>
-      ) : null}
+      {view.key === "ground" ? <GroundNote rated={side.rated} inFormat={inFormat} /> : null}
       {!judged ? (
         <div className="mt-4 space-y-4">
           <p className="rounded-card border border-dashed border-line-strong bg-surface px-5 py-4 text-sm leading-relaxed text-muted">
@@ -331,7 +352,7 @@ export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {cards}
-          {view.venues.length ? <Grounds key="venues" venues={view.venues} scale={scale} common={common} /> : null}
+          {view.venues.length ? <Grounds key="venues" venues={view.venues} scale={scaleOf(view.venues)} common={common} /> : null}
         </div>
       )}
       {judged ? (

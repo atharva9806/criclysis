@@ -156,6 +156,7 @@ export type PlayerListRow = {
   name: string;
   gender: Gender;
   country: string | null;
+  /** The main side over these formats first (lib/teams/order.ts). */
   teams: string[];
   role: string | null;
   lastPlayed: string | null;
@@ -193,6 +194,7 @@ export type PlayerHeader = {
   fullName: string | null;
   gender: Gender;
   country: string | null;
+  /** The main side first (lib/teams/order.ts): in the format shown, or over every format for getPlayerHeader. `teamIds` is in the same order. */
   teams: string[];
   teamIds: TeamId[];
   role: string | null;

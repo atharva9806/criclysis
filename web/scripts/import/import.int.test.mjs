@@ -268,6 +268,37 @@ describe.skipIf(!DB_URL)("importer, check-fingerprint and data layer against Pos
     expect(t20.headToHead?.opponentId).toBe("australia-m");
   });
 
+  // Edits the database directly; the next test starts by resetting it.
+  it("leads with the side a player represented most often in the format, and never a composite one", async () => {
+    const slug = "v-kohli-ba607b88"; // one ODI and one T20I for India in this build
+    const [{ id }] = await q(`UPDATE players SET teams = $2, team_ids = $3 WHERE slug = $1 RETURNING id`, [
+      slug, ["Asia XI", "Barbados", "India"], ["asia-xi-m", "barbados-m", "india-m"],
+    ]);
+    const add = async (fk, from, matchId, date, team, opponent) => {
+      await q(`INSERT INTO matches SELECT (jsonb_populate_record(m, $2)).* FROM matches m WHERE id = $1`, [
+        from, { id: matchId, start_date: date, end_date: date, team1: opponent, team2: team },
+      ]);
+      await q(`INSERT INTO innings (player_id, format_key, discipline, match_id, played_on, opponent) VALUES ($1, $2, 'batting', $3, $4, $5), ($1, $2, 'bowling', $3, $4, $5)`, [
+        id, fk, matchId, date, opponent,
+      ]);
+    };
+    await add("odi-m", "1384439", "xi-1", "2005-08-17", "Asia XI", "Africa XI");
+    await add("odi-m", "1384439", "xi-2", "2005-08-20", "Asia XI", "Africa XI");
+    await add("t20i-m", "1415755", "bb-1", "2022-07-29", "Barbados", "Australia");
+    await add("t20i-m", "1415755", "bb-2", "2022-07-31", "Barbados", "Australia");
+
+    const card = async (fk) => (await data.getLeaderCards(fk, "runs", 8)).find((r) => r.slug === slug).teams;
+    expect(await card("odi-m")).toEqual(["India", "Barbados", "Asia XI"]);
+    expect(await card("t20i-m")).toEqual(["Barbados", "India", "Asia XI"]);
+    expect((await data.listPlayers({ search: "kohli", format: "t20i" })).rows[0].teams[0]).toBe("Barbados");
+    expect((await data.getPlayerSummary(slug, "t20i")).player).toMatchObject({
+      teams: ["Barbados", "India", "Asia XI"], teamIds: ["barbados-m", "india-m", "asia-xi-m"],
+    });
+    expect((await data.getPlayerProfile(slug, "odi")).player.teams[0]).toBe("India");
+    // Every format together: two matches each, and India's are the latest.
+    expect((await data.getPlayerHeader(slug)).player.teams[0]).toBe("India");
+  });
+
   it("counts only committed work when a run fails part-way", async () => {
     await resetDb();
     // 6 real + 120 cloned players: batches of 50 commit until the bad clone's batch (players 101-126).

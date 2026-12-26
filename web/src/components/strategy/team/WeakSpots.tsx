@@ -18,8 +18,7 @@ function Spot({ s, w, f, max, team }: { s: WeakSpot; w: NonNullable<WeakSpot["we
               <Link href={`/players/${s.slug}${qs({ f })}`} className="link-quiet">{s.name}</Link>
             ) : (
               s.name
-            )}{" "}
-            <span className="text-xs font-normal text-muted">{s.record}</span>
+            )}
           </p>
           <p className="mt-1 text-sm leading-snug">
             <span aria-hidden="true" className="mr-1.5" style={{ color: TONE.attack }}>▼</span>

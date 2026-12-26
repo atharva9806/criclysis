@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MatchupPlan, MatchupSide, TraitRow } from "@/lib/contract/db";
 import type { PhaseRow, Record5, TeamTypeRow } from "@/lib/contract/pipeline";
-import { assistSituations, batterLines, bowlerLines, findings, orderSituations, phasePairs, placeSituations, thinPeriod, typeBattle, versusUsual, weakSpots, windowLabel, type PlanThresholds } from "./teamplan";
+import { assistSituations, batterLines, bowlerLines, findings, orderSituations, phasePairs, placeSituations, readable, scoringSituations, thinPeriod, typeBattle, versusUsual, weakSpots, windowLabel, type PlanThresholds } from "./teamplan";
 
 const min: PlanThresholds = { minBallsSplit: 60, minBallsBowledClaim: 240, teamMinMatches: 5, venueMinInnings: 3 };
 const type = (k: string) => ({ sla: "Slow left-arm orthodox", rf: "Right-arm fast", lb: "Leg break" })[k] ?? k;
@@ -105,6 +105,10 @@ describe("findings", () => {
       expect(findings(plan(side("India", order(rec(5, 15), rec(16, 4))), side("Australia", order(rec(13, 7), rec(6, 14)))), min, type)).toEqual([]);
     });
 
+    it("does not count a side whose record is level as pointing anywhere", () => {
+      expect(findings(plan(side("India", order(rec(50, 50), rec(52, 48))), side("Australia", order(rec(20, 80), rec(70, 30)))), min, type)).toEqual([]);
+    });
+
     it("needs the team threshold of decided matches in all four records", () => {
       const thin = rec(0, 4, { noResult: 9 });
       expect(findings(plan(side("India", order(rec(5, 15), rec(16, 4))), side("Australia", order(thin, rec(13, 7)))), min, type)).toEqual([]);
@@ -113,6 +117,44 @@ describe("findings", () => {
     it("says batting second in a Test, where nobody chases from the start", () => {
       const p = plan(side("India", order(rec(3, 17), rec(16, 4))), side("Australia", order(rec(5, 15), rec(13, 7))), { formatKey: "test-m" });
       expect(findings(p, min, type)[0]).toMatchObject({ label: "Bat first or second", title: "Bat second" });
+    });
+  });
+
+  describe("all-time findings behind a quiet last two years", () => {
+    const sla = (balls: number, runs: number, wickets: number) => [byType("sla", balls, runs, wickets), byType("rf", 6000, 5400, 120)];
+    const bowlers = (name: string) => [{ playerId: name, name, slug: null, innings: 10, balls: 500, runsConceded: 400, wickets: 20, fiveWickets: 0 }];
+    const own = (types: TeamTypeRow[], name: string) => side("India", { bowlingByType: types, topBowlers: bowlers(name) });
+    const older = plan(own([byType("sla", 1000, 400, 20), byType("rf", 1000, 900, 30)], "Old"), side("Australia", { battingVsType: sla(1200, 800, 40) }), { period: "all", people: { Old: { bowlingType: "sla", weakness: {} } } });
+    const now = (facing: TeamTypeRow[], bowled = [byType("sla", 300, 240, 8), byType("rf", 900, 800, 30)]) => plan(own(bowled, "New"), side("Australia", { battingVsType: facing }), { people: { New: { bowlingType: "sla", weakness: {} } } });
+
+    it("names who bowls the type now, not who did", () => {
+      expect(findings(older, min, type)[0].detail).toBe("50% of the balls India have bowled, led by Old");
+      expect(findings(older, min, type, now(sla(200, 130, 6)))[0].detail).toBe("25% of the balls India have bowled in the last 2 years, led by New");
+    });
+
+    it("drops one that the last two years contradict, and keeps one they are too short to judge", () => {
+      expect(findings(older, min, type, now(sla(200, 400, 6)))).toEqual([]);
+      expect(findings(older, min, type, now(sla(200, 400, 4)))).toHaveLength(1);
+      expect(findings(older, min, type, { ...now([]), opponent: { ...side("Australia"), figures: null } })).toHaveLength(1);
+    });
+
+    it("drops a type this team no longer bowls", () => {
+      expect(findings(older, min, type, now(sla(200, 130, 6), [byType("rf", 900, 800, 30)]))).toEqual([]);
+    });
+
+    it("checks overs, batting order and grounds in the same way", () => {
+      const weak = (runs: number) => side("Australia", bowling([phase("powerplay", "Powerplay (1-10)", 2400, runs, 60)]));
+      const long = plan(side("India"), weak(2600), { period: "all" });
+      expect(findings(long, min, type, plan(side("India"), weak(2400)))).toHaveLength(1);
+      expect(findings(long, min, type, plan(side("India"), weak(1800)))).toEqual([]);
+      const order = (a: Record5, b: Record5) => ({ batFirstChase: { battingFirst: a, chasing: b } });
+      const chase = plan(side("India", order(rec(5, 15), rec(16, 4))), side("Australia", order(rec(6, 14), rec(13, 7))), { period: "all" });
+      expect(findings(chase, min, type, plan(side("India", order(rec(8, 2), rec(5, 5))), side("Australia")))).toEqual([]);
+      expect(findings(chase, min, type, plan(side("India", order(rec(3, 0), rec(0, 3))), side("Australia")))).toHaveLength(1);
+      const spin = (r: Record5) => ({ groundAssist: { pace: rec(5, 5), spin: r, even: rec(5, 5) } });
+      const turn = plan(side("India", spin(rec(14, 2))), side("Australia", spin(rec(3, 9))), { period: "all" });
+      expect(findings(turn, min, type, plan(side("India", spin(rec(1, 5))), side("Australia", spin(rec(5, 1)))))).toEqual([]);
+      expect(findings(turn, min, type, plan(side("India"), side("Australia")))).toHaveLength(1);
     });
   });
 
@@ -163,6 +205,15 @@ describe("chart rows", () => {
     expect(orderSituations(plan(side("India"), side("Australia"), { formatKey: "test-m" })).map((r) => r.label)).toEqual(["Batting first", "Batting second"]);
   });
 
+  it("drops ground cards that only have ordinary grounds, and rows too thin for a win %", () => {
+    const none = rec(0, 0);
+    const p = plan(side("India", { groundAssist: { pace: none, spin: none, even: rec(5, 2) }, groundScoring: { high: rec(1, 2), par: rec(5, 2), low: none } }), side("Australia"));
+    expect(assistSituations(p)).toEqual([]);
+    expect(scoringSituations(p).map((r) => r.key)).toEqual(["high", "par"]);
+    expect(readable(scoringSituations(p), 5)).toBe(true);
+    expect(readable(scoringSituations(p).slice(0, 1), 5)).toBe(false);
+  });
+
   it("calls figures within 5% of the usual one level", () => {
     expect(versusUsual(27.1, 27.5, true)).toBe(0);
     expect(versusUsual(18, 20, true)).toBe(-1);
@@ -187,7 +238,7 @@ describe("players", () => {
     const opp = side("Australia", { topBatters: [{ playerId: "s", name: "SPD Smith", slug: "s", innings: 1, runs: 1, balls: 2, outs: 1, hundreds: 0, fifties: 0, highest: 1 }] });
     const people = { j: { bowlingType: "sla", weakness: {} }, s: { bowlingType: null, weakness: { batting: trait({}) } } };
     expect(weakSpots(plan(team, opp, { people }), 6).batters).toEqual([
-      { id: "s", name: "SPD Smith", slug: "s", record: "1 run in 1 innings", weakness: { situation: "Against slow left-arm orthodox bowling", measure: "Batting average", here: "20.0", usual: "40.0", change: -50, balls: 300, bowlers: ["RA Jadeja"] } },
+      { id: "s", name: "SPD Smith", slug: "s", weakness: { situation: "Against slow left-arm orthodox bowling", measure: "Batting average", here: "20.0", usual: "40.0", change: -50, balls: 300, bowlers: ["RA Jadeja"] } },
     ]);
   });
 });
@@ -201,6 +252,7 @@ describe("period", () => {
     const p = plan(side("India"), { ...side("Kenya"), figures: null });
     expect(thinPeriod(p, 5, "ODIs")).toBe("Kenya played no ODIs in this period.");
     expect(thinPeriod(plan(side("Nepal", { record: rec(1, 2, { noResult: 3 }) }), side("India")), 5, "ODIs")).toBe("Nepal had only 3 matches with a result.");
+    expect(thinPeriod(plan(side("England", { record: rec(0, 2) }), side("India", { record: rec(1, 0, { drawn: 2 }) })), 5, "Tests")).toBe("England had only 2 matches with a result and India only 3.");
     expect(thinPeriod(plan(side("India"), side("Australia")), 5, "ODIs")).toBeNull();
     expect(thinPeriod({ ...p, period: "all" }, 5, "ODIs")).toBeNull();
   });

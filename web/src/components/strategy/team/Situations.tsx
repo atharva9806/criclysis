@@ -50,10 +50,14 @@ export function WinCard({ title, rows, sides, minMatches }: { title: ReactNode; 
   );
 }
 
+/** Whether either side has enough first innings for an average. */
+export function hasFirstInnings(plan: MatchupPlan, minInnings: number): boolean {
+  return [plan.team, plan.opponent].some((s) => Object.values(s.figures?.firstInnings ?? {}).some((c) => c.n >= minInnings));
+}
+
 /** What each side makes batting first and concedes bowling first. */
 export function FirstInningsCard({ plan, sides, minInnings }: { plan: MatchupPlan; sides: Sides; minInnings: number }) {
   const [a, b] = [plan.team.figures?.firstInnings, plan.opponent.figures?.firstInnings];
-  if (!a && !b) return null;
   const groups = [
     { key: "scored", label: "Made, batting first", cells: [a?.scored, b?.scored] },
     { key: "conceded", label: "Conceded, bowling first", cells: [a?.conceded, b?.conceded] },
@@ -79,6 +83,11 @@ export function FirstInningsCard({ plan, sides, minInnings }: { plan: MatchupPla
       </div>
     </div>
   );
+}
+
+/** Whether either side has won enough tosses for its choices to say something. */
+export function hasTosses(plan: MatchupPlan, minMatches: number): boolean {
+  return [plan.team, plan.opponent].some((s) => (s.figures?.toss.won ?? 0) >= minMatches);
 }
 
 /** What each side chooses when it wins the toss, and how that has gone. */

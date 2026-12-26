@@ -10,7 +10,7 @@ import { possessive } from "@/lib/names";
 import { qs } from "@/lib/params";
 import { teamVars } from "@/lib/teams/colors";
 import { pairMarks } from "@/lib/teams/flags";
-import { assistSituations, batterLines, bowlerLines, findings, orderSituations, phasePairs, placeSituations, RULES, scoringSituations, thinPeriod, typeBattle, weakSpots, windowLabel } from "@/lib/teamplan";
+import { assistSituations, batterLines, bowlerLines, findings, orderSituations, phasePairs, placeSituations, readable, RULES, scoringSituations, thinPeriod, typeBattle, weakSpots, windowLabel, type Situation } from "@/lib/teamplan";
 import { MatchGrid, Muted, Section, Select } from "@/components/data";
 import { CardGridSkeleton, SectionSkeleton } from "@/components/Loading";
 import { Term } from "@/components/Term";
@@ -21,11 +21,14 @@ import KeyPlayers from "./team/KeyPlayers";
 import { MatchupBanner } from "./team/MatchupBanner";
 import { SideKey, Tables } from "./team/parts";
 import PhaseBattle, { type PhaseView } from "./team/PhaseBattle";
-import { FirstInningsCard, TossCard, WinCard } from "./team/Situations";
+import { FirstInningsCard, hasFirstInnings, hasTosses, TossCard, WinCard } from "./team/Situations";
 import { BATTER_HEADS, BOWLER_HEADS, PhaseTable, RecordTable, TypeTable } from "./team/tables";
 import TypeBattle, { type TypeView } from "./team/TypeBattle";
 import type { PlanSide } from "./team/types";
 import { WeakSpots } from "./team/WeakSpots";
+
+/** One card stays readable, two or three share the row. */
+const cardGrid = (cards: number) => `grid grid-cols-1 gap-4 ${cards > 1 ? "md:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none" : "max-w-2xl"}`;
 
 type Meta = Awaited<ReturnType<typeof getDatasetMeta>>;
 const FMTS: Fmt[] = ["test", "odi", "t20i"];
@@ -49,7 +52,7 @@ export async function TeamMode({ team, opp, fmt, period, meta }: { team?: string
         <Select name="team" label="Team" value={team} options={[["", "Choose a team"], ...options]} />
         <Select name="opp" label="Opponent" value={opp} options={[["", "Choose an opponent"], ...options]} />
         <Select name="f" label="Format" value={f} options={[["test", "Test"], ["odi", "ODI"], ["t20i", "T20I"]]} />
-        <button type="submit" className="btn-primary col-span-2 md:col-span-1">Show the plan</button>
+        <button type="submit" className="btn-primary">Show the plan</button>
       </form>
       {!team || !opp ? (
         <div className="mt-6"><Muted>Pick two teams, both men&apos;s or both women&apos;s, to see where one can hurt the other: phase by phase, against each type of bowling, and player by player.</Muted></div>
@@ -104,31 +107,40 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
   const own = findings(plan, min, typeLabel);
   // Two years can be too short for anything to stand out; the longer record may still say something, marked as such.
   const longer = own.length || plan.period === "all" ? null : await buildMatchupPlan(team, opp, f, "all");
-  const older = longer ? findings(longer, min, typeLabel) : [];
+  const older = longer ? findings(longer, min, typeLabel, plan) : [];
   const thin = thinPeriod(plan, min.teamMinMatches, `${word}s`);
 
-  const phases = meta?.phases[f] ?? [];
+  // A comparison needs both sides; when one has not played in the period, the notice above offers all time instead.
+  const both = T.figures !== null && O.figures !== null;
+  const phases = both ? (meta?.phases[f] ?? []) : [];
   const phaseView = (bat: MatchupPlan["team"], bowl: MatchupPlan["team"], x: PlanSide, y: PlanSide): PhaseView => {
     const rows = phasePairs(bat, bowl, phases, min.minBallsSplit);
     return { bat: x, bowl: y, rows, table: <PhaseTable bat={x} bowl={y} rows={rows} /> };
   };
-  const phaseViews = [phaseView(T, O, t, o), phaseView(O, T, o, t)].filter((v) => v.rows.length);
+  const phaseViews = [phaseView(T, O, t, o), phaseView(O, T, o, t)].filter((v) => v.rows.some((r) => r.bat && r.bowl));
 
   const typeView = (bat: MatchupPlan["team"], bowl: MatchupPlan["team"], x: PlanSide, y: PlanSide): TypeView[] => {
-    const battle = typeBattle(bat, bowl, plan.people, min.minBallsSplit, typeLabel);
+    const battle = both ? typeBattle(bat, bowl, plan.people, min.minBallsSplit, typeLabel) : null;
     return battle ? [{ bat: x, bowl: y, battle, table: <TypeTable bat={x} bowl={y} battle={battle} /> }] : [];
   };
-  // The opponent bats first here: this section answers "what do we bowl at them?"
-  const typeViews = [...typeView(O, T, o, t), ...typeView(T, O, t, o)];
+  const typeViews = [...typeView(T, O, t, o), ...typeView(O, T, o, t)];
 
-  const order = orderSituations(plan);
-  const places = placeSituations(plan);
-  const assist = assistSituations(plan);
-  const scoring = scoringSituations(plan);
-  const spots = weakSpots(plan, 6);
+  const shown = (rows: Situation[]) => (both && readable(rows, min.teamMinMatches) ? rows : []);
+  const order = shown(orderSituations(plan));
+  const toss = both && hasTosses(plan, min.teamMinMatches);
+  const firstInnings = both && hasFirstInnings(plan, min.venueMinInnings);
+  const orderCards = [order.length > 0, toss, firstInnings].filter(Boolean).length;
+  const places = shown(placeSituations(plan));
+  const assist = shown(assistSituations(plan));
+  const scoring = shown(scoringSituations(plan));
+  const groundCards = [places, assist, scoring].filter((x) => x.length).length;
+  // Weaknesses come from whole careers, so in either period they are shown for the players of the last two years.
+  const current = plan.period === "all" && plan.hasRecent ? await buildMatchupPlan(team, opp, f, "recent") : plan;
+  const active = current?.opponent.figures ? current : plan;
+  const spots = weakSpots(active, 6);
   const views = [
-    { side: o, batters: batterLines(O.figures?.topBatters ?? [], 8), bowlers: bowlerLines(O.figures?.topBowlers ?? [], 8, plan.people, typeLabel) },
     { side: t, batters: batterLines(T.figures?.topBatters ?? [], 8), bowlers: bowlerLines(T.figures?.topBowlers ?? [], 8, plan.people, typeLabel) },
+    { side: o, batters: batterLines(O.figures?.topBatters ?? [], 8), bowlers: bowlerLines(O.figures?.topBowlers ?? [], 8, plan.people, typeLabel) },
   ].filter((v) => v.batters.length || v.bowlers.length);
 
   const when = plan.period === "recent" ? (plan.window ? windowLabel(plan.window.months) : "Last 2 years") : "All time";
@@ -142,8 +154,8 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
     { id: "h2h", label: "Head to head", on: true },
     { id: "phases", label: "Phases", on: phaseViews.length > 0 },
     { id: "types", label: "Bowling types", on: typeViews.length > 0 },
-    { id: "order", label: f === "test" ? "Bat first or second" : "Bat first or chase", on: order.length > 0 },
-    { id: "grounds", label: "Grounds", on: places.length + assist.length + scoring.length > 0 },
+    { id: "order", label: f === "test" ? "Bat first or second" : "Bat first or chase", on: orderCards > 0 },
+    { id: "grounds", label: "Grounds", on: groundCards > 0 },
     { id: "players", label: "Key players", on: views.length > 0 },
     { id: "meetings", label: "Recent meetings", on: true },
   ].filter((x) => x.on);
@@ -162,14 +174,15 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
       ) : null}
 
       <div className="mt-10">
-        <Section id="brief" title="The plan in brief" sub={`Where ${T.name} can gain most from ${O.name}, from the record. ${older.length ? "All time" : when}.`}>
+        <Section id="brief" title="The plan in brief" sub={`Where ${T.name} can gain most from ${O.name}. ${older.length ? "All time" : when}, against every opponent.`}>
           {own.length ? (
             <Brief findings={own} />
           ) : older.length ? (
             <>
               <div className="mb-4">
                 <Muted>
-                  {thin ? "There is too little from the last 2 years to lead a plan." : "No gap in the last 2 years is both big enough and backed by enough matches to lead a plan."} <strong className="font-semibold text-fg">These come from every {word} in the data</strong>, so older sides count too.
+                  {thin ? "There is too little from the last 2 years to lead a plan." : "No gap in the last 2 years is both big enough and backed by enough matches to lead a plan."} <strong className="font-semibold text-fg">{older.length > 1 ? "These come" : "This comes"} from every {word} in the data.</strong>
+                  {both ? " Any that the last 2 years contradict are left out." : ""}
                 </Muted>
               </div>
               <Brief findings={older} />
@@ -208,31 +221,34 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
 
         {typeViews.length ? (
           <Section id="types" title="Against each bowling type" sub="How one side bats against each type, beside how much of it the other side bowls. Tap a type for the figures and the bowlers.">
-            <TypeBattle key={`${T.id}-${O.id}-${f}`} views={typeViews} />
+            {/* Opens on the opponent's batting: what do we bowl at them? */}
+            <TypeBattle key={`${T.id}-${O.id}-${f}`} views={typeViews} start={typeViews.length - 1} />
           </Section>
         ) : null}
 
-        {order.length ? (
+        {orderCards ? (
           <Section id="order" title={f === "test" ? "Bat first or second" : "Bat first or chase"} sub={<><Term id="winPct" /> is shown from {min.teamMinMatches} matches with a result.</>} actions={key}>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
-              <WinCard title="Matches won" rows={order} sides={sides} minMatches={min.teamMinMatches} />
-              <TossCard plan={plan} sides={sides} minMatches={min.teamMinMatches} />
-              <FirstInningsCard plan={plan} sides={sides} minInnings={min.venueMinInnings} />
+            <div className={cardGrid(orderCards)}>
+              {order.length ? <WinCard title="Matches won" rows={order} sides={sides} minMatches={min.teamMinMatches} /> : null}
+              {toss ? <TossCard plan={plan} sides={sides} minMatches={min.teamMinMatches} /> : null}
+              {firstInnings ? <FirstInningsCard plan={plan} sides={sides} minInnings={min.venueMinInnings} /> : null}
             </div>
-            <Tables>
-              <RecordTable caption="Record batting first and second" rows={order} sides={sides} minMatches={min.teamMinMatches} />
-            </Tables>
+            {order.length ? (
+              <Tables>
+                <RecordTable caption="Record batting first and second" rows={order} sides={sides} minMatches={min.teamMinMatches} />
+              </Tables>
+            ) : null}
           </Section>
         ) : null}
 
-        {places.length || assist.length || scoring.length ? (
+        {groundCards ? (
           <Section
             id="grounds"
             title="Where they win"
             sub={
               assist.length || scoring.length ? (
                 <>
-                  Matches won at each kind of ground. Kinds are worked out from results there, not from pitch reports: <Link href="/method" className="link">how grounds are rated</Link>.
+                  Matches won at each kind of ground. Kinds are worked out from results there, not from pitch reports: <Link href="/method#grounds" className="link">how grounds are rated</Link>.
                 </>
               ) : (
                 "Matches won at home, away and on neutral grounds."
@@ -240,7 +256,7 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
             }
             actions={key}
           >
-            <div className={`grid grid-cols-1 gap-4 ${assist.length || scoring.length ? "md:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none" : "max-w-2xl"}`}>
+            <div className={cardGrid(groundCards)}>
               {places.length ? <WinCard title="Home or away" rows={places} sides={sides} minMatches={min.teamMinMatches} /> : null}
               {assist.length ? <WinCard title="Pace or spin" rows={assist} sides={sides} minMatches={min.teamMinMatches} /> : null}
               {scoring.length ? <WinCard title="High or low scoring" rows={scoring} sides={sides} minMatches={min.teamMinMatches} /> : null}
@@ -257,6 +273,7 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
               key={`${T.id}-${O.id}-${f}-${plan.period}`}
               views={views}
               f={f}
+              start={views.length - 1}
               batterHeads={BATTER_HEADS}
               bowlerHeads={BOWLER_HEADS}
             />
@@ -264,7 +281,7 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
               <div className="mt-10">
                 <h3 className="font-display text-xl font-bold uppercase tracking-[0.02em]">Where {possessive(O.name)} players are weakest</h3>
                 <p className="mb-4 mt-1 max-w-3xl text-sm leading-relaxed text-muted">
-                  Each leading player&apos;s most unusual weakness, from their whole career in {formatKeyLabel(plan.formatKey).replace(/^[MW]/, (c) => c.toLowerCase())}s. The figure is the change from their own overall record.
+                  The most unusual weakness of each leading player{active.period === "recent" ? " of the last 2 years" : ""}, from all their {formatKeyLabel(plan.formatKey).replace(/^[MW]/, (c) => c.toLowerCase())}s in the data. The big figure is the change from their own overall record.
                 </p>
                 <WeakSpots spots={spots} f={f} team={T.name} />
               </div>
@@ -291,13 +308,16 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
             </p>
             <p>
               “The plan in brief” looks for five things: overs where {O.name} concede runs faster than {T.name} do, overs where {O.name} lose wickets more often than{" "}
-              {T.name} do, the bowling type {O.name} average least against (if {T.name} bowl it for at least {RULES.minTypeShare}% of their balls), batting first or chasing when both records point
-              the same way, and the kind of ground where {T.name} improve more than {O.name}.
+              {T.name} do, the bowling type {O.name} average least against (if {T.name} bowl it for at least {RULES.minTypeShare}% of their balls), batting first or {f === "test" ? "second" : "chasing"} when both records point
+              the same way by {RULES.minOrderEach} points or more, and the kind of ground where {T.name} improve more than {O.name}.
             </p>
             <p>
               Each needs {Math.max(RULES.minBalls, min.minBallsBowledClaim)} balls and {RULES.minWickets} wickets, or {min.teamMinMatches} matches with a result, on both sides. The gap must be at least {RULES.minGap.score}% for run rates, {RULES.minGap.wickets}% for wickets and
               averages, or {RULES.minGap.order} points for win percentages, and at least {RULES.minClarity} times its margin of error. The clearest one with the bat, with the ball and for the match is
-              shown; “high confidence” means three times the margin of error, “medium” twice. A low-confidence gap can still be chance. <Link href="/method" className="link">More on the method</Link>
+              shown; “high confidence” means three times the margin of error, “medium” twice. A low-confidence gap can still be chance.
+            </p>
+            <p>
+              When the last 2 years give nothing, the plan looks at every match in the data instead and says so. It then leaves out anything the last 2 years contradict. <Link href="/method" className="link">More on the method</Link>
             </p>
           </div>
         </details>

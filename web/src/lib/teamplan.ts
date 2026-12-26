@@ -14,7 +14,8 @@
  *               with its average against all bowling, if this team bowls it
  *               for at least MIN_TYPE_SHARE % of its balls;
  *    - order:   batting first or chasing, when this team's record and the
- *               opponent's both point the same way;
+ *               opponent's both point the same way, each by MIN_ORDER_EACH
+ *               points or more;
  *    - ground:  the kind of ground where this team's win % rises above its
  *               usual one by more than the opponent's does.
  * 2. A gap counts only when
@@ -25,6 +26,10 @@
  * 3. At most three are shown: the clearest with the bat (score), with the ball
  *    (wickets or type) and for the match (order or ground). A place left empty
  *    goes to the clearest one left over.
+ * 4. When the last two years give nothing, the page falls back to all-time
+ *    findings, marked as such. One that the last two years contradict is
+ *    dropped (see `gapNow`), and a bowling type counts only if this team
+ *    still bowls it, with its current bowlers named.
  *
  * Same-overs comparisons use the other team, not other phases, because every
  * side scores faster and loses more wickets at the death.
@@ -43,6 +48,7 @@ export const RULES = {
   minBalls: 300,
   minWickets: 10,
   minTypeShare: 5,
+  minOrderEach: 5,
   /** In percent for run rates, balls per wicket and averages; in percentage points for win shares. */
   minGap: { score: 5, wickets: 10, type: 10, order: 10, ground: 10 },
   minClarity: 1.5,
@@ -92,6 +98,8 @@ export type FindingBar = {
 
 export type Finding = {
   kind: FindingKind;
+  /** What the finding is about within its kind: a phase, a bowling type, "first" or "second", or a kind of ground. */
+  subject: string;
   label: string;
   title: string;
   /** "overs 41-50" */
@@ -120,7 +128,15 @@ function overs(row: PhaseRow): [string, string | null] {
   return m ? [m[1], m[2]] : [s, null];
 }
 
-type Ctx = { T: MatchupSide; O: MatchupSide; people: MatchupPlan["people"]; min: PlanThresholds; test: boolean; type: (key: string) => string };
+type Ctx = {
+  T: MatchupSide;
+  O: MatchupSide;
+  min: PlanThresholds;
+  test: boolean;
+  type: (key: string) => string;
+  /** What this team bowls and who bowls it, from the newest figures there are. */
+  attack: { types: TeamTypeRow[]; bowlers: (type: string) => string[]; when: string };
+};
 
 /** The same phase in both records, for phases both sides have enough balls in. */
 function samePhases(a: PhaseRow[], b: PhaseRow[], minBalls: number): [PhaseRow, PhaseRow][] {
@@ -132,7 +148,7 @@ function samePhases(a: PhaseRow[], b: PhaseRow[], minBalls: number): [PhaseRow, 
 
 const minBallsOf = (min: PlanThresholds) => Math.max(RULES.minBalls, min.minBallsBowledClaim);
 
-function scoreFinding({ T, O, min }: Ctx): Finding | undefined {
+function scoreFindings({ T, O, min }: Ctx): Finding[] {
   const found = samePhases(O.figures!.phases.bowling, T.figures!.phases.bowling, minBallsOf(min)).flatMap(([opp, own]) => {
     const [a, b] = [opp.runs / opp.balls, own.runs / own.balls];
     const gap = 100 * (a / b - 1);
@@ -141,6 +157,7 @@ function scoreFinding({ T, O, min }: Ctx): Finding | undefined {
     const [title, detail] = overs(opp);
     return [{
       kind: "score" as const,
+      subject: opp.phase,
       label: `When to score off ${O.name}`,
       title,
       detail,
@@ -155,10 +172,10 @@ function scoreFinding({ T, O, min }: Ctx): Finding | undefined {
       clarity,
     }];
   });
-  return clearest(found);
+  return found;
 }
 
-function wicketsFinding({ T, O, min }: Ctx): Finding | undefined {
+function wicketsFindings({ T, O, min }: Ctx): Finding[] {
   const found = samePhases(O.figures!.phases.batting, T.figures!.phases.batting, minBallsOf(min)).flatMap(([opp, own]) => {
     if (opp.wickets < RULES.minWickets || own.wickets < RULES.minWickets) return [];
     const [a, b] = [opp.balls / opp.wickets, own.balls / own.wickets];
@@ -168,6 +185,7 @@ function wicketsFinding({ T, O, min }: Ctx): Finding | undefined {
     const [title, detail] = overs(opp);
     return [{
       kind: "wickets" as const,
+      subject: opp.phase,
       label: `When ${O.name} lose wickets`,
       title,
       detail,
@@ -182,19 +200,18 @@ function wicketsFinding({ T, O, min }: Ctx): Finding | undefined {
       clarity,
     }];
   });
-  return clearest(found);
+  return found;
 }
 
 const addUp = (rows: TeamTypeRow[]) =>
   rows.reduce((t, r) => ({ balls: t.balls + r.balls, runs: t.runs + r.runs, wickets: t.wickets + r.wickets, dots: t.dots + r.dots, fours: t.fours + r.fours, sixes: t.sixes + r.sixes }), { balls: 0, runs: 0, wickets: 0, dots: 0, fours: 0, sixes: 0 });
 
-function typeFinding({ T, O, people, min, type }: Ctx): Finding | undefined {
+function typeFindings({ T, O, attack, min, type }: Ctx): Finding[] {
   const faced = O.figures!.battingVsType ?? [];
-  const bowled = T.figures!.bowlingByType ?? [];
   const all = addUp(faced);
-  const total = addUp(bowled).balls;
+  const total = addUp(attack.types).balls;
   const found = faced.flatMap((r) => {
-    const own = bowled.find((b) => b.type === r.type);
+    const own = attack.types.find((b) => b.type === r.type);
     const part = own && total ? (100 * own.balls) / total : 0;
     const rest = { runs: all.runs - r.runs, wickets: all.wickets - r.wickets };
     if (part < RULES.minTypeShare || r.balls < minBallsOf(min) || r.wickets < RULES.minWickets || rest.wickets < RULES.minWickets) return [];
@@ -203,12 +220,13 @@ function typeFinding({ T, O, people, min, type }: Ctx): Finding | undefined {
     // Compared with every other type, so the same balls are not on both sides.
     const clarity = wicketClarity(rest.runs / rest.wickets, here, r.wickets, rest.wickets);
     if (!(gap >= RULES.minGap.type && clarity >= RULES.minClarity)) return [];
-    const bowlers = bowlersOf(T, people, r.type).slice(0, 2);
+    const bowlers = attack.bowlers(r.type).slice(0, 2);
     return [{
       kind: "type" as const,
+      subject: r.type,
       label: `What to bowl at ${O.name}`,
       title: type(r.type),
-      detail: `${Math.round(part)}% of the balls ${T.name} bowl${bowlers.length ? `, led by ${bowlers.join(" and ")}` : ""}`,
+      detail: `${Math.round(part)}% of the balls ${T.name} ${attack.when}${bowlers.length ? `, led by ${bowlers.join(" and ")}` : ""}`,
       summary: `${O.name} make fewer runs per wicket against it than against bowling in general.`,
       term: "battingAverage" as const,
       bars: [
@@ -220,28 +238,29 @@ function typeFinding({ T, O, people, min, type }: Ctx): Finding | undefined {
       clarity,
     }];
   });
-  return clearest(found);
+  return found;
 }
 
-function orderFinding({ T, O, min, test }: Ctx): Finding | undefined {
+function orderFindings({ T, O, min, test }: Ctx): Finding[] {
   const t = T.figures!.batFirstChase;
   const o = O.figures!.batFirstChase;
   const cells = [t.battingFirst, t.chasing, o.battingFirst, o.chasing];
-  if (cells.some((r) => decided(r) < min.teamMinMatches)) return undefined;
+  if (cells.some((r) => decided(r) < min.teamMinMatches)) return [];
   // Above zero favours batting first: this team wins more often doing it, and the opponent wins less often batting second.
   const own = share(t.battingFirst) - share(t.chasing);
   const theirs = share(o.battingFirst) - share(o.chasing);
-  if (own * theirs <= 0) return undefined;
+  if (own * theirs <= 0 || Math.min(Math.abs(own), Math.abs(theirs)) < RULES.minOrderEach) return [];
   const gap = Math.abs(own + theirs) / 2;
   const clarity = Math.abs(own + theirs) / (100 * Math.hypot(...cells.map(winError)));
-  if (!(gap >= RULES.minGap.order && clarity >= RULES.minClarity)) return undefined;
+  if (!(gap >= RULES.minGap.order && clarity >= RULES.minClarity)) return [];
   const first = own + theirs > 0;
   const second = test ? "batting second" : "chasing";
   const [doIt, not] = first ? ["batting first", second] : [second, "batting first"];
   const bar = (who: string, how: string, r: Record5, tone: FindingBar["tone"]): FindingBar => ({ label: `${who} ${how}`, value: share(r), text: `${num(share(r), 1)}%`, tone });
   const [a, b, c, d] = first ? [t.battingFirst, t.chasing, o.chasing, o.battingFirst] : [t.chasing, t.battingFirst, o.battingFirst, o.chasing];
-  return {
+  return [{
     kind: "order",
+    subject: first ? "first" : "second",
     label: test ? "Bat first or second" : "Bat first or chase",
     title: first ? "Bat first" : test ? "Bat second" : "Chase",
     detail: null,
@@ -251,19 +270,19 @@ function orderFinding({ T, O, min, test }: Ctx): Finding | undefined {
     sample: `${T.name} won ${wonOf(a)} ${doIt} and ${wonOf(b)} ${not}; ${O.name} ${wonOf(c)} ${not} and ${wonOf(d)} ${doIt}`,
     confidence: confidence(clarity),
     clarity,
-  };
+  }];
 }
 
-const GROUND_TITLE: Record<string, string> = { pace: "Pace-friendly grounds", spin: "Spin-friendly grounds", high: "High-scoring grounds", low: "Low-scoring grounds" };
-const GROUND_TERM: Record<string, TermKey> = { pace: "paceFriendly", spin: "spinFriendly", high: "highScoring", low: "lowScoring" };
+/** "Even" and "par" grounds are the ordinary case, so they are never a finding. */
+const GROUND_KINDS = ["pace", "spin", "high", "low"] as const;
+type GroundKind = (typeof GROUND_KINDS)[number];
+const groundRecord = (f: NonNullable<MatchupSide["figures"]>, k: GroundKind): Record5 | undefined => (k === "pace" || k === "spin" ? f.groundAssist?.[k] : f.groundScoring?.[k]);
+const GROUND_TITLE: Record<GroundKind, string> = { pace: "Pace-friendly grounds", spin: "Spin-friendly grounds", high: "High-scoring grounds", low: "Low-scoring grounds" };
+const GROUND_TERM: Record<GroundKind, TermKey> = { pace: "paceFriendly", spin: "spinFriendly", high: "highScoring", low: "lowScoring" };
 
-function groundFinding({ T, O, min }: Ctx): Finding | undefined {
+function groundFindings({ T, O, min }: Ctx): Finding[] {
   const [t, o] = [T.figures!, O.figures!];
-  // "Even" and "par" grounds are the ordinary case, so they are never a finding.
-  const kinds: [string, Record5 | undefined, Record5 | undefined][] = [
-    ...(["pace", "spin"] as const).map((k) => [k, t.groundAssist?.[k], o.groundAssist?.[k]] as [string, Record5 | undefined, Record5 | undefined]),
-    ...(["high", "low"] as const).map((k) => [k, t.groundScoring?.[k], o.groundScoring?.[k]] as [string, Record5 | undefined, Record5 | undefined]),
-  ];
+  const kinds = GROUND_KINDS.map((k) => [k, groundRecord(t, k), groundRecord(o, k)] as const);
   const found = kinds.flatMap(([k, a, b]) => {
     if (!a || !b || decided(a) < min.teamMinMatches || decided(b) < min.teamMinMatches) return [];
     const own = share(a) - share(t.record);
@@ -274,6 +293,7 @@ function groundFinding({ T, O, min }: Ctx): Finding | undefined {
     const bar = (label: string, r: Record5, tone: FindingBar["tone"]): FindingBar => ({ label, value: share(r), text: `${num(share(r), 1)}%`, tone });
     return [{
       kind: "ground" as const,
+      subject: k,
       label: `Where ${T.name} do best`,
       title: GROUND_TITLE[k],
       detail: null,
@@ -285,14 +305,58 @@ function groundFinding({ T, O, min }: Ctx): Finding | undefined {
       clarity,
     }];
   });
-  return clearest(found);
+  return found;
 }
 
-/** Up to three findings for the plan's team; the rule is at the top of this file. */
-export function findings(plan: MatchupPlan, min: PlanThresholds, type: (key: string) => string): Finding[] {
+/**
+ * The gap a finding is about, on another period's figures: above zero points
+ * the same way, below zero the other way. Null when they are too few to say,
+ * by the same minimums as the page's charts.
+ */
+function gapNow(plan: MatchupPlan, f: Finding, min: PlanThresholds): number | null {
+  const [t, o] = [plan.team.figures, plan.opponent.figures];
+  if (!o) return null;
+  const enough = (r: { balls: number; wickets: number } | undefined) => r !== undefined && r.balls >= min.minBallsSplit && r.wickets >= MIN_AVERAGE_WICKETS;
+  if (f.kind === "type") {
+    const here = o.battingVsType?.find((r) => r.type === f.subject);
+    const all = addUp(o.battingVsType ?? []);
+    return here && enough(here) ? all.runs / all.wickets - here.runs / here.wickets : null;
+  }
+  if (!t) return null;
+  if (f.kind === "score") {
+    const [a, b] = [o, t].map((x) => x.phases.bowling.find((r) => r.phase === f.subject));
+    return a && b && Math.min(a.balls, b.balls) >= min.minBallsSplit ? a.runs / a.balls - b.runs / b.balls : null;
+  }
+  if (f.kind === "wickets") {
+    const [a, b] = [o, t].map((x) => x.phases.batting.find((r) => r.phase === f.subject));
+    return a && b && enough(a) && enough(b) ? b.balls / b.wickets - a.balls / a.wickets : null;
+  }
+  const known = (r: Record5 | undefined): r is Record5 => r !== undefined && decided(r) >= min.teamMinMatches;
+  if (f.kind === "order") {
+    const rs = [t.batFirstChase.battingFirst, t.batFirstChase.chasing, o.batFirstChase.battingFirst, o.batFirstChase.chasing];
+    if (!rs.every(known)) return null;
+    const first = share(rs[0]) - share(rs[1]) + share(rs[2]) - share(rs[3]);
+    return f.subject === "first" ? first : -first;
+  }
+  const [a, b] = [groundRecord(t, f.subject as GroundKind), groundRecord(o, f.subject as GroundKind)];
+  return known(a) && known(b) ? share(a) - share(t.record) - (share(b) - share(o.record)) : null;
+}
+
+/**
+ * Up to three findings for the plan's team; the rule is at the top of this
+ * file. `now` is the plan for the last two years when `plan` is the longer
+ * record behind it.
+ */
+export function findings(plan: MatchupPlan, min: PlanThresholds, type: (key: string) => string, now?: MatchupPlan): Finding[] {
   if (!plan.team.figures || !plan.opponent.figures) return [];
-  const ctx: Ctx = { T: plan.team, O: plan.opponent, people: plan.people, min, test: plan.formatKey.startsWith("test"), type };
-  const all = [scoreFinding, wicketsFinding, typeFinding, orderFinding, groundFinding].map((f) => f(ctx)).filter((f) => f !== undefined);
+  const newest = now?.team.figures?.bowlingByType?.length ? now : plan;
+  const when = newest !== plan && newest.window ? `have bowled in the ${windowLabel(newest.window.months).toLowerCase()}` : plan.period === "all" ? "have bowled" : "bowl";
+  const attack = { types: newest.team.figures?.bowlingByType ?? [], bowlers: (k: string) => bowlersOf(newest.team, newest.people, k), when };
+  const ctx: Ctx = { T: plan.team, O: plan.opponent, min, test: plan.formatKey.startsWith("test"), type, attack };
+  // The clearest of each kind, leaving out any the newer figures contradict.
+  const all = [scoreFindings, wicketsFindings, typeFindings, orderFindings, groundFindings]
+    .map((find) => clearest(find(ctx).filter((f) => !now || (gapNow(now, f, min) ?? 1) > 0)))
+    .filter((f) => f !== undefined);
   const picked = SLOT_ORDER.map((s) => clearest(all.filter((f) => SLOT[f.kind] === s))).filter((f) => f !== undefined);
   while (picked.length < 3) {
     const next = clearest(all.filter((f) => !picked.includes(f)));
@@ -426,12 +490,20 @@ const SCORING: { key: GroundScoring; label: string; term?: TermKey }[] = [
   { key: "low", label: "Low-scoring", term: "lowScoring" },
 ];
 
+/** Empty when every rated ground is an ordinary one: "favours neither" on its own says nothing. */
 export function assistSituations(plan: MatchupPlan): Situation[] {
-  return rows(plan, ASSIST.map((x) => ({ ...x, get: (f) => f.groundAssist?.[x.key] })));
+  const all = rows(plan, ASSIST.map((x) => ({ ...x, get: (f) => f.groundAssist?.[x.key] })));
+  return all.some((r) => r.key !== "even") ? all : [];
 }
 
 export function scoringSituations(plan: MatchupPlan): Situation[] {
-  return rows(plan, SCORING.map((x) => ({ ...x, get: (f) => f.groundScoring?.[x.key] })));
+  const all = rows(plan, SCORING.map((x) => ({ ...x, get: (f) => f.groundScoring?.[x.key] })));
+  return all.some((r) => r.key !== "par") ? all : [];
+}
+
+/** Whether any side has enough decided matches in any row for a win % to show. A card without one would only say "too few". */
+export function readable(rows: Situation[], minMatches: number): boolean {
+  return rows.some((r) => [r.team, r.opponent].some((x) => x && decided(x) >= minMatches));
 }
 
 // --------------------------------------------------------------- key players
@@ -458,8 +530,6 @@ export type WeakSpot = {
   id: string;
   name: string;
   slug: string | null;
-  /** "1,204 runs in 31 innings" */
-  record: string;
   weakness: {
     situation: string;
     measure: string;
@@ -472,7 +542,6 @@ export type WeakSpot = {
     bowlers: string[];
   } | null;
 };
-
 
 function weakness(t: TraitRow | undefined, team: MatchupSide, people: MatchupPlan["people"]): WeakSpot["weakness"] {
   if (!t) return null;
@@ -493,16 +562,15 @@ function weakness(t: TraitRow | undefined, team: MatchupSide, people: MatchupPla
 /** The opponent's leading players with each one's most unusual weakness (career, this format). */
 export function weakSpots(plan: MatchupPlan, limit: number): { batters: WeakSpot[]; bowlers: WeakSpot[] } {
   const f = plan.opponent.figures;
-  const spot = (p: { playerId: string; name: string; slug: string | null }, record: string, d: "batting" | "bowling"): WeakSpot => ({
+  const spot = (p: { playerId: string; name: string; slug: string | null }, d: "batting" | "bowling"): WeakSpot => ({
     id: p.playerId,
     name: p.name,
     slug: p.slug,
-    record,
     weakness: weakness(plan.people[p.playerId]?.weakness[d], plan.team, plan.people),
   });
   return {
-    batters: (f?.topBatters ?? []).slice(0, limit).map((b) => spot(b, `${plural(b.runs, "run")} in ${plural(b.innings, "innings", "innings")}`, "batting")),
-    bowlers: (f?.topBowlers ?? []).slice(0, limit).map((b) => spot(b, `${plural(b.wickets, "wicket")} in ${plural(b.innings, "innings", "innings")}`, "bowling")),
+    batters: (f?.topBatters ?? []).slice(0, limit).map((b) => spot(b, "batting")),
+    bowlers: (f?.topBowlers ?? []).slice(0, limit).map((b) => spot(b, "bowling")),
   };
 }
 
@@ -518,10 +586,12 @@ export function windowLabel(months: number): string {
 export function thinPeriod(plan: MatchupPlan, minMatches: number, matches: string): string | null {
   if (plan.period !== "recent") return null;
   const none = [plan.team, plan.opponent].filter((s) => !s.figures).map((s) => s.name);
-  const few = [plan.team, plan.opponent].filter((s) => s.figures && decided(s.figures.record) < minMatches);
+  const few = [plan.team, plan.opponent]
+    .flatMap((s) => (s.figures && decided(s.figures.record) < minMatches ? [{ name: s.name, n: decided(s.figures.record) }] : []))
+    .map((s, i) => (i ? `${s.name} only ${s.n}` : `${s.name} had only ${plural(s.n, "match", "matches")} with a result`));
   const said = [
     none.length ? `${none.join(" and ")} played no ${matches} in this period` : null,
-    ...few.map((s) => `${s.name} had ${s.figures!.record.matches ? `only ${plural(decided(s.figures!.record), "match", "matches")} with a result` : "none"}`),
+    few.length ? few.join(" and ") : null,
   ].filter((x) => x !== null);
   return said.length ? `${said.join(", and ")}.` : null;
 }

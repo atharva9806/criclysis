@@ -264,6 +264,16 @@ export type YearRow = {
   economy: number | null;
 };
 
+/** One calendar year in one format, for the charts of the whole career. */
+export type CareerYearRow = {
+  format: Fmt;
+  year: number;
+  batInnings: number | null;
+  runs: number | null;
+  bowlInnings: number | null;
+  wickets: number | null;
+};
+
 export type InningsRow = {
   discipline: "batting" | "bowling";
   matchId: string;

@@ -7,16 +7,17 @@ import { fmtOfKey } from "@/lib/data/rows";
 import { formatKeyLabel, splitLabel, type LabelContext } from "@/lib/format";
 import { displayName, possessive, shortName } from "@/lib/names";
 import { qs, type fmtParam } from "@/lib/params";
-import { bannerStats, mainSide, planSide } from "@/lib/plan";
+import { bannerStats, mainSide, planSide, type PlanContext } from "@/lib/plan";
 import { teamMark } from "@/lib/teams/flags";
 import { Flag } from "@/components/broadcast/Flag";
 import { TeamBand } from "@/components/broadcast/TeamBand";
-import { FormatTabs, Muted, Select, SplitTable } from "@/components/data";
+import { FormatTabs, Muted, Select } from "@/components/data";
 import { PlayerPhoto } from "@/components/PlayerPhoto";
+import { Term } from "@/components/Term";
 import PlayerPlan from "./PlayerPlan";
 
 /** Who the plan is for: the photo, the name, the format switch and a line of career numbers, on the team's colours. */
-function PlanBanner({ player, name, formatKey, careers, career, side }: { player: PlayerHeader; name: string; formatKey: FormatKey; careers: CareerRow[]; career: CareerRow | null; side: "batting" | "bowling" }) {
+function PlanBanner({ player, name, formatKey, careers, career, side, weakest }: { player: PlayerHeader; name: string; formatKey: FormatKey; careers: CareerRow[]; career: CareerRow | null; side: "batting" | "bowling"; weakest: string[] }) {
   const team = player.teams.join(", ") || player.country;
   const mark = teamMark(player.teams[0] ?? player.country ?? null);
   const f = fmtOfKey(formatKey);
@@ -33,6 +34,11 @@ function PlanBanner({ player, name, formatKey, careers, career, side }: { player
               <span>{formatKeyLabel(formatKey)}</span>
             </p>
             <h2 className="rise rise-1 mt-2 font-display text-title text-balance break-words uppercase">{name}</h2>
+            {weakest.length ? (
+              <p className="rise rise-2 mt-2 text-base font-medium leading-snug">
+                <span aria-hidden="true">▼</span> Weakest when {side}: {weakest.join("; ")}
+              </p>
+            ) : null}
             <p className="rise rise-2 mt-2 text-sm">
               <Link href={`/players/${player.slug}${qs({ f })}`} className="font-semibold underline underline-offset-4">
                 Full profile <span aria-hidden="true">→</span>
@@ -113,18 +119,21 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
   const { player, career } = dossier;
   const header = await getPlayerHeader(player.slug);
   const phases = meta?.phases[fmtOfKey(dossier.formatKey)] ?? [];
-  const ctx: LabelContext = { bowlingTypes: meta?.bowlingTypes ?? {}, phases };
-  const lab = (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, ctx);
+  const labels: LabelContext = { bowlingTypes: meta?.bowlingTypes ?? {}, phases };
   const name = shortName(player.name);
   const title = displayName(player.name, player.fullName);
-  const order = phases.map((x) => x.key);
-  const batting = planSide(dossier, "batting", name, lab, order);
-  const bowling = planSide(dossier, "bowling", name, lab, order);
+  const ctx: PlanContext = {
+    name,
+    label: (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, labels),
+    phaseOrder: phases.map((x) => x.key),
+    gates: { batting: meta?.thresholds.minBallsClaim ?? 150, bowling: meta?.thresholds.minBallsBowledClaim ?? 240 },
+  };
+  const batting = planSide(dossier, "batting", ctx);
+  const bowling = planSide(dossier, "bowling", ctx);
   const sides = [batting, bowling].filter((s) => s !== null);
   const start = mainSide(career, batting, bowling);
+  const weakest = (sides.find((s) => s.discipline === start)?.weakSpots ?? []).flatMap((s) => s.weakest?.situation.replace(/^\w/, (c) => c.toLowerCase()) ?? []);
   const inFormat = `in ${formatKeyLabel(dossier.formatKey).replace(/^[MW]/, (c) => c.toLowerCase())}s`;
-  const batEmpty = `Not enough balls yet: a record is shown once ${name} has faced ${meta?.thresholds.minBallsSplit ?? 60} balls.`;
-  const bowlEmpty = `Not enough balls yet: a record is shown once ${name} has bowled ${meta?.thresholds.minBallsBowledSplit ?? 90} balls.`;
   const missing = !sides.length
     ? `${title} has not batted or bowled enough ${inFormat} for a plan yet.`
     : dossier.batting && !batting
@@ -135,7 +144,7 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
 
   return (
     <>
-      <PlanBanner player={player} name={title} formatKey={dossier.formatKey} careers={header?.careers ?? []} career={career} side={start} />
+      <PlanBanner player={player} name={title} formatKey={dossier.formatKey} careers={header?.careers ?? []} career={career} side={start} weakest={weakest} />
       {sides.length ? (
         <PlayerPlan
           key={`${player.slug}-${dossier.formatKey}`}
@@ -143,20 +152,7 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
           start={start}
           name={name}
           fullTitle={title}
-          tables={{
-            batting: dossier.batting ? (
-              <>
-                <SplitTable rows={dossier.batting.byPhase} label={lab} caption={`${title} batting, by part of the innings`} subjectHeader="Part of the innings" empty={batEmpty} />
-                <SplitTable rows={dossier.batting.vsType} label={lab} caption={`${title} batting, by type of bowling`} subjectHeader="Bowling type" empty={batEmpty} />
-              </>
-            ) : undefined,
-            bowling: dossier.bowling ? (
-              <>
-                <SplitTable rows={dossier.bowling.byPhase} label={lab} caption={`${title} bowling, by part of the innings`} subjectHeader="Part of the innings" empty={bowlEmpty} />
-                <SplitTable rows={dossier.bowling.byHand} label={lab} caption={`${title} bowling, by the batter's hand`} subjectHeader="Batter" empty={bowlEmpty} />
-              </>
-            ) : undefined,
-          }}
+          inFormat={inFormat}
         />
       ) : null}
       {missing ? <div className="mt-6"><Muted>{missing}</Muted></div> : null}
@@ -165,17 +161,23 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
           <summary className="font-semibold">How this plan is made</summary>
           <div className="mt-3 max-w-3xl space-y-3 text-muted">
             <p>
-              A situation is listed only when {name} does much better or much worse there than {possessive(name)} own overall figure, by more
-              than most comparable players do, and with enough balls behind it. Every number comes from past matches. None of it is a
+              A strength or weakness is listed only when {name} does much better or much worse there than {possessive(name)} own overall figure, by
+              more than most comparable players do, and with enough balls behind it. Every number comes from past matches. None of it is a
               prediction.
             </p>
             <p>
-              “The plan in brief” leads with the strongest situation a captain can choose: the overs, or the type of bowler or batter. It leaves
-              out any situation that cuts both ways, such as one where a batter scores faster but also gets out more.
+              “Where {name} is weakest” leads with the listed weakness that is most unusual for the balls behind it. When nothing is listed, it
+              uses {possessive(name)} own record: {ctx.gates.batting} balls or more when batting, {ctx.gates.bowling} when bowling, with smaller
+              samples pulled towards the overall figure so that a few bad days don’t look like a weakness. It leaves out any situation that cuts both
+              ways, such as one where a batter scores faster but also gets out more.
             </p>
             <p>
-              Runs per dismissal here counts only the times {name} got out while facing the ball, so it can differ a little from the batting
-              average on the profile page. <Link href="/method" className="link">More on the method</Link>
+              The <Term id="battingAverage">batting average</Term> here counts only the times {name} got out while facing the ball, so it can
+              differ a little from the career average on the profile page.
+            </p>
+            <p>
+              The data says nothing about the pitch, or about the line and length of a ball, so neither does this plan.{" "}
+              <Link href="/method" className="link">More on the method</Link>
             </p>
           </div>
         </details>

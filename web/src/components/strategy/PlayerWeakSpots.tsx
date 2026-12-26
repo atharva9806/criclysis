@@ -1,0 +1,156 @@
+"use client";
+
+import { Term } from "@/components/Term";
+import { possessive } from "@/lib/names";
+import type { Aspect, Spot, WeakSpot } from "@/lib/weakspots";
+import { ICON, Label, PLAIN, TONE, show } from "./bits";
+
+type Discipline = "batting" | "bowling";
+
+const TITLE: Record<Discipline, Record<Aspect, { title: string; what: string }>> = {
+  batting: {
+    kind: { title: "The ball", what: "type of bowling and phase" },
+    ground: { title: "The ground", what: "how it has played" },
+    country: { title: "The country", what: "" },
+  },
+  bowling: {
+    kind: { title: "The batter", what: "hand, batting order and phase" },
+    ground: { title: "The ground", what: "how it has played" },
+    country: { title: "The country", what: "" },
+  },
+};
+const BY: Record<Discipline, Record<Aspect, string>> = {
+  batting: { kind: "bowling or phase", ground: "kind of ground", country: "country" },
+  bowling: { kind: "batter or phase", ground: "kind of ground", country: "country" },
+};
+
+const PATHS: Record<Aspect, React.ReactNode> = {
+  // A cricket ball with its seam, a ground with its pitch, a map pin.
+  kind: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 4.2c3 4.6 3 11 0 15.6M15.5 4.2c-3 4.6-3 11 0 15.6" />
+    </>
+  ),
+  ground: (
+    <>
+      <ellipse cx="12" cy="12" rx="10" ry="7.5" />
+      <path d="M10.5 8.5h3v7h-3z" />
+    </>
+  ),
+  country: (
+    <>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.2" />
+    </>
+  ),
+};
+
+function Bar({ label, v, text, max, color, strong = false }: { label: React.ReactNode; v: number; text: string; max: number; color: string; strong?: boolean }) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <dt className={`min-w-0 leading-snug ${strong ? "font-semibold" : "text-muted"}`}>{label}</dt>
+        <dd className={`score shrink-0 ${strong ? "text-[2rem]" : "text-xl"}`}>{text}</dd>
+      </div>
+      <div aria-hidden="true" className="mt-1 h-2.5">
+        <div className="wipe h-full min-w-1 rounded-r-[4px]" style={{ width: `${(100 * v) / max}%`, background: color }} />
+      </div>
+    </div>
+  );
+}
+
+const balls = (s: Spot) => `${s.balls.toLocaleString("en-GB")} balls`;
+
+function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: Discipline }) {
+  const { title, what } = TITLE[discipline][s.aspect];
+  const m = s.metric;
+  const w = s.weakest;
+  const bracket = w ? /^(.*?)\s*\(([^)]+)\)$/.exec(w.situation) : null;
+  const max = Math.max(w?.value ?? 0, m.overall ?? 0, s.strongest?.value ?? 0, 0.01);
+  return (
+    <article className={`card relative flex flex-col overflow-hidden p-5 ${w || s.strongest ? "" : "self-start"}`}>
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5" style={{ background: w ? TONE.attack : PLAIN }} />
+      <h3 className="flex items-center gap-2.5">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted">
+          {PATHS[s.aspect]}
+        </svg>
+        <span className="sub-title">{title}</span>
+        {what ? <span className="min-w-0 text-xs leading-tight text-muted">{what}</span> : null}
+      </h3>
+      {w ? (
+        <>
+          <p className="mt-4 font-display text-[2rem] font-extrabold uppercase leading-[0.98]">
+            <span aria-hidden="true" className="mr-2 text-[0.7em]" style={{ color: TONE.attack }}>
+              {ICON.attack}
+            </span>
+            <span className="sr-only">Weakest: </span>
+            {bracket ? bracket[1] : w.situation}
+            {bracket ? <span className="mt-1 block font-sans text-sm font-normal normal-case text-muted">{bracket[2]}</span> : null}
+          </p>
+          <p className="mt-2 text-base font-medium leading-snug">{w.summary}</p>
+        </>
+      ) : (
+        <p className="mt-4 text-sm leading-relaxed">
+          <b className="font-semibold">No clear weak spot by {BY[discipline][s.aspect]}:</b> {s.none}
+        </p>
+      )}
+      {w || s.strongest ? (
+        <>
+          <p className="mt-4 text-sm text-muted">
+            <Term id={m.term} />
+            {m.higherIsBetter ? "" : ", lower is better"}
+          </p>
+          <dl className="mt-2 space-y-3">
+            {w ? <Bar label={<>Here <span className="font-normal text-muted">· {balls(w)}</span></>} v={w.value} text={show(w.value, m)} max={max} color={TONE.attack} strong /> : null}
+            {m.overall !== null ? <Bar label={`${name} overall`} v={m.overall} text={show(m.overall, m)} max={max} color={PLAIN} /> : null}
+            {s.strongest ? (
+              <Bar
+                label={
+                  <>
+                    <span aria-hidden="true" style={{ color: TONE.avoid }}>
+                      {ICON.avoid}
+                    </span>{" "}
+                    Strongest: <span className="text-fg"><Label text={s.strongest.label} /></span> · {balls(s.strongest)}
+                  </>
+                }
+                v={s.strongest.value}
+                text={show(s.strongest.value, m)}
+                max={max}
+                color={TONE.avoid}
+              />
+            ) : null}
+          </dl>
+        </>
+      ) : null}
+      {w ? (
+        <div className="mt-auto space-y-1.5 pt-4 text-xs leading-relaxed text-muted">
+          {s.also.length ? (
+            <p>
+              Also weaker: {s.also.map((a) => `${a.label} ${show(a.value, m)} (${balls(a)})`).join("; ")}.
+            </p>
+          ) : null}
+          <p>{w.confidence ? `Stands out among comparable ${discipline === "batting" ? "batters" : "bowlers"} · ${w.confidence} confidence` : `Judged on ${possessive(name)} own record only`}</p>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+/** Where the player is weakest: one card each for the ball (or the batter), the ground and the country. */
+export function PlayerWeakSpots({ spots, name, discipline, sub }: { spots: WeakSpot[]; name: string; discipline: Discipline; sub: string }) {
+  if (!spots.length) return null;
+  return (
+    <section aria-labelledby={`${discipline}-weak`} className="mt-8">
+      <h2 id={`${discipline}-weak`} className="section-title">
+        Where {name} is weakest
+      </h2>
+      <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">{sub}</p>
+      <div className={`mt-4 grid grid-cols-1 gap-4 ${spots.length > 2 ? "lg:grid-cols-3" : ""} ${spots.length > 1 ? "md:grid-cols-2" : ""}`}>
+        {spots.map((s) => (
+          <Card key={s.aspect} s={s} name={name} discipline={discipline} />
+        ))}
+      </div>
+    </section>
+  );
+}

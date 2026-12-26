@@ -10,6 +10,8 @@ import type {
   Fmt,
   FormatKey,
   Gender,
+  GroundAssist,
+  GroundScoring,
   Manifest,
   MatchInnings,
   MatchResult,
@@ -356,9 +358,14 @@ export type PlayerDossier = {
   player: PlayerHeader;
   formatKey: FormatKey;
   career: CareerRow | null;
-  batting: { attack: TraitRow[]; avoid: TraitRow[]; vsType: SplitRow[]; byPhase: SplitRow[] } | null;
-  bowling: { strengths: TraitRow[]; weaknesses: TraitRow[]; byHand: SplitRow[]; byPhase: SplitRow[] } | null;
+  batting: { attack: TraitRow[]; avoid: TraitRow[]; splits: SplitsByDimension } | null;
+  bowling: { strengths: TraitRow[]; weaknesses: TraitRow[]; splits: SplitsByDimension } | null;
+  /** The grounds named in the `venue` splits: where they are, and how they have played when the build rates grounds. */
+  grounds: Record<VenueKey, { city: string | null; country: string | null; assist: GroundAssist | null; scoring: GroundScoring | null }>;
 };
+
+/** Splits by dimension ("type", "phase", "country", ...), most balls first. A dimension this build doesn't have is missing. */
+export type SplitsByDimension = Partial<Record<string, SplitRow[]>>;
 
 export type MatchupPlan = {
   formatKey: FormatKey;

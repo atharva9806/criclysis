@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Term } from "@/components/Term";
 import { num } from "@/lib/format";
 import { possessive } from "@/lib/names";
 import { mapVerdict, type MapPoint, type PlanMap, type PlanMetric } from "@/lib/plan";
@@ -50,8 +51,8 @@ function scale(m: PlanMetric, values: number[]): (v: number) => number {
 const size = (balls: number, most: number) => Math.round(Math.max(26, 46 * Math.sqrt(balls / most)));
 
 /**
- * A two-way map of the player's record: how fast they score across, how hard
- * they are to get out going up, with the lines crossing at their overall
+ * A two-way map of the player's record: strike rate (or economy rate) across,
+ * batting average (or bowling strike rate) going up, with the lines crossing at their overall
  * figures. Every dot is numbered and listed beside the map with its figures,
  * so nothing depends on colour, hovering or reading a position.
  */
@@ -131,14 +132,15 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
           <p className="mt-2 min-h-[4.3rem] text-sm leading-relaxed sm:min-h-11" aria-live="polite">
             {at ? (
               <>
-                <b className="font-semibold">{at.label}:</b> {num(at.x, map.x.digits)} {map.x.label.toLowerCase()} and {num(at.y, map.y.digits)} {map.y.label.toLowerCase()}. {mapVerdict(at, map, name, discipline)}
+                <b className="font-semibold">{at.label}:</b> {map.x.label.toLowerCase()} {num(at.x, map.x.digits)}, {map.y.label.toLowerCase()} {num(at.y, map.y.digits)}. {mapVerdict(at, map, name, discipline)}
               </>
             ) : (
               <span className="text-muted">Tap a dot to see what it is.</span>
             )}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            The lines cross at {possessive(name)} overall figures: {num(map.x.overall, map.x.digits)} {map.x.label.toLowerCase()} and {num(map.y.overall, map.y.digits)} {map.y.label.toLowerCase()}.
+            The lines cross at {possessive(name)} overall figures: <Term id={map.x.term}>{map.x.label.toLowerCase()}</Term> {num(map.x.overall, map.x.digits)} and{" "}
+            <Term id={map.y.term}>{map.y.label.toLowerCase()}</Term> {num(map.y.overall, map.y.digits)}.
           </p>
         </div>
         <div className="card h-fit overflow-hidden">

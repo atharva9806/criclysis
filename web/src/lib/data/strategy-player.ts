@@ -1,11 +1,23 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { players, splits } from "@/db/schema";
-import type { PlayerDossier, TraitRow } from "@/lib/contract/db";
-import type { Fmt } from "@/lib/contract/pipeline";
+import { players, splits, venues } from "@/db/schema";
+import type { PlayerDossier, SplitsByDimension, TraitRow } from "@/lib/contract/db";
+import type { Fmt, FormatKey, GroundRating } from "@/lib/contract/pipeline";
 import { toSplitRow } from "@/lib/metrics";
 import { cached } from "./cache";
 import { getPlayerSummary } from "./players";
+
+/** What the plan breaks a record down by; `position` and `inningsNo` are only used to check the overall figures. */
+const DIMENSIONS = ["type", "family", "phase", "typePhase", "hand", "handPhase", "batOrder", "groundAssist", "groundScoring", "venue", "country", "home", "opposition", "position", "inningsNo"];
+
+async function loadGrounds(keys: string[], fk: FormatKey): Promise<PlayerDossier["grounds"]> {
+  if (!keys.length) return {};
+  const rows = await db
+    .select({ key: venues.key, city: venues.city, country: venues.country, rating: sql<GroundRating | null>`${venues.formats} -> ${fk}::text -> 'ground'` })
+    .from(venues)
+    .where(inArray(venues.key, keys));
+  return Object.fromEntries(rows.map((r) => [r.key, { city: r.city, country: r.country, assist: r.rating?.assist ?? null, scoring: r.rating?.scoring ?? null }]));
+}
 
 /**
  * A scouting dossier built only from stored evidence: the player's claims
@@ -19,33 +31,25 @@ async function loadPlayerDossier(slug: string, fmt?: Fmt): Promise<PlayerDossier
   const rows = await db
     .select()
     .from(splits)
-    .where(and(eq(splits.playerId, p.id), eq(splits.formatKey, fk), inArray(splits.dimension, ["type", "phase", "hand"])));
+    .where(and(eq(splits.playerId, p.id), eq(splits.formatKey, fk), inArray(splits.dimension, DIMENSIONS)));
   const all = rows.map(toSplitRow).sort((a, b) => b.balls - a.balls);
+  const grounds = await loadGrounds([...new Set(all.filter((x) => x.dimension === "venue").map((x) => x.subject))], fk);
   const career = s.careers.find((c) => c.formatKey === fk) ?? null;
-  const of = (ts: TraitRow[], d: "batting" | "bowling") => ts.filter((t) => t.discipline === d);
-  const batted = (career?.balls ?? 0) > 0;
-  const bowled = (career?.bowlBalls ?? 0) > 0;
+  const claims = (ts: TraitRow[], d: "batting" | "bowling") => ts.filter((t) => t.discipline === d);
+  const by = (d: "batting" | "bowling") => {
+    const out: SplitsByDimension = {};
+    for (const x of all) if (x.discipline === d) (out[x.dimension] ??= []).push(x);
+    return out;
+  };
   return {
     player: s.player,
     formatKey: fk,
     career,
-    batting: batted
-      ? {
-          attack: of(s.weaknesses, "batting"),
-          avoid: of(s.strengths, "batting"),
-          vsType: all.filter((x) => x.discipline === "batting" && x.dimension === "type"),
-          byPhase: all.filter((x) => x.discipline === "batting" && x.dimension === "phase"),
-        }
-      : null,
-    bowling: bowled
-      ? {
-          strengths: of(s.strengths, "bowling"),
-          weaknesses: of(s.weaknesses, "bowling"),
-          byHand: all.filter((x) => x.discipline === "bowling" && x.dimension === "hand"),
-          byPhase: all.filter((x) => x.discipline === "bowling" && x.dimension === "phase"),
-        }
-      : null,
+    batting: (career?.balls ?? 0) > 0 ? { attack: claims(s.weaknesses, "batting"), avoid: claims(s.strengths, "batting"), splits: by("batting") } : null,
+    bowling: (career?.bowlBalls ?? 0) > 0 ? { strengths: claims(s.strengths, "bowling"), weaknesses: claims(s.weaknesses, "bowling"), splits: by("bowling") } : null,
+    grounds,
   };
 }
 
-export const buildPlayerDossier = cached("buildPlayerDossier", loadPlayerDossier);
+// The key changes with the dossier's shape: hosted caches outlive a deployment.
+export const buildPlayerDossier = cached("buildPlayerDossier.2", loadPlayerDossier);

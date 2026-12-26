@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CareerRow, PlayerDossier, SplitRow, TraitRow } from "@/lib/contract/db";
 import { toSplitRow } from "@/lib/metrics";
-import { bannerStats, mainSide, mapVerdict, planSide, signedPct } from "./plan";
+import { bannerStats, mainSide, mapVerdict, planSide, signedPct, type PlanContext } from "./plan";
 
 const claim = (over: Partial<TraitRow>): TraitRow => ({
   kind: "weakness",
@@ -43,12 +43,14 @@ const dossier = (over: Partial<PlayerDossier> = {}, batting: Partial<NonNullable
     player: {},
     formatKey: "odi-m",
     career,
-    batting: { attack: [deathAvg, england, ppAvg, ppSr], avoid: [deathSr, medium], vsType: [split("type", "rm", 90, 80, 1)], byPhase: phases, ...batting },
+    batting: { attack: [deathAvg, england, ppAvg, ppSr], avoid: [deathSr, medium], splits: { type: [split("type", "rm", 90, 80, 1)], phase: phases }, ...batting },
     bowling: null,
+    grounds: {},
     ...over,
   }) as PlayerDossier;
 
-const plan = (d = dossier()) => planSide(d, "batting", "Kohli", (r) => r.subject, ["powerplay", "middle", "death"])!;
+const ctx = (name = "Kohli"): PlanContext => ({ name, label: (r) => r.subject, phaseOrder: ["powerplay", "middle", "death"], gates: { batting: 150, bowling: 240 } });
+const plan = (d = dossier()) => planSide(d, "batting", ctx())!;
 
 describe("planSide claims", () => {
   it("works out the change from the player's own overall figure and puts the biggest first", () => {
@@ -59,23 +61,23 @@ describe("planSide claims", () => {
       ["Against England", "−30%"],
       ["In the powerplay (overs 1-10)", "−22%"],
     ]);
-    expect(p.groups).toEqual(["overs", "bowling", "place"]);
+    expect(p.groups).toEqual(["phase", "bowling", "place"]);
   });
 
   it("marks a situation that is both a strength and a weakness", () => {
     const p = plan();
-    expect(p.attack[0].mixed).toBe("Cuts both ways: here, Kohli also scores faster (149.1 runs per 100 balls, against 94.7 overall).");
-    expect(p.avoid.find((c) => c.situation.startsWith("At the death"))!.mixed).toContain("Kohli also gets out more cheaply (35.0 runs per dismissal, against 59.4 overall)");
+    expect(p.attack[0].mixed).toBe("Cuts both ways: here, Kohli also scores faster (strike rate 149.1 against 94.7 overall).");
+    expect(p.avoid.find((c) => c.situation.startsWith("At the death"))!.mixed).toContain("Kohli also gets out more cheaply (batting average 35.0 against 59.4 overall)");
     expect(p.attack[1].mixed).toBeNull();
   });
 
   it("says when a weakness still beats the typical player, and the reverse", () => {
     const p = plan();
     expect(p.attack[0].context).toBe("Even so, this is still better than the typical comparable batter here (30.0).");
-    expect(p.avoid.find((c) => c.measure === "Runs per 100 balls")!.context).toBe("Even so, the typical comparable batter does better here (150.2).");
+    expect(p.avoid.find((c) => c.metric === "strikeRate")!.context).toBe("Even so, the typical comparable batter does better here (150.2).");
     // Worse than usual and no better than typical: nothing to add.
-    expect(p.attack.find((c) => c.situation.startsWith("In the powerplay") && c.measure === "Runs per dismissal")!.context).toBeNull();
-    expect(p.attack.find((c) => c.measure === "Runs per 100 balls")!.context).toBeNull();
+    expect(p.attack.find((c) => c.situation.startsWith("In the powerplay") && c.metric === "average")!.context).toBeNull();
+    expect(p.attack.find((c) => c.metric === "strikeRate")!.context).toBeNull();
   });
 
   it("shows no change without an overall figure", () => {
@@ -83,44 +85,44 @@ describe("planSide claims", () => {
   });
 });
 
-describe("the plan in brief", () => {
-  it("leads with a situation the captain chooses that doesn't cut both ways", () => {
-    const p = plan();
-    expect(p.bestAttack!.situation).toBe("In the powerplay (overs 1-10)");
-    expect(p.bestAttack!.summary).toBe("Kohli gets out more cheaply and scores more slowly.");
-    expect(p.bestAttack!.claims).toHaveLength(2);
-    expect(p.biggestDanger!.situation).toBe("Against right-arm medium bowling");
-  });
+describe("overall figures", () => {
+  const overall = (p: ReturnType<typeof plan>) => Object.fromEntries(p.metrics.map((m) => [m.key, m.overall]));
+  const noClaims = { attack: [], avoid: [] };
 
-  it("prefers a better sample, and falls back when there is no choice", () => {
-    const lowPp = { ...ppAvg, confidence: "low" as const };
-    const spin = claim({ rank: 5, dimensionKey: "vs_family", subject: "Spin", subjectKey: "spin", value: 50, confidence: "medium" });
-    expect(plan(dossier({}, { attack: [lowPp, spin], avoid: [] })).bestAttack!.situation).toBe("Against spin");
-    expect(plan(dossier({}, { attack: [lowPp], avoid: [] })).bestAttack!.situation).toBe("In the powerplay (overs 1-10)");
-    expect(plan(dossier({}, { attack: [england], avoid: [] })).bestAttack!.situation).toBe("Against England");
-    expect(plan(dossier({}, { attack: [deathAvg], avoid: [deathSr] })).bestAttack).toBeNull();
-  });
-});
-
-describe("the charts", () => {
-  it("puts the phases in playing order", () => {
-    expect(plan().charts[0].rows.map((r) => r.label)).toEqual(["powerplay", "middle", "death"]);
-    expect(plan().charts[0].rows[1].values.average).toBeNull();
-  });
-
-  it("takes overall figures from the record, and from the phases only when they cover the whole career", () => {
-    const overall = (p: ReturnType<typeof plan>) => Object.fromEntries(p.metrics.map((m) => [m.key, m.overall]));
+  it("come from the record, and from splits only when they cover the whole career", () => {
     expect(overall(plan())).toEqual({ average: 59.41, strikeRate: 90, boundaryPct: 10, dotPct: 40 });
-    const noClaims = { attack: [], avoid: [] };
     expect(overall(plan(dossier({}, noClaims))).average).toBe(54);
     // The middle overs fell below the sample gate, so the rest can't stand for the career.
-    const partial = plan(dossier({}, { ...noClaims, byPhase: phases.slice(0, 2) }));
-    expect(overall(partial)).toEqual({ average: null, strikeRate: 90, boundaryPct: 10, dotPct: null });
+    const partial = { ...noClaims, splits: { phase: phases.slice(0, 2) } };
+    expect(overall(plan(dossier({}, partial)))).toEqual({ average: null, strikeRate: 90, boundaryPct: 10, dotPct: null });
+    // Another cut of the record that does cover it will do, and then the career average.
+    const country = [split("country", "India", 300, 270, 6, 150)];
+    expect(overall(plan(dossier({}, { ...noClaims, splits: { phase: phases.slice(0, 2), country } })))).toMatchObject({ average: 45, dotPct: 50 });
+    expect(overall(plan(dossier({ career: { ...career, batAvg: 43.2 } }, partial))).average).toBe(43.2);
   });
 
   it("has no side without a claim or a split", () => {
-    expect(planSide(dossier({}, { attack: [], avoid: [], vsType: [], byPhase: [] }), "batting", "Kohli", (r) => r.subject, [])).toBeNull();
-    expect(planSide(dossier(), "bowling", "Kohli", (r) => r.subject, [])).toBeNull();
+    expect(planSide(dossier({}, { ...noClaims, splits: {} }), "batting", ctx())).toBeNull();
+    expect(planSide(dossier(), "bowling", ctx())).toBeNull();
+  });
+});
+
+describe("grounds", () => {
+  it("says where a ground is and how it has played", () => {
+    const venue = ["Lord's, London", "Eden Gardens", "Nehru Stadium|Kochi"].map((v) => split("venue", v, 200, 180, 4));
+    const p = plan(
+      dossier(
+        {
+          grounds: {
+            "Lord's, London": { city: "London", country: "England", assist: "pace", scoring: "low" },
+            "Eden Gardens": { city: "Kolkata", country: "India", assist: "even", scoring: "par" },
+          },
+        },
+        { splits: { venue } },
+      ),
+    );
+    expect(p.views.find((v) => v.key === "ground")!.venues.map((v) => v.sub)).toEqual(["England · pace-friendly, low-scoring", "Kolkata, India", "Kochi"]);
+    expect(p.views.find((v) => v.key === "ground")!.venues[2].label).toBe("Nehru Stadium");
   });
 });
 
@@ -129,7 +131,7 @@ describe("the threat map", () => {
   const types = [split("type", "fast", 100, 120, 1), split("type", "slow", 100, 60, 3), split("type", "swing", 100, 120, 3), split("type", "never", 80, 70, 0)];
 
   it("puts better-on-both in the danger zone and worse-on-both in the attack zone", () => {
-    const m = plan(dossier({}, { vsType: types, byPhase: [] })).map!;
+    const m = plan(dossier({}, { splits: { type: types } })).map!;
     expect(m.views.map((v) => v.label)).toEqual(["Type of bowling"]);
     expect(m.views[0].points.map((p) => [p.n, p.label, p.zone])).toEqual([
       [1, "fast", "avoid"],
@@ -140,7 +142,7 @@ describe("the threat map", () => {
   });
 
   it("says in words what a dot means", () => {
-    const m = plan(dossier({}, { vsType: types, byPhase: [] })).map!;
+    const m = plan(dossier({}, { splits: { type: types } })).map!;
     const [fast, slow, swing] = m.views[0].points;
     expect([fast, slow, swing].map((p) => mapVerdict(p, m, "Kohli", "batting"))).toEqual([
       "Kohli scores faster and makes more runs before getting out than usual.",
@@ -155,7 +157,7 @@ describe("the threat map", () => {
   });
 
   it("keeps the phases in a view of their own", () => {
-    const m = plan(dossier({}, { vsType: types })).map!;
+    const m = plan(dossier({}, { splits: { type: types, phase: phases } })).map!;
     expect(m.views.map((v) => [v.key, v.points.map((p) => p.label)])).toEqual([
       ["kind", ["fast", "slow", "swing"]],
       ["phase", ["powerplay", "death"]],
@@ -163,8 +165,8 @@ describe("the threat map", () => {
   });
 
   it("is left out without a centre or enough points", () => {
-    expect(plan(dossier({}, { vsType: types.slice(0, 1), byPhase: [] })).map).toBeNull();
-    expect(plan(dossier({}, { attack: [], avoid: [], vsType: types, byPhase: [] })).map).toBeNull();
+    expect(plan(dossier({}, { splits: { type: types.slice(0, 1) } })).map).toBeNull();
+    expect(plan(dossier({}, { attack: [], avoid: [], splits: { type: types } })).map).toBeNull();
   });
 });
 
@@ -176,14 +178,13 @@ describe("bowling", () => {
       bowling: {
         weaknesses: [claim({ discipline: "bowling", dimensionKey: "vs_hand_econ", subject: "Left-handed batters", subjectKey: "left", metric: "economy", value: 6, baseline: 5, cohortMedian: 6.5, higherIsBetter: false, percentile: 10 })],
         strengths: [],
-        byHand: [],
-        byPhase: [],
+        splits: {},
       },
     });
-    const p = planSide(d, "bowling", "Bumrah", (r) => r.subject, [])!;
+    const p = planSide(d, "bowling", ctx("Bumrah"))!;
     expect(p.attack[0]).toMatchObject({ situation: "To left-handed batters", does: "Gives away more runs", group: "batter", context: "Even so, this is still better than the typical comparable bowler here (6.50)." });
     expect(signedPct(p.attack[0].change!)).toBe("+20%");
-    expect(p.charts).toEqual([]);
+    expect(p.views).toEqual([]);
     expect(p.metrics.every((m) => m.key === "dotPct" || !m.higherIsBetter)).toBe(true);
     expect(mainSide(d.career, null, p)).toBe("bowling");
   });
@@ -198,11 +199,12 @@ describe("small helpers", () => {
     const p = plan();
     expect(mainSide({ ...career, balls: 100, bowlBalls: 900 }, p, p)).toBe("bowling");
     expect(mainSide(career, p, p)).toBe("batting");
+    expect(mainSide({ ...career, balls: 0, bowlBalls: 83 }, null, null)).toBe("bowling");
     expect(mainSide(null, null, null)).toBe("batting");
   });
 
-  it("leaves the average out of the banner", () => {
-    expect(bannerStats(career, "batting").map((s) => s.label)).toEqual(["Matches", "Runs", "Runs per 100 balls", "Hundreds"]);
+  it("leaves the batting average out of the banner", () => {
+    expect(bannerStats(career, "batting").map((s) => s.label)).toEqual(["Matches", "Runs", "Strike rate", "Hundreds"]);
     expect(bannerStats(null, "batting")).toEqual([]);
   });
 });

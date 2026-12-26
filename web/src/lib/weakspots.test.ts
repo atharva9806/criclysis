@@ -61,6 +61,15 @@ describe("weak spots from stored claims", () => {
     expect(c.metric).toMatchObject({ key: "average", overall: 40 });
   });
 
+  it("mentions a bigger drop that is less unusual among comparable players", () => {
+    const rows = [bat("country", "India", 900, 450, 15), bat("country", "England", 1500, 750, 40), bat("country", "Wales", 160, 78, 3)]; // 30, 18.8, 26
+    const [c] = batting(rows, claims.slice(0, 1));
+    expect([c.weakest!.label, c.bigger!.label, c.bigger!.value]).toEqual(["India", "England", 18.75]);
+    // Listed already, or smaller once its sample is allowed for: nothing to add.
+    expect(batting(rows, claims)[0].bigger).toBeNull();
+    expect(batting([rows[0], rows[2]], claims.slice(0, 1))[0].bigger).toBeNull();
+  });
+
   it("puts a better sample before a low-confidence claim", () => {
     const [c] = batting([], [claim({ subject: "Wales", subjectKey: "Wales", confidence: "low" }), ...claims.slice(1)]);
     expect(c.weakest!.label).toBe("England");
@@ -161,6 +170,6 @@ describe("weak spots from the player's own splits", () => {
 
   it("says why when nothing qualifies, and leaves out what the build doesn't have", () => {
     expect(batting([bat("country", "India", 100, 50, 1)]).map((s) => [s.aspect, s.weakest, s.none])).toEqual([["country", null, "nothing has the 150 balls it takes to judge yet."]]);
-    expect(batting([bat("country", "India", 396, 190, 5), bat("country", "Wales", 80, 20, 1)])[0].none).toBe("only one, India, has the 150 balls it takes to judge.");
+    expect(batting([bat("country", "India", 396, 190, 5), bat("country", "Wales", 80, 20, 1)])[0].none).toBe("only one has the 150 balls it takes to judge: India.");
   });
 });

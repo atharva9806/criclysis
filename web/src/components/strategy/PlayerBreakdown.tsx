@@ -110,7 +110,7 @@ function BarCard({ group, scale, common, sub }: { group: RowGroup; scale: Diverg
       {small.length ? (
         <div className={`px-4 py-3 text-xs text-muted sm:px-5 ${ranked.length ? "border-t border-line" : ""}`}>
           <p>Fewer than {side.gate} balls, too few to judge:</p>
-          <ul className="mt-1.5 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2">
+          <ul className="mt-1.5 space-y-1">
             {small.map((r) => (
               <li key={r.key} className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0">
@@ -159,6 +159,12 @@ function ColHead({ abbr, term, meaning }: { abbr?: string; term: string; meaning
       </Explain>
     </th>
   );
+}
+
+/** Keeps a bracket such as "(1-3)" on one line in the narrow first column. */
+function Unbroken({ text }: { text: string }) {
+  const at = text.search(/\([^)]*\)$/);
+  return at < 1 ? text : <>{text.slice(0, at)}<span className="whitespace-nowrap">{text.slice(at)}</span></>;
 }
 
 function Table({ view, side, metric, name }: Common & { view: BreakdownView }) {
@@ -215,7 +221,7 @@ function Table({ view, side, metric, name }: Common & { view: BreakdownView }) {
                 {[...ranked, ...small].map((r) => (
                   <tr key={r.key} className={r.balls < side.gate ? "text-muted" : ""}>
                     <th scope="row">
-                      {r.label}
+                      <Unbroken text={r.label} />
                       {r.sub ? <span className="block text-xs font-normal text-muted">{r.sub}</span> : null}
                     </th>
                     {cells(r)}
@@ -246,6 +252,7 @@ export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }
   const drawn = [...view.groups.flatMap((g) => g.rows), ...view.venues].filter((r) => r.balls >= side.gate).flatMap((r) => r.values[metric.key] ?? []);
   const scale = divergingScale(metric, drawn);
   const cards = view.groups.map((g) => <BarCard key={`${view.key}-${g.title}`} group={g} scale={scale} common={common} />);
+  const judged = [...view.groups.flatMap((g) => g.rows), ...view.venues].some((r) => r.balls >= side.gate);
   const kinds = view.key === "ground" && view.groups.length > 0;
   return (
     <section aria-labelledby={`${side.discipline}-breakdown`} className="mt-12">
@@ -278,7 +285,7 @@ export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }
         <span>
           <Term id={metric.term} />: {metric.higherIsBetter ? "higher" : "lower"} is better for {name}.
         </span>
-        {metric.overall !== null ? (
+        {metric.overall !== null && judged ? (
           <>
             <span className="inline-flex items-center gap-2">
               <span aria-hidden="true" className="h-2.5 w-4 rounded-l-[3px]" style={{ background: TONE.attack }} /> Left, weaker
@@ -293,9 +300,9 @@ export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }
               <span aria-hidden="true" className="h-2.5 w-4 rounded-[3px]" style={{ background: PLAIN }} /> Within {100 * LEVEL}%
             </span>
           </>
-        ) : (
+        ) : metric.overall === null ? (
           <span>There is no overall figure to compare with, so there are no bars.</span>
-        )}
+        ) : null}
       </p>
       {kinds ? (
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted">
@@ -305,7 +312,14 @@ export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }
           </Link>
         </p>
       ) : null}
-      {view.heat ? (
+      {!judged ? (
+        <div className="mt-4 space-y-4">
+          <p className="rounded-card border border-dashed border-line-strong bg-surface px-5 py-4 text-sm leading-relaxed text-muted">
+            Nothing here has the {side.gate} balls it takes to judge yet, so there are no bars. These are the figures so far.
+          </p>
+          <Table view={view} {...common} />
+        </div>
+      ) : view.heat ? (
         // Two columns of cards rather than rows, so a short card leaves no hole beside a tall one.
         <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <div className="grid gap-4">{cards.filter((_, i) => i !== 2)}</div>
@@ -320,15 +334,17 @@ export function PlayerBreakdown({ side, name }: { side: PlanSide; name: string }
           {view.venues.length ? <Grounds key="venues" venues={view.venues} scale={scale} common={common} /> : null}
         </div>
       )}
-      <details className="group mt-3">
-        <summary className="inline-flex min-h-10 items-center text-sm font-medium text-accent">
-          <span className="group-open:hidden">See every number in a table</span>
-          <span className="hidden group-open:inline">Hide the table</span>
-        </summary>
-        <div className="mt-2">
-          <Table view={view} {...common} />
-        </div>
-      </details>
+      {judged ? (
+        <details className="group mt-3">
+          <summary className="inline-flex min-h-10 items-center text-sm font-medium text-accent">
+            <span className="group-open:hidden">See every number in a table</span>
+            <span className="hidden group-open:inline">Hide the table</span>
+          </summary>
+          <div className="mt-2">
+            <Table view={view} {...common} />
+          </div>
+        </details>
+      ) : null}
     </section>
   );
 }

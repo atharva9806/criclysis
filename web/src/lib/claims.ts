@@ -52,7 +52,7 @@ const ENTRY_WORDS: Record<string, string> = {
 const GROUND_WORDS: Record<string, string> = {
   pace: "At pace-friendly grounds",
   spin: "At spin-friendly grounds",
-  even: "At balanced grounds (neither pace nor spin helped)",
+  even: "At grounds that favour neither (pace or spin)",
   high: "At high-scoring grounds",
   par: "At average-scoring grounds",
   low: "At low-scoring grounds",
@@ -155,7 +155,7 @@ export function claimParts(t: TraitRow): ClaimParts | null {
     value,
     overall: figure(t.baseline),
     typical: figure(t.cohortMedian),
-    rank: strength ? `That gain is bigger than ${share}% of comparable ${who} make here.` : `That drop is bigger than ${share}% of comparable ${who} show here.`,
+    rank: strength ? `That gain is bigger than ${share}% of comparable ${who} make here.` : `That is a bigger fall-off than ${share}% of comparable ${who} show here.`,
   };
 }
 

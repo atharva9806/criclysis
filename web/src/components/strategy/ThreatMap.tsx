@@ -28,7 +28,9 @@ const WORDS = {
   },
 } as const;
 
-const fill = (z: MapPoint["zone"]) => (z === "mixed" ? PLAIN : TONE[z]);
+/** The orange is a touch darker here, so the white number on it reaches 4.5:1 in the light theme. */
+const FILL = { mixed: PLAIN, avoid: TONE.avoid, attack: `color-mix(in srgb, ${TONE.attack} 92%, black)` };
+const fill = (z: MapPoint["zone"]) => FILL[z];
 
 /**
  * Places a measure on 0-1 so that further right (or up) is always better for
@@ -118,8 +120,8 @@ export function ThreatMap({ map, name, discipline }: { map: PlanMap; name: strin
                     aria-hidden="true"
                     title={p.label}
                     onClick={() => toggle(p.key)}
-                    className={`absolute grid -translate-x-1/2 translate-y-1/2 cursor-pointer place-items-center rounded-full font-display text-sm font-bold text-surface ring-2 ring-surface transition-[opacity,transform] duration-200 hover:z-[5] hover:scale-110 ${on ? "z-[6] scale-125 !ring-[3px] !ring-fg" : "z-[1]"} ${picked && !on ? "opacity-35" : ""}`}
-                    style={{ left: `${100 * x(p.x)}%`, bottom: `${100 * y(p.y)}%`, width: d, height: d, background: fill(p.zone) }}
+                    className={`absolute grid -translate-x-1/2 translate-y-1/2 cursor-pointer place-items-center rounded-full font-display text-sm font-bold ring-2 ring-surface transition-[background-color,transform] duration-200 hover:z-[5] hover:scale-110 ${on ? "z-[6] scale-125 !ring-[3px] !ring-fg" : "z-[1]"} ${picked && !on ? "text-fg" : "text-surface"}`}
+                    style={{ left: `${100 * x(p.x)}%`, bottom: `${100 * y(p.y)}%`, width: d, height: d, background: picked && !on ? `color-mix(in srgb, ${fill(p.zone)} 30%, var(--surface-2))` : fill(p.zone) }}
                   >
                     {p.n}
                   </span>

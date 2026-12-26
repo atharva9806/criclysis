@@ -48,14 +48,12 @@ const PATHS: Record<Aspect, React.ReactNode> = {
 
 function Bar({ label, v, text, max, color, strong = false }: { label: React.ReactNode; v: number; text: string; max: number; color: string; strong?: boolean }) {
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3 text-sm">
-        <dt className={`min-w-0 leading-snug ${strong ? "font-semibold" : "text-muted"}`}>{label}</dt>
-        <dd className={`score shrink-0 ${strong ? "text-[2rem]" : "text-xl"}`}>{text}</dd>
-      </div>
-      <div aria-hidden="true" className="mt-1 h-2.5">
+    <div className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1">
+      <dt className={`min-w-0 text-sm leading-snug ${strong ? "font-semibold" : "text-muted"}`}>{label}</dt>
+      <dd className={`score ${strong ? "text-[2rem]" : "text-xl"}`}>{text}</dd>
+      <dd aria-hidden="true" className="col-span-2 h-2.5">
         <div className="wipe h-full min-w-1 rounded-r-[4px]" style={{ width: `${(100 * v) / max}%`, background: color }} />
-      </div>
+      </dd>
     </div>
   );
 }
@@ -65,6 +63,7 @@ const balls = (s: Spot) => `${s.balls.toLocaleString("en-GB")}\u00a0balls`;
 function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: Discipline }) {
   const { title, what } = TITLE[discipline][s.aspect];
   const m = s.metric;
+  const who = discipline === "batting" ? "batters" : "bowlers";
   const w = s.weakest;
   const bracket = w ? /^(.*?)\s*\(([^)]+)\)$/.exec(w.situation) : null;
   const max = Math.max(w?.value ?? 0, m.overall ?? 0, s.strongest?.value ?? 0, 0.01);
@@ -130,7 +129,12 @@ function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: 
               Also weaker: {s.also.map((a) => `${a.label} ${show(a.value, m)} (${balls(a)})`).join("; ")}.
             </p>
           ) : null}
-          <p>{w.confidence ? `Stands out among comparable ${discipline === "batting" ? "batters" : "bowlers"} · ${w.confidence} confidence` : `Judged on ${possessive(name)} own record only`}</p>
+          {s.bigger ? (
+            <p>
+              Further from the overall figure, but less unusual among comparable {who}: {s.bigger.label} {show(s.bigger.value, m)} ({balls(s.bigger)}).
+            </p>
+          ) : null}
+          <p>{w.confidence ? `Stands out among comparable ${who} · ${w.confidence} confidence` : `Judged on ${possessive(name)} own record only`}</p>
         </div>
       ) : null}
     </article>

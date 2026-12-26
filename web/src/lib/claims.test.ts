@@ -53,13 +53,13 @@ describe("plain-language claims", () => {
   it("writes a batting weakness, never claiming more than the percentile", () => {
     expect(plainClaim(kohliDeathAvg, "Kohli")).toBe(
       "At the death (overs 41-50), Kohli gets out more cheaply: batting average 35.0 against 59.4 overall. " +
-        "That drop is bigger than 99% of comparable batters show here.",
+        "That is a bigger fall-off than 99% of comparable batters show here.",
     );
   });
 
   it("rounds the share down", () => {
     expect(plainClaim({ ...kohliDeathSR, percentile: 70.9 }, "Kohli")).toContain("bigger than 70% of");
-    expect(plainClaim({ ...kohliDeathAvg, percentile: 29.5 }, "Kohli")).toContain("bigger than 70% of");
+    expect(plainClaim({ ...kohliDeathAvg, percentile: 29.5 }, "Kohli")).toContain("bigger fall-off than 70% of");
   });
 
   it("uses bowling words, where a lower figure is better", () => {
@@ -71,7 +71,7 @@ describe("plain-language claims", () => {
     const sr = bowler({ kind: "weakness", dimensionKey: "phase_sr", subject: "Powerplay (1-6)", subjectKey: "powerplay", metric: "strike_rate", value: 40, baseline: 30, percentile: 12 });
     expect(plainClaim(sr, "Bumrah")).toBe(
       "In the powerplay (overs 1-6), Bumrah takes wickets less often: bowling strike rate 40.0 against 30.0 overall. " +
-        "That drop is bigger than 88% of comparable bowlers show here.",
+        "That is a bigger fall-off than 88% of comparable bowlers show here.",
     );
   });
 
@@ -80,7 +80,7 @@ describe("plain-language claims", () => {
     const entry = { ...kohliDeathAvg, dimensionKey: "entry", subject: "New at the crease (first 15 balls)", subjectKey: "new", metric: "balls_per_dismissal", value: 12.83, baseline: 14.33, percentile: 24 };
     expect(plainClaim(entry, "Bumrah")).toBe(
       "When new at the crease (first 15 balls), Bumrah gets out sooner: 12.8 balls per dismissal against 14.3 overall. " +
-        "That drop is bigger than 76% of comparable batters show here.",
+        "That is a bigger fall-off than 76% of comparable batters show here.",
     );
   });
 
@@ -95,7 +95,7 @@ describe("plain-language claims", () => {
     expect(s("country", "Australia", "Australia")).toBe("In Australia");
     expect(s("opposition", "England", "England")).toBe("Against England");
     expect(s("ground_assist", "Spin-friendly grounds", "spin")).toBe("At spin-friendly grounds");
-    expect(s("ground_assist", "Grounds that favour neither", "even")).toBe("At balanced grounds (neither pace nor spin helped)");
+    expect(s("ground_assist", "Grounds that favour neither", "even")).toBe("At grounds that favour neither (pace or spin)");
     expect(s("ground_scoring", "Low-scoring grounds", "low")).toBe("At low-scoring grounds");
     expect(s("bat_order", "Lower order (8-11)", "tail")).toBe("To the lower order (numbers 8-11)");
     expect(s("something_new", "A label", "x")).toBe("A label");

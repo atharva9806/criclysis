@@ -50,6 +50,8 @@ export type WeakSpot = {
   strongest: Spot | null;
   /** The next weak spots on the same measure. */
   also: Spot[];
+  /** Further from the overall figure than a claimed weak spot, which the pipeline ranks lower because it is less unusual among comparable players. */
+  bigger: Spot | null;
   /** Why there is no weakest, as the end of a sentence. */
   none: string | null;
 };
@@ -148,8 +150,10 @@ export function weakSpots(input: Input): WeakSpot[] {
       : `${name} ${doesWords(discipline, METRIC[metric.key], false)}.`;
     const spot = weakest ? fromClaim(weakest) : lows[0] ? fromRow(lows[0].row, metric) : null;
     const next = weakest ? weak.filter((c) => c.metric === weakest.metric && c.row !== weakest.row).map(fromClaim) : lows.slice(1).map((x) => fromRow(x.row, metric));
+    const change = weakest ? mine.find((x) => x.row.key === weakest.row)?.gain : undefined;
+    const bigger = change === undefined ? undefined : lows.find((x) => x.gain < change && !next.some((n) => n.row === x.row.key));
     const top = best ? fromClaim(best) : highs[0] ? fromRow(highs[0].row, metric) : null;
-    return [{ aspect, metric, weakest: spot && { ...spot, summary }, strongest: top, also: next.slice(0, 2), none: spot ? null : whyNone(rows, metric, gate, name) }];
+    return [{ aspect, metric, weakest: spot && { ...spot, summary }, strongest: top, also: next.slice(0, 2), bigger: bigger ? fromRow(bigger.row, metric) : null, none: spot ? null : whyNone(rows, metric, gate, name) }];
   });
 }
 
@@ -159,6 +163,6 @@ function whyNone(rows: PlanRow[], metric: PlanMetric, gate: number, name: string
   const enough = rows.filter((r) => r.balls >= gate);
   if (!enough.length) return `nothing has the ${gate} balls it takes to judge yet.`;
   if (metric.overall === null) return `there is no overall ${metric.label.toLowerCase()} to compare with yet.`;
-  if (enough.length === 1) return `only one, ${enough[0].label}, has the ${gate} balls it takes to judge.`;
+  if (enough.length === 1) return `only one has the ${gate} balls it takes to judge: ${enough[0].label}.`;
   return `of ${enough.length} with at least ${gate} balls, none is clearly worse than ${name} overall.`;
 }

@@ -48,8 +48,8 @@ export type FullCareerRow = CareerRow & {
   own?: CareerRow | null;
   /** Figures that cover only the matches we have ball by ball, not the whole career. */
   partial?: ReadonlySet<CareerField>;
-  /** The fewest and most runs conceded that wickets and a rounded bowling average allow. */
-  concededRange?: [number, number] | null;
+  /** Runs conceded over the whole career, as near as Wikipedia's rounded average gives them; null when it has none. */
+  conceded?: number | null;
 };
 
 /** The formats' statuses whose Wikipedia figures are shown as the career record. */
@@ -67,17 +67,18 @@ const EMPTY = (fk: CareerRow["formatKey"], format: Fmt): CareerRow => ({
   wickets: null, maidens: null, bowlAvg: null, bowlEcon: null, bowlSr: null, best: null, fourWkts: null, fiveWkts: null, strengths: 0, weaknesses: 0,
 });
 
-/** Two decimals of a value known only to lie in [low, high]; null when it could round either way. */
-function settled(low: number, high: number): number | null {
-  const [a, b] = [Math.round(low * 100), Math.round(high * 100)];
-  return a === b ? a / 100 : null;
-}
+const round2 = (v: number) => Math.round(100 * v) / 100;
 
-/** The fewest and most whole runs that give this average, to two decimals, from this many wickets. */
-function runsAllowed(wickets: number, average: number): [number, number] {
+/**
+ * The runs conceded behind a bowling average with two decimals. Articles
+ * round it or cut it off, so it stands for anything from 0.005 below to 0.01
+ * above: often one whole number, and otherwise close enough for a rate with
+ * two decimals, whose last digit can then be one out.
+ */
+function concededFrom(wickets: number, average: number): { runs: number; exact: boolean } {
   const low = Math.ceil((average - 0.005) * wickets - 1e-6);
-  const high = Math.floor((average + 0.005) * wickets + 1e-6);
-  return low <= high ? [low, high] : [Math.round(average * wickets), Math.round(average * wickets)];
+  const high = Math.ceil((average + 0.01) * wickets - 1e-6) - 1;
+  return low === high ? { runs: low, exact: true } : { runs: average * wickets, exact: false };
 }
 
 function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): FullCareerRow {
@@ -94,8 +95,8 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
     put("fifties", r.fifties);
     if (r.highest === null) partial.add("highest");
     else [row.highest, row.highestNotOut] = [r.highest, r.highestNotOut];
-    // Average and dismissals go together: both the career's, or neither.
-    row.batAvg = r.batAvg;
+    // Average and dismissals go together: both the career's, or neither. Rounded here, because some articles cut the average off.
+    row.batAvg = r.outs ? round2(r.runs / r.outs) : r.batAvg;
     row.outs = r.batAvg === null && r.runs === 0 ? base.outs : r.outs;
     for (const k of BAT_OWN) partial.add(k);
   } else if (hasRecord(base, "batting")) {
@@ -121,18 +122,15 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
     else if (r.wickets > 0) partial.add("best");
     row.bowlAvg = r.bowlAvg;
     row.bowlSr = r.wickets > 0 ? Math.round((10 * r.balls) / r.wickets) / 10 : null;
-    const range = r.bowlAvg !== null && r.wickets > 0 ? runsAllowed(r.wickets, r.bowlAvg) : null;
-    row.concededRange = range;
-    row.bowlEcon = range && r.balls > 0 ? settled((6 * range[0]) / r.balls, (6 * range[1]) / r.balls) : null;
     for (const k of BOWL_OWN) partial.add(k);
-    if (range && range[0] === range[1]) {
-      row.runsConceded = range[0];
+    const conceded = r.bowlAvg !== null && r.wickets > 0 ? concededFrom(r.wickets, r.bowlAvg) : null;
+    row.conceded = r.balls === 0 ? 0 : (conceded?.runs ?? null);
+    if (conceded?.exact) {
+      row.runsConceded = conceded.runs;
       partial.delete("runsConceded");
     }
-    if (row.bowlEcon === null) {
-      row.bowlEcon = base.bowlEcon;
-      partial.add("bowlEcon");
-    }
+    if (conceded && r.balls > 0) row.bowlEcon = round2((6 * conceded.runs) / r.balls);
+    else partial.add("bowlEcon");
   } else if (hasRecord(base, "bowling")) {
     for (const k of [...BOWL, ...BOWL_OWN]) partial.add(k);
     if (r.fiveWickets !== null) {
@@ -288,8 +286,6 @@ export function battingTotal(careers: FullCareerRow[]): BattingTotal | null {
 export type BowlingTotal = {
   /** Figures that cover only the matches we have ball by ball. */
   partial: ReadonlySet<string>;
-  /** Rates that rounded averages settle to one decimal only. */
-  rounded: ReadonlySet<string>;
   formats: Fmt[];
   matches: number | null;
   innings: number | null;
@@ -325,23 +321,20 @@ export function bowlingTotal(careers: FullCareerRow[]): BowlingTotal | null {
   if (rows.some((c) => c.partial?.has("best"))) partial.add("best");
   if (only?.partial?.has("bowlEcon")) partial.add("economy");
   if (rows.some((c) => c.partial?.has("wickets"))) for (const f of ["average", "economy", "strikeRate"]) partial.add(f);
-  // Runs conceded over the whole career, as exactly as rounded averages allow.
-  const ranges = rows.map((c) => (c.concededRange !== undefined ? c.concededRange : c.runsConceded === null ? null : ([c.runsConceded, c.runsConceded] as const)));
-  const low = sum(ranges.map((r) => r?.[0] ?? null));
-  const high = sum(ranges.map((r) => r?.[1] ?? null));
-  const rounded = new Set<string>();
-  const between = (field: string, scale: number, by: number | null) => {
-    if (low === high) return rate(low, by, scale);
-    if (low === null || high === null || !by) return null;
-    const exact = settled((scale * low) / by, (scale * high) / by);
-    if (exact === null) rounded.add(field);
-    return exact ?? (scale * (low + high)) / 2 / by;
-  };
-  const average = only?.bowlAvg ?? between("average", 1, wickets);
-  const economy = only?.bowlEcon ?? between("economy", 6, balls);
+  // The whole career's runs conceded; an article does not give them for a format without a wicket.
+  const whole = sum(rows.map((c) => (c.conceded !== undefined ? c.conceded : c.runsConceded)));
+  let average = only?.bowlAvg ?? rate(whole, wickets);
+  let economy = only?.bowlEcon ?? rate(whole, balls, 6);
+  if (!only && whole === null) {
+    // Then both rates come from our own matches, as the strike rate of a batter does.
+    const own = rows.flatMap((c) => (c.own === undefined ? [c] : c.own && c.own.runsConceded !== null ? [c.own] : []));
+    const runs = sum(own.map((c) => c.runsConceded));
+    average = rate(runs, sum(own.map((c) => c.wickets)));
+    economy = rate(runs, sum(own.map((c) => c.bowlBalls)), 6);
+    partial.add("average").add("economy");
+  }
   return {
     partial,
-    rounded,
     formats: rows.map((c) => c.format),
     matches: add("matches", "matches"),
     innings: add("innings", "bowlInnings"),

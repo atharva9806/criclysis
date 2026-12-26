@@ -15,6 +15,9 @@ import { FORMAT_LABEL, date, formatKeyLabel, genderWord, int, num, plural } from
 import { EmptyState, Stat, StatGrid } from "@/components/ui";
 import { Muted, PageHeader, Section, TableWrap } from "@/components/data";
 
+// Rendered on demand: the build must not need the database.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Fact check · Criclysis",
   description: "How every refresh of Criclysis is checked: totals worked out twice, career records compared with Wikipedia, and the matches still missing.",

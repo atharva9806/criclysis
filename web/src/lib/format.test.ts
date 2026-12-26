@@ -22,7 +22,7 @@ describe("win percentages are gated on decided matches", () => {
   it("shows the percentage from the threshold of decided matches", () => {
     const fiveDecided = r5(7, 3, 2);
     expect(winPct(fiveDecided, 5)).toBe("60.0%");
-    expect(record(fiveDecided, 5)).toBe("won 3 of 7 (60.0%)");
+    expect(record(fiveDecided, 5)).toBe("won 3 of 5 completed matches (60.0%)");
     expect(winPct(r5(7, 3, 1), 5)).toBe(DASH);
   });
 

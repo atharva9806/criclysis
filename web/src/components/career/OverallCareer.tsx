@@ -46,10 +46,8 @@ const count = (n: number | null, one: string, many?: string) => (n === null ? nu
 const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(", ");
 /** Marks a figure that covers only the matches we have ball by ball (careerCover explains it under the section title). */
 const DAGGER = "\u2020";
-type Total = { partial: ReadonlySet<string>; rounded?: ReadonlySet<string> };
+type Total = { partial: ReadonlySet<string> };
 const mark = (t: Total, field: string, text: string) => (t.partial.has(field) && text !== DASH ? `${text}${DAGGER}` : text);
-/** Two decimals, or one where rounded averages settle no more. */
-const rateOf = (t: Total, field: string, v: number | null) => num(v, t.rounded?.has(field) ? 1 : 2);
 
 // ---------------------------------------------------------------- headline
 
@@ -75,8 +73,8 @@ function battingFigures(t: BattingTotal, lead: boolean): Figure[] {
 function bowlingFigures(t: BowlingTotal, lead: boolean): Figure[] {
   return [
     { key: "w", label: "Wickets", value: mark(t, "wickets", int(t.wickets)), sample: line(lead || t.partial.has("innings") ? count(t.matches, "match", "matches") : null, behind(t, "innings", t.innings, "innings", "innings")) },
-    { key: "a", label: <Term id="bowlingAverage" />, value: mark(t, "average", rateOf(t, "average", t.average)), sample: "runs per wicket" },
-    { key: "e", label: <Term id="economy" />, value: mark(t, "economy", rateOf(t, "economy", t.economy)), sample: line("runs per over", t.balls === null ? null : `${overs(t.balls)} overs`) },
+    { key: "a", label: <Term id="bowlingAverage" />, value: mark(t, "average", num(t.average)), sample: "runs per wicket" },
+    { key: "e", label: <Term id="economy" />, value: mark(t, "economy", num(t.economy)), sample: line("runs per over", t.balls === null ? null : `${overs(t.balls)} overs`) },
     { key: "s", label: <Term id="bowlingStrikeRate" />, value: mark(t, "strikeRate", num(t.strikeRate, 1)), sample: "balls per wicket" },
     { key: "b", label: <Term id="bestFigures" />, value: mark(t, "best", figures(t.best)), sample: "wickets / runs, one innings" },
     { key: "5", label: <Term id="fiveWickets">Five-wicket hauls</Term>, value: mark(t, "fiveWkts", int(t.fiveWkts)), sample: line(behind(t, "fourWkts", t.fourWkts, "four-wicket haul")) },
@@ -148,7 +146,7 @@ function battingCells(t: BattingTotal): string[] {
 function bowlingCells(t: BowlingTotal): string[] {
   return [
     int(t.matches), mark(t, "innings", int(t.innings)), mark(t, "balls", overs(t.balls)), mark(t, "maidens", int(t.maidens)), mark(t, "conceded", int(t.conceded)),
-    mark(t, "wickets", int(t.wickets)), mark(t, "best", figures(t.best)), mark(t, "average", rateOf(t, "average", t.average)), mark(t, "economy", rateOf(t, "economy", t.economy)),
+    mark(t, "wickets", int(t.wickets)), mark(t, "best", figures(t.best)), mark(t, "average", num(t.average)), mark(t, "economy", num(t.economy)),
     mark(t, "strikeRate", num(t.strikeRate, 1)), mark(t, "fourWkts", int(t.fourWkts)), mark(t, "fiveWkts", int(t.fiveWkts)),
   ];
 }

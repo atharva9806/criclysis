@@ -327,7 +327,7 @@ RECORD = Obj({
         "hundreds": NINT, "fifties": NINT, "highest": NINT, "highestNotOut": Bool(),
         "balls": NINT, "wickets": NINT, "bowlAvg": NNUM, "fiveWickets": NINT,
         "bestWickets": NINT, "bestRuns": NINT, "catches": NINT, "stumpings": NINT,
-        "reasons?": Arr(Str()), "differs?": Arr(Str()),
+        "reasons?": Arr(Str()), "differs?": Arr(Str()), "theirs?": Map(NUM),
     }), allowed=("test", "odi", "t20i")),
 })
 PLAYER_FILE = Obj({

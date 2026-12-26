@@ -195,7 +195,7 @@ export default async function MethodPage() {
       <PageHeader
         eyebrow="Method"
         title="How the numbers are made"
-        sub="Every figure on Criclysis is computed from Cricsheet's ball-by-ball records. This page explains where the data comes from, how often it changes, how strengths and weaknesses are found, how grounds are rated, and how well the win-probability model does on matches it never saw. Every number below is read from the current build, except the check on ground ratings, which carries its own date."
+        sub="Figures on Criclysis are computed from Cricsheet's ball-by-ball records, except career totals where Cricsheet lacks matches: those come from Wikipedia and are marked. This page explains where the data comes from, how often it changes, how strengths and weaknesses are found, how grounds are rated, and how well the win-probability model does on matches it never saw. Every number below is read from the current build, except the check on ground ratings, which carries its own date."
       />
 
       <nav aria-label="On this page" className="mb-10">
@@ -224,15 +224,29 @@ export default async function MethodPage() {
             , which is why every data view on this site credits it.
           </p>
           <p>
-            <strong>Ball-by-ball coverage does not reach back to the start of international cricket.</strong> A career that began before coverage starts is
-            counted only from that point, so some totals here are partial and will not match a player&apos;s full career record.
+            <strong>Ball-by-ball coverage does not reach back to the start of international cricket.</strong> Splits, form and
+            strategy for a career that began earlier cover only the matches from that point on.
+          </p>
+          <p>
+            <strong>Career totals are checked, and completed, against Wikipedia.</strong> Each player&apos;s matches, runs, wickets, averages, hundreds and best
+            performances are compared with the career table in their English Wikipedia article (
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" className="link">
+              CC BY-SA 4.0
+            </a>
+            ), found by ESPNcricinfo id. Where it covers more matches than Cricsheet has, that full record is shown and the article is linked. Where each has
+            matches the other lacks, the higher figure is shown. Everything else, including strike rates, splits, strengths, weaknesses and strategy, uses
+            only ball-by-ball data.{" "}
+            <Link href="/fact-check" className="link">
+              See what the last check found
+            </Link>
+            .
           </p>
           <p>
             <strong>There are no Afghanistan men&apos;s matches.</strong> Cricsheet&apos;s policy is to{" "}
             <a href="https://cricsheet.org/withheld-matches" className="link">
               withhold them
             </a>
-            , so the site has no Afghanistan men&apos;s team, and other players&apos; and teams&apos; totals leave out their matches against Afghanistan.
+            , so the site has no Afghanistan men&apos;s team, and other teams&apos; records and players&apos; splits leave out their matches against Afghanistan.
           </p>
           <p>
             Players are keyed by Cricsheet&apos;s person id, never by name, so two cricketers with the same name stay separate.

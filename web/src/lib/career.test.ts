@@ -251,7 +251,7 @@ describe("withFullRecord", () => {
     expect(t.average).toBeCloseTo((4863 + 310) / 261, 2);
   });
 
-  it("gives a combined bowling average to one decimal when the rounded averages settle no more", () => {
+  it("combines rounded bowling averages, and falls back on our matches where an article has none", () => {
     const many = figures({ matches: 160, balls: 30000, wickets: 700, bowlAvg: 26.45, bestWickets: 7, bestRuns: 42 });
     const rows = withFullRecord([{ ...bowlTest }], record({ test: many, t20i: figures({ status: "only", matches: 19, balls: 422, wickets: 18, bowlAvg: 30.67 }) }), "male");
     const t = bowlingTotal(rows)!;
@@ -259,6 +259,18 @@ describe("withFullRecord", () => {
     expect(rows[0].partial!.has("runsConceded")).toBe(true);
     expect(Math.abs(t.average! - (700 * 26.45 + 18 * 30.67) / 718)).toBeLessThan(0.01);
     expect(t.partial.has("conceded")).toBe(true);
+    // No wicket, so no average: the runs conceded in those matches are not known, and leaving them out would flatter the bowler.
+    const none = withFullRecord([bowlTest], record({ t20i: figures({ status: "only", matches: 9, balls: 60, wickets: 0 }) }), "male");
+    const fallback = bowlingTotal(none)!;
+    expect(fallback.wickets).toBe(bowlTest.wickets);
+    expect(fallback.average).toBeCloseTo(bowlTest.runsConceded! / bowlTest.wickets!, 10);
+    expect(fallback.partial.has("average") && fallback.partial.has("economy")).toBe(true);
+  });
+
+  it("rounds an average the article cut off", () => {
+    // 5254 runs at 150 dismissals is 35.0267, which some articles give as 35.02.
+    const [odi] = withFullRecord([batOdi], record({ odi: figures({ matches: 330, runs: 5254, batAvg: 35.02, outs: 150 }) }), "male");
+    expect(odi.batAvg).toBe(35.03);
   });
 
   it("says where the figures come from", () => {

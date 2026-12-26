@@ -139,6 +139,14 @@ type PlayerPhoto = {
   licenseUrl: string | null; // Commons "LicenseUrl"; null when there is none (public domain, usually)
 };
 
+// `record` on the player file (pipeline/records.py), only with `build --records`: each format's career
+// figures from the player's English Wikipedia article, with how they compare with ours
+// (DATA_SOURCES.md §4; the types are CareerRecord and RecordFigures in web/src/lib/contract/pipeline.ts).
+// The site lays them over career_stats for the statuses fuller, only and mixed (web/src/lib/career.ts).
+//
+// `manifest.quality` (pipeline/audit.py, `python -m pipeline audit`): the checks and their failures, official
+// matches held per formatKey, and every disagreement with Wikipedia. Shown on /fact-check.
+
 type FormatPayload = {
   format: Fmt; formatLabel: string;
   formatKey: FormatKey; gender: Gender;               // NEW
@@ -466,6 +474,7 @@ players                                    PK id
   role text | batting_hand text | bowling_type text | cricinfo_id text | born text
   debut date | last_played date | sample_balls int NOT NULL
   photo_thumb_url, photo_page_url, photo_author, photo_license, photo_license_url text NULL   -- §1.4 PlayerPhoto; migration 0001
+  record jsonb NULL                                    -- §1.4 career record from Wikipedia; migration 0002
   overall_rating real NULL | form_index real NULL      -- reserved, unpopulated; never rendered
   content_hash text NOT NULL | updated_at timestamptz NOT NULL default now()
   idx (gender, last_played)
@@ -589,12 +598,14 @@ The step numbers below are the ones the comments in `refresh.yml` cite. Steps 4 
 3. `python -m pipeline fingerprint --out data/out/fingerprint.json`.
 4. `npm run check-fingerprint -- ../data/out/fingerprint.json` compares against the latest complete `dataset_meta.source_fingerprint` and prints `changed` or `unchanged`. If unchanged, steps 5 to 8 are skipped and the run ends successfully with an "Unchanged, skipped" notice. The check is skipped (so everything is rebuilt) when `force=true`, when `import=false`, or when `DATABASE_URL` is missing.
 5. Build, then check the replays in Python:
-   - `python -m pipeline build --genders male female --photos`. `--photos` adds player photos (§1.4, `DATA_SOURCES.md` §3) with one Wikidata query and about one Commons call per 50 photos. The answers are cached in `.cache/photos/photos.json` for six days; `actions/cache` keeps that directory under the key `player-photos-v<cache version>-<ISO week>` (restore-keys `player-photos-v<cache version>-`), restored before the build and saved after it, both allowed to fail. The first run of a week starts from the newest earlier cache, refreshes it and saves it; later runs that week reuse it and make no requests. An outage means cached photos or none, never a failed build. The build log has two summary lines, copied to the run summary, and any Wikidata or Commons failure also becomes a warning:
+   - `python -m pipeline build --genders male female --photos --records`. `--photos` adds player photos (§1.4, `DATA_SOURCES.md` §3) with one Wikidata query and about one Commons call per 50 photos. The answers are cached in `.cache/photos/photos.json` for six days; `actions/cache` keeps that directory under the key `player-photos-v<cache version>-<ISO week>` (restore-keys `player-photos-v<cache version>-`), restored before the build and saved after it, both allowed to fail. The first run of a week starts from the newest earlier cache, refreshes it and saves it; later runs that week reuse it and make no requests. An outage means cached photos or none, never a failed build. The build log has two summary lines, copied to the run summary, and any Wikidata or Commons failure also becomes a warning:
      - `photos: N players with a cricinfo id, M matched on Wikidata, I with an image, K accepted (licences: CC BY-SA 4.0 n, …), J rejected (GFDL n, file missing on Commons n [File:…; up to 3 examples], …)[, U without Commons metadata]`. Reasons other than a licence (file missing, invalid title, no thumbnail, no licence given) name up to 3 example files. Commons calls count every request, including the repeats for files answered without a thumbnail.
      - `photos: wikidata <queried, n ESPNcricinfo ids | cached from <date> | unavailable (…)>; commons C calls (F failed), X files fetched, Y from the cache[ (Z older than 6 days)][; skipped: …]`
+     - `--records` adds the career records (`DATA_SOURCES.md` §4) with one Wikidata query and one Wikipedia call per 50 articles. The answers are cached in `.cache/records/records.json`: 20 hours for players active in the last 120 days, six days for the rest. `actions/cache` keeps the directory under `career-records-v<cache version>-<date>`, with restore-keys as for the photos. Its `records:` lines go to the run summary.
    - `python -m pipeline winprob --genders male female`
    - `python -m pipeline replays --all --genders male female`
    - `python -m pipeline verify-replays --data data/out` checks every replay against the rest of the build (§1.9): innings totals, wickets, legal balls and penalty runs against `matches.json`, bowler figures against the player files, and team top bowlers against the replays summed. It lists the first mismatches and fails the run.
+   - `python -m pipeline audit --data data/out` is the fact check (`DATA_SOURCES.md` §5): it works every total out again, stops the run on one wrong sum, and writes the outcome to `manifest.json`.
    - `scripts/ci/volume_summary.py` writes the build's size to the run summary (it always runs once a build was attempted).
 6. Check the TypeScript side against the new build:
    - `WINPROB_FILE=../data/out/winprob.json npm run test:golden` checks the TypeScript port against all four models. This is the only place the women's models are checked.

@@ -61,9 +61,10 @@ player gets a profile page once they have faced 60 balls, or bowled 240 balls
 or taken 5 wickets, in at least one format: 5,329 players in this build.
 
 **Ball-by-ball data does not reach back to the start of international
-cricket.** A career that began before coverage starts is counted only from
-that point, so some totals are partial and will not match the player's full
-career record. Women's Tests are thin: 24 matches in total. The site computes
+cricket.** For a career that began before coverage starts, splits, form and
+strategy cover only the matches from that point on. Career totals are
+completed from the player's record on Wikipedia where there is one
+(section 4). Women's Tests are thin: 24 matches in total. The site computes
 the coverage range from the data and shows it on the home page, on every
 player profile and on the Method page, so the limitation travels with the
 numbers.
@@ -282,7 +283,8 @@ and shown on the site's `/fact-check` page.
 ## Known limitations
 
 - **Partial careers** for players whose careers began before ball-by-ball
-  coverage (see Coverage above).
+  coverage (see Coverage above): only their career totals are complete, and
+  only when Wikipedia has their record (section 4).
 - **One person id, two people.** Four Cricsheet person ids appear in both
   men's and women's matches. In each case Cricsheet's registry gives one id
   to two different people:

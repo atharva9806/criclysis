@@ -331,7 +331,7 @@ function fullCareers(fks: readonly FormatKey[]): SQL {
       cs.bowl_innings,
       CASE WHEN ${bowl} THEN ${w("wickets")}::int ELSE cs.wickets END AS wickets,
       CASE WHEN ${bowl} THEN ${w("balls")}::int ELSE cs.bowl_balls END AS bowl_balls,
-      CASE WHEN ${bowl} THEN ${w("bowlAvg")} * ${w("wickets")} ELSE cs.runs_conceded END AS conceded
+      CASE WHEN NOT (${bowl}) OR w IS NULL THEN cs.runs_conceded WHEN ${w("balls")} = 0 THEN 0 ELSE ${w("bowlAvg")} * ${w("wickets")} END AS conceded
     FROM players p
     CROSS JOIN (VALUES ${sql.join(fks.map((fk) => sql`(${fk}::text)`), sql`, `)}) AS k(fk)
     LEFT JOIN career_stats cs ON cs.player_id = p.id AND cs.format_key::text = k.fk
@@ -394,7 +394,7 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
         CASE WHEN bool_and(outs IS NOT NULL OR runs IS NULL) THEN sum(outs)::int END AS outs,
         max(highest) AS highest, sum(hundreds)::int AS hundreds, sum(fifties)::int AS fifties,
         sum(wickets)::int AS wickets, sum(bowl_balls)::int AS bowl_balls,
-        CASE WHEN bool_and(conceded IS NOT NULL OR wickets IS NULL OR wickets = 0) THEN sum(conceded)::float8 END AS conceded,
+        CASE WHEN bool_and(conceded IS NOT NULL OR wickets IS NULL) THEN sum(conceded)::float8 END AS conceded,
         bool_or(full_record) AS full_record
       FROM full_careers GROUP BY player_id
     ), r AS (

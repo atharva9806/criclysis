@@ -245,7 +245,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             <Section
               id="players"
               title="Leading players"
-              sub={fk ? `The top ${FORMAT_LABEL[fmt!]} run scorers and wicket takers in Cricsheet's coverage, with the innings behind each total.` : undefined}
+              sub={fk ? `The top ${FORMAT_LABEL[fmt!]} run scorers and wicket takers, with the matches or innings behind each total.` : undefined}
               actions={fmt ? <FormatTabs formats={fmts} active={fmt} href={fmtHref} label="Format for the players" /> : null}
             >
               {fk && fmt ? (

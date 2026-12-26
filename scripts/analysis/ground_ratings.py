@@ -9,7 +9,7 @@ innings: where and when it was played, who batted and bowled, and the balls,
 runs and wickets of the pace and the spin bowlers. ``report`` needs only that
 file. It asks whether a rating worked out from one half of a ground's matches
 says anything about the other half, which is what justifies (or rules out) the
-constants in ``grounds.RATINGS``. The figures quoted in docs/ARCHITECTURE.md
+constants in ``grounds.RULES``. The figures quoted in docs/ARCHITECTURE.md
 §1.10 and on the site's method page come from here.
 """
 from __future__ import annotations

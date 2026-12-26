@@ -364,9 +364,9 @@ export type Cohorts = Partial<
   Record<FormatKey, Partial<Record<CohortMetric, { n: number; p10: number; p25: number; p50: number; p75: number; p90: number }>>>
 >;
 
-/** Which bowling a ground has helped, against the format's norm. */
+/** Which bowling has done better at a ground than it usually does in the format. */
 export type GroundAssist = "pace" | "spin" | "even";
-/** How freely runs have come at a ground, against the format's norm. */
+/** How freely runs have come at a ground, against what the same teams usually make in the same years. */
 export type GroundScoring = "high" | "par" | "low";
 /** Position of the batter facing: 1-3, 4-7, 8-11. */
 export type BatOrder = "top" | "middle" | "tail";
@@ -374,14 +374,16 @@ export type BatOrder = "top" | "middle" | "tail";
 /**
  * How a ground has played in one formatKey, worked out from the balls bowled
  * there. Cricsheet records nothing about pitches, so this is a rating of
- * results, not a pitch report. The labels are null below the sample gate.
+ * results, not a pitch report. A label and its index are null together: below
+ * the sample gate, or where ratings did not hold up in testing (women's Tests
+ * and ODIs; assist in women's T20Is; scoring in men's Tests). ARCHITECTURE.md §1.10.
  */
 export type GroundRating = {
   pace: { balls: number; runs: number; wickets: number };
   spin: { balls: number; runs: number; wickets: number };
   assist: GroundAssist | null;
   scoring: GroundScoring | null;
-  /** Shrunk ratios to the format's norm behind the labels; 1 = the norm. assistIndex above 1 favours spin, scoringIndex above 1 means more runs. */
+  /** Shrunk ratios to the norm behind the labels; 1 = the norm. assistIndex above 1 favours spin, scoringIndex above 1 means more runs. */
   assistIndex: number | null;
   scoringIndex: number | null;
 };

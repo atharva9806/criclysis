@@ -65,6 +65,18 @@ the coverage range from the data and shows it on the home page, on every
 player profile and on the Method page, so the limitation travels with the
 numbers.
 
+**There are no Afghanistan men's matches.** Cricsheet's policy is to
+[withhold them](https://cricsheet.org/withheld-matches). So the site has no
+Afghanistan men's team, and other players' and teams' totals leave out their
+matches against Afghanistan. The README files inside the archives behind the
+full build of 26 Dec 2026 count 16 Test, 162 ODI and 166 T20 matches withheld
+under this policy, which also covers the Afghanistan Premier League. None of
+the build's 10,177 matches involves Afghanistan.
+
+**Nothing is recorded about pitches**, or about where a ball landed. The
+site's ground ratings are worked out from results (`docs/ARCHITECTURE.md`
+§1.10).
+
 ### Identity
 
 Players are keyed by Cricsheet's person id (`info.registry` in each match
@@ -77,8 +89,8 @@ Release copies of the men's archives. It is not used, for three reasons:
 
 - The data refresh passes `--no-mirror`, so it downloads from cricsheet.org
   only.
-- The mirror is incomplete. It has no women's archives, no Afghanistan
-  matches, and its latest match is 2026-06-28 (`docs/ARCHITECTURE.md` §7 R2).
+- The mirror is incomplete. It has no women's archives, and its latest match
+  is 2026-06-28 (`docs/ARCHITECTURE.md` §7 R2).
 - When checked from the development sandbox on 9 Nov 2026, the pipeline's
   `robots.txt` check refused the mirror's URLs, so the fallback downloads
   nothing.

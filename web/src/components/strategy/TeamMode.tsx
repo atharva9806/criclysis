@@ -1,96 +1,293 @@
-/** "Plan for a match" on /strategy: two teams, their records and the opponent's leading players. */
+/** "Plan for a match" on /strategy: two sides' records drawn against each other, for the last two years or all time. */
 import Link from "next/link";
-import type { TraitRow } from "@/lib/contract/db";
-import { plainClaim } from "@/lib/claims";
-import { buildMatchupPlan, listTeams } from "@/lib/data";
-import { FORMAT_LABEL, formatKeyLabel, int, planUnavailable, plural } from "@/lib/format";
-import { shortName } from "@/lib/names";
-import { qs, type fmtParam } from "@/lib/params";
+import { Suspense, type CSSProperties } from "react";
+import type { MatchupPlan, PlanPeriod } from "@/lib/contract/db";
+import type { Fmt } from "@/lib/contract/pipeline";
+import { buildMatchupPlan, listTeams, type getDatasetMeta } from "@/lib/data";
+import { fmtOfKey } from "@/lib/data/rows";
+import { FORMAT_LABEL, formatKeyLabel, planUnavailable } from "@/lib/format";
+import { possessive } from "@/lib/names";
+import { qs } from "@/lib/params";
+import { teamVars } from "@/lib/teams/colors";
+import { pairMarks } from "@/lib/teams/flags";
+import { assistSituations, batterLines, bowlerLines, findings, orderSituations, phasePairs, placeSituations, RULES, scoringSituations, thinPeriod, typeBattle, weakSpots, windowLabel } from "@/lib/teamplan";
 import { MatchGrid, Muted, Section, Select } from "@/components/data";
+import { CardGridSkeleton, SectionSkeleton } from "@/components/Loading";
+import { Term } from "@/components/Term";
+import { EmptyState } from "@/components/ui";
+import { Brief } from "./team/Brief";
+import { HeadToHead } from "./team/HeadToHead";
+import KeyPlayers from "./team/KeyPlayers";
+import { MatchupBanner } from "./team/MatchupBanner";
+import { SideKey, Tables } from "./team/parts";
+import PhaseBattle, { type PhaseView } from "./team/PhaseBattle";
+import { FirstInningsCard, TossCard, WinCard } from "./team/Situations";
+import { PhaseTable, RecordTable, TypeTable } from "./team/tables";
+import TypeBattle, { type TypeView } from "./team/TypeBattle";
+import type { PlanSide } from "./team/types";
+import { WeakSpots } from "./team/WeakSpots";
 
-function KeyPlayers({ title, f, players }: { title: string; f: string; players: { playerId: string; name: string; slug: string | null; stat: string; traits: TraitRow[] }[] }) {
-  return (
-    <div className="card p-5">
-      <h3 className="sub-title">{title}</h3>
-      {players.length ? (
-        <ul className="mt-3 space-y-3 text-sm">
-          {players.map((p) => (
-            <li key={p.playerId}>
-              {p.slug ? (
-                <Link href={`/players/${p.slug}${qs({ f })}`} className="link-quiet font-medium">{p.name}</Link>
-              ) : (
-                <span className="font-medium">{p.name}</span>
-              )}
-              <span className="text-muted"> · {p.stat}</span>
-              {p.traits.map((t) => (
-                <p key={t.rank} className="mt-1 text-xs text-muted">{plainClaim(t, shortName(p.name))}</p>
-              ))}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-3 text-sm text-muted">No player records for this team yet.</p>
-      )}
-    </div>
-  );
-}
+type Meta = Awaited<ReturnType<typeof getDatasetMeta>>;
+const FMTS: Fmt[] = ["test", "odi", "t20i"];
 
-export async function TeamMode({ team, opp, fmt, minMatches }: { team?: string; opp?: string; fmt?: ReturnType<typeof fmtParam>; minMatches: number }) {
+export async function TeamMode({ team, opp, fmt, period, meta }: { team?: string; opp?: string; fmt?: Fmt; period: PlanPeriod; meta: Meta }) {
   const teams = await listTeams();
   if (!teams.length) {
     return <div className="mt-6"><Muted>Team records are not in this build yet.</Muted></div>;
   }
   const f = fmt ?? "odi";
+  const [a, b] = [teams.find((t) => t.id === team), teams.find((t) => t.id === opp)];
   // Say why there is no plan rather than fall back to another format.
-  const unavailable = team && opp ? planUnavailable(teams.find((t) => t.id === team), teams.find((t) => t.id === opp), f) : null;
-  const plan = team && opp && !unavailable ? await buildMatchupPlan(team, opp, f) : null;
+  const unavailable = team && opp ? planUnavailable(a, b, f) : null;
   const options = teams.map((t) => [t.id, t.label] as [string, string]);
 
   return (
     <>
       <form method="get" action="/strategy" className="card mt-6 grid grid-cols-2 items-end gap-3 p-4 md:flex md:flex-wrap">
         <input type="hidden" name="mode" value="team" />
+        {period === "all" ? <input type="hidden" name="period" value="all" /> : null}
         <Select name="team" label="Team" value={team} options={[["", "Choose a team"], ...options]} />
         <Select name="opp" label="Opponent" value={opp} options={[["", "Choose an opponent"], ...options]} />
         <Select name="f" label="Format" value={f} options={[["test", "Test"], ["odi", "ODI"], ["t20i", "T20I"]]} />
         <button type="submit" className="btn-primary col-span-2 md:col-span-1">Show the plan</button>
       </form>
       {!team || !opp ? (
-        <div className="mt-6"><Muted>Pick two teams, both men&apos;s or both women&apos;s, to see their record against each other and how the opponent usually plays.</Muted></div>
-      ) : !plan ? (
+        <div className="mt-6"><Muted>Pick two teams, both men&apos;s or both women&apos;s, to see where one can hurt the other: phase by phase, against each type of bowling, and player by player.</Muted></div>
+      ) : unavailable || !a || !b ? (
         <div className="mt-6"><Muted>{unavailable ?? `No ${FORMAT_LABEL[f]} data for this pairing.`}</Muted></div>
       ) : (
-        <>
-          <Section title={`${plan.team.label} v ${plan.opponent.label}, ${formatKeyLabel(plan.formatKey)}`} sub={`A win percentage is shown once there are ${minMatches} matches with a result.`}>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {plan.lines.map((g) => (
-                <div key={g.heading} className="card p-5">
-                  <h3 className="sub-title">{g.heading}</h3>
-                  <ul className="mt-3 space-y-2 text-sm">
-                    {g.items.map((l, i) => (
-                      <li key={i}>
-                        {l.text} <span className="text-xs text-muted">({l.sample})</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+        <Suspense
+          fallback={
+            <div className="mt-8 space-y-10">
+              <SectionSkeleton label={`Loading the plan for ${a.label} v ${b.label}`} height="h-56" />
+              <CardGridSkeleton label="Loading the plan in brief" count={3} height="h-72" />
+              <SectionSkeleton label="Loading the charts" height="h-72" />
             </div>
-          </Section>
-          <Section title={`${plan.opponent.label}'s leading players`} sub="Each player's two biggest weaknesses in this format, where they have played enough for one to show.">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <KeyPlayers title="Batters" f={f} players={plan.opponentBatters.map((b) => ({ ...b, stat: `${int(b.runs)} runs in ${plural(b.innings, "innings", "innings")}` }))} />
-              <KeyPlayers title="Bowlers" f={f} players={plan.opponentBowlers.map((b) => ({ ...b, stat: `${int(b.wickets)} wickets in ${plural(b.innings, "innings", "innings")}` }))} />
-            </div>
-          </Section>
-          <Section title="Recent meetings">
-            <MatchGrid matches={plan.recent} empty="These teams have not met in this format in the data." />
-            <p className="mt-4 text-sm">
-              <Link href={`/teams/${plan.team.id}/vs/${plan.opponent.id}${qs({ f })}`} className="link">Full head to head →</Link>
-            </p>
-          </Section>
-        </>
+          }
+        >
+          <Plan team={team} opp={opp} f={f} period={period} meta={meta} formats={FMTS.filter((x) => a.formats[x] && b.formats[x])} />
+        </Suspense>
       )}
     </>
+  );
+}
+
+async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp: string; f: Fmt; period: PlanPeriod; meta: Meta; formats: Fmt[] }) {
+  const plan = await buildMatchupPlan(team, opp, f, period);
+  if (!plan) return <div className="mt-6"><Muted>No {FORMAT_LABEL[f]} data for this pairing.</Muted></div>;
+
+  const min = {
+    minBallsSplit: meta?.thresholds.minBallsSplit ?? 60,
+    minBallsBowledClaim: meta?.thresholds.minBallsBowledClaim ?? 240,
+    teamMinMatches: meta?.thresholds.teamMinMatches ?? 5,
+    venueMinInnings: meta?.thresholds.venueMinInnings ?? 3,
+  };
+  const typeLabel = (k: string) => meta?.bowlingTypes[k]?.label ?? k.toUpperCase();
+  const word = FORMAT_LABEL[fmtOfKey(plan.formatKey)];
+  const { team: T, opponent: O } = plan;
+
+  const byName = pairMarks(T.name, O.name);
+  const marks = [byName[T.name], byName[O.name]] as const;
+  const side = (s: MatchupPlan["team"], i: 0 | 1): PlanSide => {
+    const { name, code, primary, on, flagSrc } = marks[i];
+    return { id: s.id, name: s.name, code, mark: { name, code, primary, on, flagSrc }, color: `var(--${i ? "opp" : "team"}-line)` };
+  };
+  const [t, o] = [side(T, 0), side(O, 1)];
+  const sides: [PlanSide, PlanSide] = [t, o];
+  const vars = { ...teamVars(marks[0], "team"), ...teamVars(marks[1], "opp") } as CSSProperties;
+
+  const href = (x: { f?: Fmt; period?: PlanPeriod; swap?: boolean }) =>
+    `/strategy${qs({ mode: "team", team: x.swap ? opp : team, opp: x.swap ? team : opp, f: x.f ?? f, period: (x.period ?? period) === "all" ? "all" : undefined })}`;
+
+  const brief = findings(plan, min, typeLabel);
+  const thin = thinPeriod(plan, min.teamMinMatches, `${word}s`);
+
+  const phases = meta?.phases[f] ?? [];
+  const phaseView = (bat: MatchupPlan["team"], bowl: MatchupPlan["team"], x: PlanSide, y: PlanSide): PhaseView => {
+    const rows = phasePairs(bat, bowl, phases, min.minBallsSplit);
+    return { bat: x, bowl: y, rows, table: <PhaseTable bat={x} bowl={y} rows={rows} /> };
+  };
+  const phaseViews = [phaseView(T, O, t, o), phaseView(O, T, o, t)].filter((v) => v.rows.length);
+
+  const typeView = (bat: MatchupPlan["team"], bowl: MatchupPlan["team"], x: PlanSide, y: PlanSide): TypeView[] => {
+    const battle = typeBattle(bat, bowl, plan.people, min.minBallsSplit, typeLabel);
+    return battle ? [{ bat: x, bowl: y, battle, table: <TypeTable bat={x} bowl={y} battle={battle} /> }] : [];
+  };
+  // The opponent bats first here: this section answers "what do we bowl at them?"
+  const typeViews = [...typeView(O, T, o, t), ...typeView(T, O, t, o)];
+
+  const order = orderSituations(plan);
+  const places = placeSituations(plan);
+  const assist = assistSituations(plan);
+  const scoring = scoringSituations(plan);
+  const spots = weakSpots(plan, 6);
+  const views = [
+    { side: o, batters: batterLines(O.figures?.topBatters ?? [], 8), bowlers: bowlerLines(O.figures?.topBowlers ?? [], 8, plan.people, typeLabel) },
+    { side: t, batters: batterLines(T.figures?.topBatters ?? [], 8), bowlers: bowlerLines(T.figures?.topBowlers ?? [], 8, plan.people, typeLabel) },
+  ].filter((v) => v.batters.length || v.bowlers.length);
+
+  const when = plan.period === "recent" ? (plan.window ? windowLabel(plan.window.months) : "Last 2 years") : "All time";
+  const allTime = (
+    <Link href={href({ period: "all" })} scroll={false} className="btn-secondary">
+      Show all-time figures
+    </Link>
+  );
+  const key = <SideKey sides={sides} />;
+  const jump = [
+    { id: "h2h", label: "Head to head", on: true },
+    { id: "phases", label: "Phases", on: phaseViews.length > 0 },
+    { id: "types", label: "Bowling types", on: typeViews.length > 0 },
+    { id: "order", label: f === "test" ? "Bat first or second" : "Bat first or chase", on: order.length > 0 },
+    { id: "grounds", label: "Grounds", on: places.length + assist.length + scoring.length > 0 },
+    { id: "players", label: "Key players", on: views.length > 0 },
+    { id: "meetings", label: "Recent meetings", on: true },
+  ].filter((x) => x.on);
+
+  return (
+    <div style={vars}>
+      <MatchupBanner plan={plan} marks={[marks[0], marks[1]]} formats={formats} minMatches={min.teamMinMatches} href={href} />
+
+      {thin ? (
+        <div className="card mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4 text-sm sm:p-5">
+          <p className="min-w-0 max-w-2xl flex-1 basis-64 leading-relaxed">
+            <span className="font-semibold">Not much to go on.</span> {thin}
+          </p>
+          {allTime}
+        </div>
+      ) : null}
+
+      <div className="mt-10">
+        <Section id="brief" title="The plan in brief" sub={`Where ${T.name} can gain most from ${O.name}, from the record. ${when}.`}>
+          {brief.length ? (
+            <Brief findings={brief} />
+          ) : (
+            <EmptyState title="Nothing stands out" action={plan.period === "recent" && !thin ? allTime : null}>
+              No gap between {T.name} and {O.name} is both big enough and backed by enough {plan.period === "recent" ? "recent " : ""}matches to lead a plan. The comparisons below still show both records.
+            </EmptyState>
+          )}
+          <nav aria-label="Sections of this plan" className="mt-5 flex flex-wrap gap-2">
+            {jump.map((x) => (
+              <a key={x.id} href={`#${x.id}`} className="chip min-h-10 hover:border-fg/60">{x.label}</a>
+            ))}
+          </nav>
+        </Section>
+
+        <Section id="h2h" title="Head to head">
+          <HeadToHead plan={plan} sides={sides} minMatches={min.teamMinMatches} />
+        </Section>
+
+        {phaseViews.length ? (
+          <Section
+            id="phases"
+            title="The phase battle"
+            sub={
+              f === "test" ? (
+                <>One side&apos;s batting beside the other&apos;s bowling, with the <Term id="newBall">new ball</Term>, the <Term id="oldBall">old ball</Term> and the <Term id="secondNewBall">second new ball</Term>.</>
+              ) : (
+                <>One side&apos;s batting beside the other&apos;s bowling, in the <Term id="powerplay">powerplay</Term>, the <Term id="middleOvers">middle overs</Term> and the <Term id="deathOvers">death overs</Term>.</>
+              )
+            }
+          >
+            <PhaseBattle key={`${T.id}-${O.id}-${f}`} views={phaseViews} />
+          </Section>
+        ) : null}
+
+        {typeViews.length ? (
+          <Section id="types" title="Against each bowling type" sub="How one side bats against each type, beside how much of it the other side bowls. Tap a type for the figures and the bowlers.">
+            <TypeBattle key={`${T.id}-${O.id}-${f}`} views={typeViews} />
+          </Section>
+        ) : null}
+
+        {order.length ? (
+          <Section id="order" title={f === "test" ? "Bat first or second" : "Bat first or chase"} sub={<><Term id="winPct" /> is shown from {min.teamMinMatches} matches with a result.</>} actions={key}>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+              <WinCard title="Matches won" rows={order} sides={sides} minMatches={min.teamMinMatches} />
+              <TossCard plan={plan} sides={sides} minMatches={min.teamMinMatches} />
+              <FirstInningsCard plan={plan} sides={sides} minInnings={min.venueMinInnings} />
+            </div>
+            <Tables>
+              <RecordTable caption="Record batting first and second" rows={order} sides={sides} minMatches={min.teamMinMatches} />
+            </Tables>
+          </Section>
+        ) : null}
+
+        {places.length || assist.length || scoring.length ? (
+          <Section
+            id="grounds"
+            title="Where they win"
+            sub={
+              assist.length || scoring.length ? (
+                <>
+                  Matches won at each kind of ground. Kinds are worked out from results there, not from pitch reports: <Link href="/method" className="link">how grounds are rated</Link>.
+                </>
+              ) : (
+                "Matches won at home, away and on neutral grounds."
+              )
+            }
+            actions={key}
+          >
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+              {places.length ? <WinCard title="Home or away" rows={places} sides={sides} minMatches={min.teamMinMatches} /> : null}
+              {assist.length ? <WinCard title="Pace or spin" rows={assist} sides={sides} minMatches={min.teamMinMatches} /> : null}
+              {scoring.length ? <WinCard title="High or low scoring" rows={scoring} sides={sides} minMatches={min.teamMinMatches} /> : null}
+            </div>
+            <Tables>
+              <RecordTable caption="Record by kind of ground" rows={[...places, ...assist, ...scoring]} sides={sides} minMatches={min.teamMinMatches} />
+            </Tables>
+          </Section>
+        ) : null}
+
+        {views.length ? (
+          <Section id="players" title="Key players" sub={`Leading run-scorers and wicket-takers for their side. ${when}.`}>
+            <KeyPlayers
+              key={`${T.id}-${O.id}-${f}-${plan.period}`}
+              views={views}
+              f={f}
+              intro={
+                <p className="mt-3 text-sm leading-relaxed text-muted">
+                  Tap a heading to rank by it, or a name for that player&apos;s plan. Avg is <Term id="battingAverage">batting</Term> or <Term id="bowlingAverage">bowling average</Term>, SR <Term id="strikeRate">batting</Term> or <Term id="bowlingStrikeRate">bowling strike rate</Term>, Econ <Term id="economy">economy rate</Term>, 5w <Term id="fiveWickets">five-wicket hauls</Term>.
+                </p>
+              }
+            />
+            {spots.batters.length || spots.bowlers.length ? (
+              <div className="mt-10">
+                <h3 className="font-display text-xl font-bold uppercase tracking-[0.02em]">Where {possessive(O.name)} players are weakest</h3>
+                <p className="mb-4 mt-1 max-w-3xl text-sm leading-relaxed text-muted">
+                  Each leading player&apos;s most unusual weakness, from their whole career in {formatKeyLabel(plan.formatKey).replace(/^[MW]/, (c) => c.toLowerCase())}s. The figure is the change from their own overall record.
+                </p>
+                <WeakSpots spots={spots} f={f} team={T.name} />
+              </div>
+            ) : null}
+          </Section>
+        ) : null}
+
+        <Section id="meetings" title="Recent meetings">
+          <MatchGrid matches={plan.meetings} empty="These teams have not met in this format in the data." />
+          <p className="mt-4 text-sm">
+            <Link href={`/teams/${T.id}/vs/${O.id}${qs({ f })}`} className="link inline-flex min-h-10 items-center">Full head to head →</Link>
+          </p>
+        </Section>
+
+        <details className="card mt-12 p-5 text-sm leading-relaxed">
+          <summary className="font-semibold">How this plan is made</summary>
+          <div className="mt-3 max-w-3xl space-y-3 text-muted">
+            <p>
+              Every number is a count or a rate from past matches, against all opponents unless the page says otherwise. None of it is a prediction, and there are no win
+              probabilities here.
+            </p>
+            <p>
+              “The plan in brief” looks for five things: overs where {O.name} concede runs faster than {T.name} do, overs where {O.name} lose wickets more often than{" "}
+              {T.name} do, the bowling type {O.name} average least against (if {T.name} bowl it for at least {RULES.minTypeShare}% of their balls), batting first or chasing when both records point
+              the same way, and the kind of ground where {T.name} improve more than {O.name}.
+            </p>
+            <p>
+              Each needs {Math.max(RULES.minBalls, min.minBallsBowledClaim)} balls and {RULES.minWickets} wickets, or {min.teamMinMatches} matches with a result, on both sides. The gap must be at least {RULES.minGap.score}% for run rates, {RULES.minGap.wickets}% for wickets and
+              averages, or {RULES.minGap.order} points for win percentages, and at least {RULES.minClarity} times its margin of error. The clearest one with the bat, with the ball and for the match is
+              shown; “high confidence” means three times the margin of error, “medium” twice. <Link href="/method" className="link">More on the method</Link>
+            </p>
+          </div>
+        </details>
+      </div>
+    </div>
   );
 }

@@ -6,6 +6,7 @@
  * a contract change.
  */
 import type {
+  CareerRecord,
   Cohorts,
   Fmt,
   FormatKey,
@@ -15,6 +16,7 @@ import type {
   MatchResult,
   PersonId,
   PlayerPhoto,
+  Quality,
   Record5,
   TeamFormat,
   TeamFormatDetail,
@@ -128,6 +130,8 @@ export type DatasetMeta = {
   sources: Manifest["sources"];
   provenance: Manifest["provenance"];
   cohorts: Cohorts | null;
+  /** The fact check of this build; null for builds made before there was one. */
+  quality: Quality | null;
 };
 
 export type ReplayContext = {
@@ -175,6 +179,8 @@ export type PlayerListRow = {
   bowlBalls: number | null;
   bowlAvg: number | null;
   econ: number | null;
+  /** Some of it is the fuller record from Wikipedia; innings, balls and strike rate then cover only our matches. */
+  fullRecord: boolean;
 };
 
 export type LeaderRow = {
@@ -182,6 +188,8 @@ export type LeaderRow = {
   name: string;
   country: string | null;
   value: number;
+  matches: number | null;
+  /** Innings and balls behind the value; null when it comes from the fuller record, which does not give them. */
   innings: number | null;
   balls: number | null;
 };
@@ -203,6 +211,8 @@ export type PlayerHeader = {
   lastPlayed: string | null;
   sampleBalls: number;
   photo: PlayerPhoto | null;
+  /** The career record on Wikipedia, and how ours compares; null when none was found. */
+  record: CareerRecord | null;
 };
 
 /** career_stats for one formatKey; rates come from the pipeline's overall split. */

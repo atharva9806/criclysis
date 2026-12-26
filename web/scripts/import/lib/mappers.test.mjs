@@ -104,6 +104,16 @@ describe("mapPlayer", () => {
     expect(withPhoto({ ...photo, license: "Public domain", licenseUrl: null }).photo_license_url).toBeNull();
   });
 
+  it("stores the career record as it is, and leaves the hash alone without one", () => {
+    const record = { source: "wikipedia", title: "Virat Kohli", formats: { t20i: { status: "fuller", matches: 125, hundreds: 1 } } };
+    const none = mapPlayer(kohli, kohliIndex);
+    const row = mapPlayer({ ...kohli, record }, kohliIndex);
+    expect(row.record).toEqual(record);
+    expect(row.content_hash).not.toBe(none.content_hash);
+    expect("record" in none).toBe(false);
+    expect(mapPlayer({ ...kohli, record: undefined }, kohliIndex).content_hash).toBe(none.content_hash);
+  });
+
   it("leaves the photo columns out, and the hash as before, when there is no photo", () => {
     const row = mapPlayer(kohli, kohliIndex);
     expect(Object.keys(row).filter((k) => k.startsWith("photo_"))).toEqual([]);

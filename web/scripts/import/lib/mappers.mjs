@@ -60,6 +60,8 @@ export function mapPlayer(file, indexRow) {
     last_played: orNull(meta.lastPlayed ?? indexRow?.lastPlayed),
     sample_balls: sampleBalls,
     ...photoColumns(meta.photo ?? indexRow?.photo),
+    // Like the photo: left out when there is none, so the hash stays as it was.
+    ...(file.record ? { record: file.record } : {}),
   });
 }
 

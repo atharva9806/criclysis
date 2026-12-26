@@ -69,7 +69,10 @@ async function Results({ q }: { q: Query }) {
                     <span className="truncate">{[r.teams.join(", ") || r.country, r.role].filter(Boolean).join(" · ")}</span>
                   </span>
                 </th>
-                <td className="num">{int(r.matches)}</td>
+                <td className="num">
+                  {int(r.matches)}
+                  {r.fullRecord ? "\u2020" : ""}
+                </td>
                 <td className="num">{int(r.batInnings)}</td>
                 <td className={`num ${q.sort === "runs" ? "font-semibold" : ""}`}>{int(r.runs)}</td>
                 <td className={`num ${q.sort === "batAvg" ? "font-semibold" : ""}`}>{num(r.batAvg)}</td>
@@ -111,7 +114,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
       <PageHeader
         eyebrow="Players"
         title={`Every ${q.gender === "female" ? "women's" : "men's"} international cricketer in the data`}
-        sub={`Career records from Cricsheet's ball-by-ball data; totals cover only matches with ball-by-ball records. Rate sorts list players from ${int(t?.minBallsCohort ?? 600)} balls faced or ${int(t?.minBallsBowledCohort ?? 900)} bowled.`}
+        sub={`Career totals are the full record: from Wikipedia where Cricsheet's ball-by-ball data does not have every match (marked \u2020, and credited on each profile). Innings and strike rate always come from ball-by-ball data. Rate sorts list players from ${int(t?.minBallsCohort ?? 600)} balls faced or ${int(t?.minBallsBowledCohort ?? 900)} bowled.`}
         actions={<GenderToggle gender={q.gender} href={(g) => genderHref("/players", g, { q: q.search })} />}
       />
 

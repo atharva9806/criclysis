@@ -46,6 +46,7 @@ async function loadDatasetMeta(): Promise<DatasetMeta | null> {
     sources: m.sources,
     provenance: m.provenance,
     cohorts: row.cohorts ?? null,
+    quality: m.quality ?? null,
   };
 }
 

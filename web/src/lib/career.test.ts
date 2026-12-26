@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { battingTotal, bowlingTotal, careerYears, formatList, isAllRounder, leadDiscipline, matchesTotal } from "./career";
+import { battingTotal, bowlingTotal, careerCover, careerYears, formatList, isAllRounder, leadDiscipline, matchesTotal, withFullRecord } from "./career";
 import type { CareerRow, CareerYearRow } from "./contract/db";
-import type { Fmt } from "./contract/pipeline";
+import type { CareerRecord, Fmt, RecordFigures } from "./contract/pipeline";
 
 /** A format with neither a batting nor a bowling record. */
 function row(format: Fmt, over: Partial<CareerRow> = {}): CareerRow {
@@ -170,5 +170,83 @@ describe("formatList", () => {
     expect(formatList(["test", "odi", "t20i"])).toBe("Tests, ODIs and T20Is");
     expect(formatList(["test", "t20i"])).toBe("Tests and T20Is");
     expect(formatList(["odi"])).toBe("ODIs");
+  });
+});
+
+/** Invented figures, shaped like the infobox ones. */
+function figures(over: Partial<RecordFigures>): RecordFigures {
+  return {
+    status: "fuller", matches: null, runs: null, batAvg: null, outs: null, hundreds: null, fifties: null, highest: null, highestNotOut: false,
+    balls: null, wickets: null, bowlAvg: null, fiveWickets: null, bestWickets: null, bestRuns: null, catches: null, stumpings: null, ...over,
+  };
+}
+const record = (formats: CareerRecord["formats"]): CareerRecord => ({ source: "wikipedia", title: "A B", url: "https://en.wikipedia.org/wiki/A_B", revision: 1, checked: "2026-12-26", asOf: null, formats });
+const fullT20 = figures({ matches: 9, runs: 350, batAvg: 50, outs: 7, hundreds: 1, fifties: 2, highest: 122, highestNotOut: true });
+
+describe("withFullRecord", () => {
+  it("shows the fuller record, and names what only covers our matches", () => {
+    const [t20] = withFullRecord([batT20], record({ t20i: fullT20 }), "male");
+    expect(t20).toMatchObject({ matches: 9, runs: 350, hundreds: 1, fifties: 2, highest: 122, highestNotOut: true, batAvg: 50, balls: 161, batSr: 123.6 });
+    expect([...t20.partial!].sort()).toEqual(["balls", "batInnings", "batSr", "fours", "notOuts", "sixes"]);
+    const t = battingTotal([t20])!;
+    expect(t).toMatchObject({ hundreds: 1, average: 50, strikeRate: 123.6 });
+    expect(t.partial.has("strikeRate") && t.partial.has("innings")).toBe(true);
+    expect(t.partial.has("runs") || t.partial.has("average") || t.partial.has("hundreds")).toBe(false);
+  });
+
+  it("adds formats up without mixing matches in a rate", () => {
+    const rows = withFullRecord([batTest, batOdi, batT20], record({ t20i: fullT20, odi: figures({ status: "agrees", matches: 321 }) }), "male");
+    const t = battingTotal(rows)!;
+    expect(t).toMatchObject({ matches: 5 + 321 + 9, runs: 190 + 15327 + 350, outs: 8 + 262 + 7, hundreds: 59, highest: 183 });
+    expect(t.average).toBeCloseTo((190 + 15327 + 350) / 277, 10);
+    // Balls faced are ours, so the runs over them are ours too.
+    expect(t.strikeRate).toBeCloseTo((100 * 15716) / 16737, 10);
+    expect(t.partial.has("strikeRate")).toBe(true);
+  });
+
+  it("adds a format we keep no record of", () => {
+    const rows = withFullRecord([batOdi], record({ test: figures({ status: "only", matches: 2, runs: 30, batAvg: 10, outs: 3, hundreds: 0, fifties: 0, highest: 20 }) }), "male");
+    expect(rows.map((c) => c.formatKey)).toEqual(["test-m", "odi-m"]);
+    expect(battingTotal(rows)).toMatchObject({ formats: ["test", "odi"], matches: 323, runs: 15357, innings: 310, outs: 265 });
+    expect(battingTotal(rows)!.strikeRate).toBeCloseTo((100 * 15327) / 16180, 10);
+  });
+
+  it("keeps ours where the sources disagree, or the article is behind or contradicts itself", () => {
+    for (const status of ["agrees", "behind", "differs", "conflict", "unusable"] as const) {
+      expect(withFullRecord([batT20], record({ t20i: { ...fullT20, status } }), "male")).toEqual([batT20]);
+    }
+    expect(withFullRecord([batT20], null, "male")).toEqual([batT20]);
+  });
+
+  it("works bowling rates out from balls, wickets and the average, as far as those settle them", () => {
+    const own = { ...bowlT20, bowlAvg: 16.56, bowlEcon: 6.36, bowlSr: 15.6 };
+    const [t20] = withFullRecord([own], record({ t20i: figures({ matches: 15, runs: 5, highest: 5, balls: 290, wickets: 20, bowlAvg: 15.5, fiveWickets: 1, bestWickets: 5, bestRuns: 9 }) }), "male");
+    // 20 wickets at 15.50 is 310 runs and no other whole number.
+    expect(t20).toMatchObject({ wickets: 20, bowlBalls: 290, runsConceded: 310, bowlEcon: 6.41, bowlSr: 14.5, fiveWkts: 1, best: { wickets: 5, runs: 9 } });
+    expect(t20.partial!.has("runsConceded")).toBe(false);
+    expect(t20.partial!.has("maidens") && t20.partial!.has("fourWkts")).toBe(true);
+    const t = bowlingTotal([bowlTest, t20])!;
+    expect(t).toMatchObject({ wickets: 261, conceded: 4863 + 310, fiveWkts: 17 });
+    expect(t.average).toBeCloseTo((4863 + 310) / 261, 2);
+  });
+
+  it("gives a combined bowling average to one decimal when the rounded averages settle no more", () => {
+    const many = figures({ matches: 160, balls: 30000, wickets: 700, bowlAvg: 26.45, bestWickets: 7, bestRuns: 42 });
+    const rows = withFullRecord([{ ...bowlTest }], record({ test: many, t20i: figures({ status: "only", matches: 19, balls: 422, wickets: 18, bowlAvg: 30.67 }) }), "male");
+    const t = bowlingTotal(rows)!;
+    expect(rows[0].runsConceded).toBe(4863);
+    expect(rows[0].partial!.has("runsConceded")).toBe(true);
+    expect(Math.abs(t.average! - (700 * 26.45 + 18 * 30.67) / 718)).toBeLessThan(0.01);
+    expect(t.partial.has("conceded")).toBe(true);
+  });
+
+  it("says where the figures come from", () => {
+    expect(careerCover([batTest, batOdi, batT20], record({
+      test: figures({ status: "agrees", matches: 5 }), odi: figures({ status: "differs", matches: 321, differs: ["runs"] }), t20i: fullT20,
+    }))).toEqual({
+      full: [{ format: "t20i", matches: 9, held: 7 }],
+      disagree: [{ format: "odi", matches: [321, 321], figures: ["runs"] }],
+      agree: ["test"], behind: [],
+    });
   });
 });

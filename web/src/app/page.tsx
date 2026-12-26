@@ -46,7 +46,7 @@ async function PlayerStrip({ fk, fmt }: { fk: FormatKey; fmt: Fmt }) {
             photo={p.photo}
             value={int(p.value)}
             unit={kind === "runs" ? "runs" : "wickets"}
-            sample={`in ${int(p.innings)} ${kind === "runs" ? "innings" : "innings bowled"}`}
+            sample={p.innings === null ? `in ${int(p.matches)} matches` : `in ${int(p.innings)} ${kind === "runs" ? "innings" : "innings bowled"}`}
             tag={`${kind === "runs" ? "Runs" : "Wickets"} #${rank}`}
           />
         </li>
@@ -83,7 +83,7 @@ function Leaders({ title, rows, unit, sampleUnit, fmt }: { title: string; rows: 
                 <span className="text-right">
                   <span className="score block text-[1.75rem]">{int(r.value)}</span>
                   <span className="block whitespace-nowrap text-[0.6875rem] text-muted">
-                    {unit} · {int(r.innings)} {sampleUnit}
+                    {unit} · {r.innings === null ? `${int(r.matches)} matches` : `${int(r.innings)} ${sampleUnit}`}
                   </span>
                 </span>
               </li>
@@ -266,7 +266,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             <Section
               id="leaders"
               title="Leaders"
-              sub={fk ? `${formatKeyLabel(fk)} career totals within Cricsheet's coverage, with the innings behind each.` : undefined}
+              sub={fk ? `${formatKeyLabel(fk)} career totals, with the matches or innings behind each. Where our ball-by-ball data does not have every match, the total is the full record on Wikipedia, as each profile shows.` : undefined}
               actions={fmt ? <FormatTabs formats={fmts} active={fmt} href={fmtHref} label="Format for the leaders" /> : null}
             >
               {fk && fmt ? (

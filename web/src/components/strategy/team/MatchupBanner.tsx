@@ -1,9 +1,9 @@
 /** Who the match plan is for: both sides, the format and period switches, and what the figures cover. */
 import Link from "next/link";
 import type { MatchupPlan, PlanPeriod } from "@/lib/contract/db";
-import type { Fmt } from "@/lib/contract/pipeline";
+import type { Fmt, Record5 } from "@/lib/contract/pipeline";
 import { fmtOfKey } from "@/lib/data/rows";
-import { capitalise, date, FORMAT_LABEL, formatKeyLabel, plural, record } from "@/lib/format";
+import { date, decided, FORMAT_LABEL, formatKeyLabel, pct, plural } from "@/lib/format";
 import { windowLabel } from "@/lib/teamplan";
 import type { TeamMark } from "@/lib/teams/flags";
 import { FaceOff } from "@/components/broadcast/FaceOff";
@@ -16,7 +16,9 @@ export function MatchupBanner({ plan, marks, formats, minMatches, href }: { plan
   const { team, opponent, window: w } = plan;
   const recent = plan.period === "recent";
   const span = w ? windowLabel(w.months) : "Last 2 years";
-  const note = (s: typeof team) => <p className="mt-1.5 text-sm font-medium">{s.figures ? capitalise(record(s.figures.record, minMatches)) : "No matches in this period"}</p>;
+  // Out of the matches with a result, so the two counts give the percentage beside them.
+  const won = (r: Record5) => `Won ${r.won} of ${decided(r)}${decided(r) >= minMatches ? ` (${pct(r.winPct)})` : ""}${r.noResult ? `, ${r.noResult} no result` : ""}`;
+  const note = (s: typeof team) => <p className="mt-1.5 text-sm font-medium">{s.figures ? won(s.figures.record) : "No matches in this period"}</p>;
   const met = (recent ? plan.headToHead.recent : plan.headToHead.all)?.matches ?? 0;
   const count = (s: typeof team) => `${s.name} ${plural(s.figures?.record.matches ?? 0, "match", "matches")}${!recent && s.figures ? ` (${date(s.figures.first)} to ${date(s.figures.last)})` : ""}`;
   return (

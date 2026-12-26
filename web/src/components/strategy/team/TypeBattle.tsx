@@ -11,9 +11,9 @@ import type { PlanSide } from "./types";
 
 export type TypeView = { bat: PlanSide; bowl: PlanSide; battle: Battle; table: ReactNode };
 
-type Metric = { key: TypeMetricKey; label: string; term: TermKey; digits: number; suffix: string; higherIsBetter: boolean };
+type Metric = { key: TypeMetricKey; label: string; /** On the button, where the long one would wrap on a phone. */ short?: string; term: TermKey; digits: number; suffix: string; higherIsBetter: boolean };
 const METRICS: Metric[] = [
-  { key: "average", label: "Batting average", term: "battingAverage", digits: 1, suffix: "", higherIsBetter: true },
+  { key: "average", label: "Batting average", short: "Average", term: "battingAverage", digits: 1, suffix: "", higherIsBetter: true },
   { key: "strikeRate", label: "Strike rate", term: "strikeRate", digits: 1, suffix: "", higherIsBetter: true },
   { key: "dotPct", label: "Dot-ball %", term: "dotBallPct", digits: 1, suffix: "%", higherIsBetter: false },
 ];
@@ -57,7 +57,7 @@ function TypeRow({ r, view, metric, max, maxShare }: { r: TypePair; view: TypeVi
             <span className="block h-full rounded-r-[4px]" style={{ width: `${(100 * share) / maxShare}%`, background: bowl.color }} />
           </span>
           <span className="w-20 shrink-0 text-right">
-            <span className={r.bowl ? "score text-xl" : "text-xs text-muted"}>{r.bowl ? `${num(share, 0)}%` : "none"}</span>
+            <span className={r.bowl ? "score text-xl" : "text-xs text-muted"}>{!r.bowl ? "none" : share < 0.5 ? "<1%" : `${num(share, 0)}%`}</span>
             <span className="sr-only"> of the balls {bowl.name} bowl.</span>
           </span>
         </span>
@@ -87,8 +87,8 @@ function TypeRow({ r, view, metric, max, maxShare }: { r: TypePair; view: TypeVi
 }
 
 /** How the batting side does against each bowling type, beside how much of that bowling the other side has. */
-export default function TypeBattle({ views }: { views: TypeView[] }) {
-  const [at, setAt] = useState(0);
+export default function TypeBattle({ views, start = 0 }: { views: TypeView[]; start?: number }) {
+  const [at, setAt] = useState(start);
   const [key, setKey] = useState<TypeMetricKey>("average");
   const view = views[at] ?? views[0];
   const { bat, bowl, battle } = view;
@@ -117,7 +117,7 @@ export default function TypeBattle({ views }: { views: TypeView[] }) {
         <div className="segmented" role="group" aria-label="Measure">
           {METRICS.map((m) => (
             <button key={m.key} type="button" aria-pressed={m.key === key} onClick={() => setKey(m.key)}>
-              {m.label}
+              {m.short ?? m.label}
             </button>
           ))}
         </div>

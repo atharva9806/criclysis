@@ -8,7 +8,7 @@ import { ScrollRegion } from "@/components/ScrollRegion";
 import type { PlanSide } from "./types";
 
 type Line = { id: string; name: string; slug: string | null; type?: string | null };
-type Column<T> = { key: keyof T & string; digits?: number; /** Set for the columns a table can be ranked by. */ rank?: string; /** Smaller figures rank first. */ low?: boolean };
+type Column<T> = { key: keyof T & string; digits?: number; /** Set for the columns a table can be ranked by. */ rank?: string; /** Its name on a phone, when the full ones would wrap. */ short?: string; /** Smaller figures rank first. */ low?: boolean };
 
 // In the order of BATTER_HEADS and BOWLER_HEADS (tables.tsx).
 const BATTING: Column<BatterLine>[] = [
@@ -24,7 +24,7 @@ const BOWLING: Column<BowlerLine>[] = [
   { key: "wickets", rank: "Wickets" },
   { key: "average", digits: 1, rank: "Average", low: true },
   { key: "economy", digits: 2, rank: "Economy", low: true },
-  { key: "strikeRate", digits: 1, rank: "Strike rate", low: true },
+  { key: "strikeRate", digits: 1, rank: "Strike rate", short: "SR", low: true },
   { key: "fiveWickets" },
   { key: "innings" },
 ];
@@ -50,7 +50,14 @@ function RankTable<T extends Line>({ title, rows, columns, heads, first, caption
             .filter((c) => c.rank)
             .map((c) => (
               <button key={c.key} type="button" aria-pressed={c.key === by} onClick={() => setBy(c.key)} className="!px-2.5">
-                {c.rank}
+                {c.short ? (
+                  <>
+                    <span className="max-sm:hidden">{c.rank}</span>
+                    <span className="sm:hidden">{c.short}</span>
+                  </>
+                ) : (
+                  c.rank
+                )}
               </button>
             ))}
         </div>
@@ -100,8 +107,8 @@ function RankTable<T extends Line>({ title, rows, columns, heads, first, caption
 export type PlayersView = { side: PlanSide; batters: BatterLine[]; bowlers: BowlerLine[] };
 
 /** Both sides' leading batters and bowlers in the plan's period, one side at a time. The headings come from the server (ColHead). */
-export default function KeyPlayers({ views, f, batterHeads, bowlerHeads }: { views: PlayersView[]; f: string; batterHeads: ReactNode; bowlerHeads: ReactNode }) {
-  const [at, setAt] = useState(0);
+export default function KeyPlayers({ views, f, start = 0, batterHeads, bowlerHeads }: { views: PlayersView[]; f: string; start?: number; batterHeads: ReactNode; bowlerHeads: ReactNode }) {
+  const [at, setAt] = useState(start);
   const { side, batters, bowlers } = views[at] ?? views[0];
   const none = (what: string) => <p className="card h-fit px-5 py-4 text-sm text-muted">No {what} records for {side.name} in this period.</p>;
   return (
@@ -114,7 +121,12 @@ export default function KeyPlayers({ views, f, batterHeads, bowlerHeads }: { vie
             </button>
           ))}
         </div>
-      ) : null}
+      ) : (
+        <p className="flex items-center gap-2 font-semibold">
+          <span aria-hidden="true" className="h-3 w-3 rounded-[3px]" style={{ background: side.color }} />
+          {side.name}
+        </p>
+      )}
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         {batters.length ? <RankTable key={`${side.id}-bat`} title="Batters" rows={batters} columns={BATTING} heads={batterHeads} first="Batter" caption={`${side.name}'s leading batters`} color={side.color} f={f} /> : none("batting")}
         {bowlers.length ? <RankTable key={`${side.id}-bowl`} title="Bowlers" rows={bowlers} columns={BOWLING} heads={bowlerHeads} first="Bowler" caption={`${side.name}'s leading bowlers`} color={side.color} f={f} /> : none("bowling")}

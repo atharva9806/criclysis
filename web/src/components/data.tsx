@@ -226,6 +226,21 @@ export function MatchGrid({ matches, empty }: { matches: MatchRow[]; empty: Reac
   );
 }
 
+/**
+ * A number column headed by its scorecard abbreviation. Screen readers get the
+ * full term; a mouse gets it, with any explanation, as a tooltip.
+ */
+export function ColHead({ abbr, term, help }: { abbr: string; term: string; help?: string }) {
+  return (
+    <th scope="col" className="num">
+      <abbr title={help ? `${term}: ${help}` : term} aria-hidden="true" className="no-underline">
+        {abbr}
+      </abbr>
+      <span className="sr-only">{term}</span>
+    </th>
+  );
+}
+
 /** Splits for one dimension, with the derived rates from lib/metrics.ts and the balls behind each row. */
 export function SplitTable({
   rows,
@@ -249,12 +264,12 @@ export function SplitTable({
           <th scope="col">{subjectHeader}</th>
           <th scope="col" className="num">Balls</th>
           <th scope="col" className="num">Runs</th>
-          <th scope="col" className="num">{bowling ? "Wkts" : "Outs"}</th>
-          <th scope="col" className="num">Avg</th>
-          {bowling ? <th scope="col" className="num">Econ</th> : null}
-          <th scope="col" className="num">{bowling ? "Balls/wkt" : "SR"}</th>
-          <th scope="col" className="num">Dot %</th>
-          <th scope="col" className="num">4s+6s %</th>
+          {bowling ? <ColHead abbr="Wkts" term="Wickets" /> : <ColHead abbr="Outs" term="Dismissals" />}
+          <ColHead abbr="Ave" term={bowling ? "Bowling average" : "Batting average"} help={bowling ? "runs per wicket" : "runs per dismissal"} />
+          {bowling ? <ColHead abbr="Econ" term="Economy rate" help="runs per over" /> : null}
+          <ColHead abbr="SR" term={bowling ? "Bowling strike rate" : "Strike rate"} help={bowling ? "balls per wicket" : "runs per 100 balls"} />
+          <ColHead abbr="Dot %" term="Dot-ball percentage" help="share of balls not scored from" />
+          <ColHead abbr="Bdry %" term="Boundary percentage" help="share of balls hit for four or six" />
         </tr>
       </thead>
       <tbody>

@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { ScrollRegion } from "@/components/ScrollRegion";
-import { Term } from "@/components/Term";
+import { Explain, Term } from "@/components/Term";
 import { LEVEL, divergingScale, ends, rankRows, type BreakdownView, type Diverging, type RowGroup } from "@/lib/breakdown";
 import { int } from "@/lib/format";
-import type { TermKey } from "@/lib/glossary";
+import { GLOSSARY, type TermKey } from "@/lib/glossary";
 import { possessive } from "@/lib/names";
 import type { PlanClaim, PlanMetric, PlanRow, PlanSide } from "@/lib/plan";
 import { PlayerHeatmap } from "./PlayerHeatmap";
@@ -146,9 +146,24 @@ function Grounds({ venues, scale, common }: { venues: PlanRow[]; scale: Divergin
   );
 }
 
+/** Scorecard abbreviations, as in SplitTable (components/data.tsx). */
+const ABBR: Partial<Record<TermKey, string>> = { battingAverage: "Ave", bowlingAverage: "Ave", strikeRate: "SR", bowlingStrikeRate: "SR", economy: "Econ", dotBallPct: "Dot %", boundaryPct: "Bdry %" };
+
+/** As ColHead in components/data.tsx, which only server components can import (it reaches the database). */
+function ColHead({ abbr, term, meaning }: { abbr?: string; term: string; meaning?: string }) {
+  return (
+    <th scope="col" className="num">
+      <Explain term={term} meaning={meaning}>
+        <span aria-hidden="true">{abbr}</span>
+        <span className="sr-only">{term}</span>
+      </Explain>
+    </th>
+  );
+}
+
 function Table({ view, side, metric, name }: Common & { view: BreakdownView }) {
   const bat = side.discipline === "batting";
-  const cols: { key: string; label: string; term: TermKey }[] = [...side.metrics.map((m) => ({ key: m.key, label: m.label, term: m.term })), ...(bat ? [] : [{ key: "boundaryPct", label: "Boundary %", term: "boundaryPct" as const }])];
+  const cols: { key: string; term: TermKey }[] = [...side.metrics, ...(bat ? [] : [{ key: "boundaryPct", term: "boundaryPct" as const }])];
   const byKey = new Map(side.metrics.map((m) => [m.key, m]));
   const boundary: PlanMetric = { key: "boundaryPct", label: "Boundary %", term: "boundaryPct", suffix: "%", digits: 1, higherIsBetter: bat, overall: null };
   const groups = [...view.groups, ...(view.venues.length ? [{ title: "Ground by ground", rows: view.venues }] : [])];
@@ -175,11 +190,9 @@ function Table({ view, side, metric, name }: Common & { view: BreakdownView }) {
               <th scope="col">{view.label}</th>
               <th scope="col" className="num">Balls</th>
               <th scope="col" className="num">Runs</th>
-              <th scope="col" className="num">{bat ? "Dismissals" : "Wickets"}</th>
+              {bat ? <ColHead abbr="Outs" term="Dismissals while facing" /> : <ColHead abbr="Wkts" term="Wickets" />}
               {cols.map((c) => (
-                <th key={c.key} scope="col" className="num">
-                  <Term id={c.term}>{c.label}</Term>
-                </th>
+                <ColHead key={c.key} abbr={ABBR[c.term]} {...GLOSSARY[c.term]} />
               ))}
             </tr>
           </thead>

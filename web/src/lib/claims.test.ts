@@ -95,8 +95,9 @@ describe("plain-language claims", () => {
     expect(s("country", "Australia", "Australia")).toBe("In Australia");
     expect(s("opposition", "England", "England")).toBe("Against England");
     expect(s("ground_assist", "Spin-friendly grounds", "spin")).toBe("At spin-friendly grounds");
+    expect(s("ground_assist", "Grounds that favour neither", "even")).toBe("At balanced grounds (neither pace nor spin helped)");
     expect(s("ground_scoring", "Low-scoring grounds", "low")).toBe("At low-scoring grounds");
-    expect(s("bat_order", "Lower order (8-11)", "tail")).toBe("To the lower order (8-11)");
+    expect(s("bat_order", "Lower order (8-11)", "tail")).toBe("To the lower order (numbers 8-11)");
     expect(s("something_new", "A label", "x")).toBe("A label");
   });
 

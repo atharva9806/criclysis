@@ -132,7 +132,7 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
   const bowling = planSide(dossier, "bowling", ctx);
   const sides = [batting, bowling].filter((s) => s !== null);
   const start = mainSide(career, batting, bowling);
-  const weakest = (sides.find((s) => s.discipline === start)?.weakSpots ?? []).flatMap((s) => s.weakest?.situation.replace(/^\w/, (c) => c.toLowerCase()) ?? []);
+  const weakest = (sides.find((s) => s.discipline === start)?.weakSpots ?? []).flatMap((s) => s.weakest?.situation.replace(/^\w/, (c) => c.toLowerCase()).replace(/\s*\(.*\)$/, "") ?? []);
   const inFormat = `in ${formatKeyLabel(dossier.formatKey).replace(/^[MW]/, (c) => c.toLowerCase())}s`;
   const missing = !sides.length
     ? `${title} has not batted or bowled enough ${inFormat} for a plan yet.`

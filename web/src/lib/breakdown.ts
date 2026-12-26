@@ -42,7 +42,7 @@ export function breakdownViews(rows: RowsByDimension, discipline: "batting" | "b
     {
       key: "kind",
       label: bat ? "Ball" : "Batter",
-      groups: bat ? [...group("Type of bowling", "type"), ...group("Phase", "phase"), ...group("Pace or spin", "family")] : [...group("Left- or right-hander", "hand"), ...group("Batting order", "batOrder"), ...group("Phase", "phase")],
+      groups: bat ? [...group("Type of bowling", "type"), ...group("Phase of the innings", "phase"), ...group("Pace or spin", "family")] : [...group("Batting hand", "hand"), ...group("Batting order", "batOrder"), ...group("Phase of the innings", "phase")],
       venues: [],
       heat: heatOf(rows, bat ? "type" : "hand", phaseOrder, gate),
     },

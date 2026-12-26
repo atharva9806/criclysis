@@ -15,7 +15,7 @@ describe("breakdownViews", () => {
     ]);
     const bowler = breakdownViews({ hand: [row("hand|left", 300, 30)], batOrder: [row("batOrder|top", 300, 30)], groundAssist: [row("groundAssist|spin", 300, 30)] }, "bowling", [], 240);
     expect(bowler.map((v) => [v.label, v.groups.map((g) => g.title)])).toEqual([
-      ["Batter", ["Left- or right-hander", "Batting order"]],
+      ["Batter", ["Batting hand", "Batting order"]],
       ["Ground", ["What the ground helps"]],
     ]);
   });

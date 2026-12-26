@@ -113,7 +113,7 @@ describe("weak spots from stored claims", () => {
       ],
     );
     expect(spots.map((s) => [s.aspect, s.weakest!.situation])).toEqual([
-      ["kind", "To the top order (1-3)"],
+      ["kind", "To the top order (numbers 1-3)"],
       ["ground", "At spin-friendly grounds"],
     ]);
   });
@@ -143,7 +143,7 @@ describe("weak spots from the player's own splits", () => {
       bowl("groundScoring", "high", 1500, 900, 30), // 30
     ]);
     expect(spots.map((s) => [s.aspect, s.weakest!.situation, s.strongest!.label])).toEqual([
-      ["kind", "To the top order (1-3)", "Lower order (8-11)"],
+      ["kind", "To the top order (numbers 1-3)", "Lower order (8-11)"],
       ["ground", "At spin-friendly grounds", "Pace-friendly grounds"],
     ]);
     expect(spots[0].weakest!.summary).toBe("Smith pays more for each wicket.");

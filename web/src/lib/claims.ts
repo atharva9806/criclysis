@@ -10,29 +10,22 @@
  */
 import type { TraitRow } from "@/lib/contract/db";
 import { num } from "@/lib/format";
+import { metricTerm } from "@/lib/terms";
 
-type Phrase = {
-  /** The measure on its own, e.g. "Strike rate". Its meaning is in lib/glossary.ts. */
-  name: string;
-  /** The figure with its measure, e.g. "strike rate 149.1". */
-  unit: (v: string) => string;
-  better: string;
-  worse: string;
-  digits: number;
-};
+type Phrase = { better: string; worse: string; digits: number };
 
 // Decimals follow the pipeline's sentence (analyze._format_value), except balls
 // per dismissal, which gets one decimal so a gap such as 12.8 against 14.2 shows.
 const BATTING: Record<string, Phrase> = {
-  strike_rate: { name: "Strike rate", unit: (v) => `strike rate ${v}`, better: "scores faster", worse: "scores more slowly", digits: 1 },
-  average: { name: "Batting average", unit: (v) => `batting average ${v}`, better: "makes more runs before getting out", worse: "gets out more cheaply", digits: 1 },
-  balls_per_dismissal: { name: "Balls per dismissal", unit: (v) => `${v} balls per dismissal`, better: "lasts longer before getting out", worse: "gets out sooner", digits: 1 },
+  strike_rate: { better: "scores faster", worse: "scores more slowly", digits: 1 },
+  average: { better: "makes more runs before getting out", worse: "gets out more cheaply", digits: 1 },
+  balls_per_dismissal: { better: "lasts longer before getting out", worse: "gets out sooner", digits: 1 },
 };
 
 const BOWLING: Record<string, Phrase> = {
-  economy: { name: "Economy rate", unit: (v) => `economy rate ${v}`, better: "gives away fewer runs", worse: "gives away more runs", digits: 2 },
-  average: { name: "Bowling average", unit: (v) => `bowling average ${v}`, better: "takes wickets more cheaply", worse: "pays more for each wicket", digits: 1 },
-  strike_rate: { name: "Bowling strike rate", unit: (v) => `bowling strike rate ${v}`, better: "takes wickets more often", worse: "takes wickets less often", digits: 1 },
+  economy: { better: "gives away fewer runs", worse: "gives away more runs", digits: 2 },
+  average: { better: "takes wickets more cheaply", worse: "pays more for each wicket", digits: 1 },
+  strike_rate: { better: "takes wickets more often", worse: "takes wickets less often", digits: 1 },
 };
 
 /** "gets out more cheaply" and the like: what a better or worse figure means for the player. */
@@ -59,16 +52,16 @@ const ENTRY_WORDS: Record<string, string> = {
 const GROUND_WORDS: Record<string, string> = {
   pace: "At pace-friendly grounds",
   spin: "At spin-friendly grounds",
-  even: "At grounds that favour neither pace nor spin",
+  even: "At balanced grounds (neither pace nor spin helped)",
   high: "At high-scoring grounds",
   par: "At average-scoring grounds",
   low: "At low-scoring grounds",
 };
 
 const ORDER_WORDS: Record<string, string> = {
-  top: "To the top order (1-3)",
-  middle: "To the middle order (4-7)",
-  tail: "To the lower order (8-11)",
+  top: "To the top order (numbers 1-3)",
+  middle: "To the middle order (numbers 4-7)",
+  tail: "To the lower order (numbers 8-11)",
 };
 
 const CHASE_WORDS: Record<string, string> = { chasing: "When chasing", setting: "When batting first" };
@@ -151,13 +144,15 @@ export function claimParts(t: TraitRow): ClaimParts | null {
   const strength = t.kind === "strength";
   const figure = (v: number | null) => (v !== null && Number.isFinite(v) ? num(v, phrase.digits) : null);
   const who = t.discipline === "batting" ? "batters" : "bowlers";
+  const measure = metricTerm(t);
+  const value = num(t.value, phrase.digits);
   const share = Math.max(0, Math.min(99, Math.floor(strength ? t.percentile : 100 - t.percentile)));
   return {
     situation: claimSituation(t),
     does: strength ? phrase.better : phrase.worse,
-    measure: phrase.name,
-    here: phrase.unit(num(t.value, phrase.digits)),
-    value: num(t.value, phrase.digits),
+    measure,
+    here: t.metric === "balls_per_dismissal" ? `${value} balls per dismissal` : `${measure.toLowerCase()} ${value}`,
+    value,
     overall: figure(t.baseline),
     typical: figure(t.cohortMedian),
     rank: strength ? `That gain is bigger than ${share}% of comparable ${who} make here.` : `That drop is bigger than ${share}% of comparable ${who} show here.`,

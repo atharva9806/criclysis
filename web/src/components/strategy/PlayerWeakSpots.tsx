@@ -60,7 +60,7 @@ function Bar({ label, v, text, max, color, strong = false }: { label: React.Reac
   );
 }
 
-const balls = (s: Spot) => `${s.balls.toLocaleString("en-GB")} balls`;
+const balls = (s: Spot) => `${s.balls.toLocaleString("en-GB")}\u00a0balls`;
 
 function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: Discipline }) {
   const { title, what } = TITLE[discipline][s.aspect];
@@ -75,7 +75,7 @@ function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: 
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted">
           {PATHS[s.aspect]}
         </svg>
-        <span className="sub-title">{title}</span>
+        <span className="sub-title whitespace-nowrap">{title}</span>
         {what ? <span className="min-w-0 text-xs leading-tight text-muted">{what}</span> : null}
       </h3>
       {w ? (

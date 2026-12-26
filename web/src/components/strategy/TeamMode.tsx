@@ -101,7 +101,10 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
   const href = (x: { f?: Fmt; period?: PlanPeriod; swap?: boolean }) =>
     `/strategy${qs({ mode: "team", team: x.swap ? opp : team, opp: x.swap ? team : opp, f: x.f ?? f, period: (x.period ?? period) === "all" ? "all" : undefined })}`;
 
-  const brief = findings(plan, min, typeLabel);
+  const own = findings(plan, min, typeLabel);
+  // Two years can be too short for anything to stand out; the longer record may still say something, marked as such.
+  const longer = own.length || plan.period === "all" ? null : await buildMatchupPlan(team, opp, f, "all");
+  const older = longer ? findings(longer, min, typeLabel) : [];
   const thin = thinPeriod(plan, min.teamMinMatches, `${word}s`);
 
   const phases = meta?.phases[f] ?? [];
@@ -159,12 +162,21 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
       ) : null}
 
       <div className="mt-10">
-        <Section id="brief" title="The plan in brief" sub={`Where ${T.name} can gain most from ${O.name}, from the record. ${when}.`}>
-          {brief.length ? (
-            <Brief findings={brief} />
+        <Section id="brief" title="The plan in brief" sub={`Where ${T.name} can gain most from ${O.name}, from the record. ${older.length ? "All time" : when}.`}>
+          {own.length ? (
+            <Brief findings={own} />
+          ) : older.length ? (
+            <>
+              <div className="mb-4">
+                <Muted>
+                  {thin ? "There is too little from the last 2 years to lead a plan." : "No gap in the last 2 years is both big enough and backed by enough matches to lead a plan."} <strong className="font-semibold text-fg">These come from every {word} in the data</strong>, so older sides count too.
+                </Muted>
+              </div>
+              <Brief findings={older} />
+            </>
           ) : (
-            <EmptyState title="Nothing stands out" action={plan.period === "recent" && !thin ? allTime : null}>
-              No gap between {T.name} and {O.name} is both big enough and backed by enough {plan.period === "recent" ? "recent " : ""}matches to lead a plan. The comparisons below still show both records.
+            <EmptyState title="Nothing stands out">
+              No gap between {T.name} and {O.name} is both big enough and backed by enough matches to lead a plan. The comparisons below still show both records.
             </EmptyState>
           )}
           <nav aria-label="Sections of this plan" className="mt-5 flex flex-wrap gap-2">
@@ -261,7 +273,10 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
         ) : null}
 
         <Section id="meetings" title="Recent meetings">
-          <MatchGrid matches={plan.meetings} empty="These teams have not met in this format in the data." />
+          {/* Three on a phone, where each takes most of a screen; the link has them all. */}
+          <div className="max-sm:[&_li:nth-child(n+4)]:hidden">
+            <MatchGrid matches={plan.meetings} empty="These teams have not met in this format in the data." />
+          </div>
           <p className="mt-4 text-sm">
             <Link href={`/teams/${T.id}/vs/${O.id}${qs({ f })}`} className="link inline-flex min-h-10 items-center">Full head to head →</Link>
           </p>
@@ -282,7 +297,7 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
             <p>
               Each needs {Math.max(RULES.minBalls, min.minBallsBowledClaim)} balls and {RULES.minWickets} wickets, or {min.teamMinMatches} matches with a result, on both sides. The gap must be at least {RULES.minGap.score}% for run rates, {RULES.minGap.wickets}% for wickets and
               averages, or {RULES.minGap.order} points for win percentages, and at least {RULES.minClarity} times its margin of error. The clearest one with the bat, with the ball and for the match is
-              shown; “high confidence” means three times the margin of error, “medium” twice. <Link href="/method" className="link">More on the method</Link>
+              shown; “high confidence” means three times the margin of error, “medium” twice. A low-confidence gap can still be chance. <Link href="/method" className="link">More on the method</Link>
             </p>
           </div>
         </details>

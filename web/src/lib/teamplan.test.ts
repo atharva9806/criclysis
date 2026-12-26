@@ -163,10 +163,11 @@ describe("chart rows", () => {
     expect(orderSituations(plan(side("India"), side("Australia"), { formatKey: "test-m" })).map((r) => r.label)).toEqual(["Batting first", "Batting second"]);
   });
 
-  it("calls figures level when they round to the same number", () => {
-    expect(versusUsual(20.04, 20.01, 1, true)).toBe(0);
-    expect(versusUsual(18, 20, 1, true)).toBe(-1);
-    expect(versusUsual(45, 50, 1, false)).toBe(1);
+  it("calls figures within 5% of the usual one level", () => {
+    expect(versusUsual(27.1, 27.5, true)).toBe(0);
+    expect(versusUsual(18, 20, true)).toBe(-1);
+    expect(versusUsual(45, 50, false)).toBe(1);
+    expect(versusUsual(45, null, true)).toBe(0);
   });
 });
 

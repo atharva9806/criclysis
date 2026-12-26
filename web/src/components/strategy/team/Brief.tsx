@@ -20,7 +20,7 @@ function BriefCard({ f }: { f: Finding }) {
       <h3 className="mt-2 font-display text-[2rem] font-extrabold uppercase leading-[0.98]">{f.title}</h3>
       {f.detail ? <p className="mt-1 text-sm text-muted">{f.detail}</p> : null}
       <p className="mt-3 text-base font-medium leading-snug">{f.summary}</p>
-      <div className="mt-auto pt-4">
+      <div className="pt-4">
         <p className="label">
           <Term id={f.term} />
           {percent && f.term !== "winPct" ? ", win %" : ""}

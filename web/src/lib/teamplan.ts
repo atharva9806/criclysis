@@ -328,6 +328,9 @@ export function phasePairs(bat: MatchupSide, bowl: MatchupSide, order: { key: st
 // ------------------------------------------------------------- bowling types
 
 export type TypeMetricKey = "average" | "strikeRate" | "dotPct";
+/** An average on fewer wickets than this is not charted: 1 wicket for 93 would dwarf every other bar and say very little. */
+export const MIN_AVERAGE_WICKETS = 5;
+
 export type TypeCell = { balls: number; runs: number; wickets: number } & Record<TypeMetricKey, number | null>;
 export type TypePair = {
   key: string;
@@ -377,9 +380,12 @@ export function bowlersOf(side: MatchupSide, people: MatchupPlan["people"], type
   return (side.figures?.topBowlers ?? []).filter((b) => people[b.playerId]?.bowlingType === type).slice(0, 3).map((b) => b.name);
 }
 
-/** Better or worse than the side's own usual figure at the precision shown: 1, -1 or 0. */
-export function versusUsual(v: number, usual: number | null, digits: number, higherIsBetter: boolean): -1 | 0 | 1 {
-  if (usual === null || num(v, digits) === num(usual, digits)) return 0;
+/** Figures within this many percent of the usual one are called level: smaller gaps than that are mostly chance. */
+export const LEVEL = 5;
+
+/** Better or worse than the side's own usual figure, or level with it: 1, -1 or 0. */
+export function versusUsual(v: number, usual: number | null, higherIsBetter: boolean): -1 | 0 | 1 {
+  if (!usual || Math.abs(100 * (v / usual - 1)) < LEVEL) return 0;
   return v > usual === higherIsBetter ? 1 : -1;
 }
 

@@ -23,6 +23,7 @@ import type {
   TeamFormat,
   TeamFormatDetail,
   TeamId,
+  TeamSections,
   Thresholds,
   VenueKey,
   WinModelJson,
@@ -371,9 +372,6 @@ export type H2HRow = TeamFormat["headToHead"][number];
 
 // -------------------------------------------------------------- strategy (B2)
 
-/** One evidence line: a statement and the sample it rests on. */
-export type DossierLine = { text: string; sample: string };
-
 export type PlayerDossier = {
   player: PlayerHeader;
   formatKey: FormatKey;
@@ -389,13 +387,38 @@ export type PlayerDossier = {
 /** Splits by dimension ("type", "phase", "country", ...), most balls first. A dimension this build doesn't have is missing. */
 export type SplitsByDimension = Partial<Record<string, SplitRow[]>>;
 
+/** Which matches a fixture plan covers: the last two years, or everything in the data. */
+export type PlanPeriod = "recent" | "all";
+
+type NewTeamSections = "battingVsType" | "bowlingByType" | "groundAssist" | "groundScoring" | "firstInnings";
+
+/** One side of a fixture plan. */
+export type MatchupSide = {
+  id: TeamId;
+  /** "India", for sentences and charts. */
+  name: string;
+  /** "India Women", where the gender has to be clear. */
+  label: string;
+  /** Null when the side has no match in the period. The newer sections are missing in builds from before them. */
+  figures: ({ record: Record5; first: string; last: string } & Omit<TeamSections, NewTeamSections> & Partial<Pick<TeamSections, NewTeamSections>>) | null;
+  /** The last ten results in the format, newest first, whatever the period. */
+  form: MatchRow[];
+};
+
 export type MatchupPlan = {
   formatKey: FormatKey;
-  team: { id: TeamId; label: string };
-  opponent: { id: TeamId; label: string };
-  headToHead: H2HRow | null;
-  lines: { heading: string; items: DossierLine[] }[];
-  opponentBatters: (TeamFormat["topBatters"][number] & { traits: TraitRow[] })[];
-  opponentBowlers: (TeamFormat["topBowlers"][number] & { traits: TraitRow[] })[];
-  recent: MatchRow[];
+  /** The period the figures cover; "all" when the build has no recent figures. */
+  period: PlanPeriod;
+  /** False for builds from before recent figures existed: the page then hides the period switch. */
+  hasRecent: boolean;
+  /** The recent window's dates; null without recent figures, or when neither side played in it. */
+  window: { months: number; from: string; to: string } | null;
+  team: MatchupSide;
+  opponent: MatchupSide;
+  /** From the team's side. Null when the two have not met in the period (or in the window). */
+  headToHead: { recent: H2HRow | null; all: H2HRow | null };
+  /** Their last meetings, newest first, whatever the period. */
+  meetings: MatchRow[];
+  /** Both sides' leading players. Weaknesses are each player's most unusual one, from the whole career in the format. */
+  people: Record<PersonId, { bowlingType: string | null; weakness: Partial<Record<"batting" | "bowling", TraitRow>> }>;
 };

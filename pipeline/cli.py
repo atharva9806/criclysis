@@ -161,7 +161,7 @@ def cmd_fingerprint(args) -> int:
 def cmd_fixtures(args) -> int:
     from .fixtures import build_fixtures
     try:
-        build_fixtures(Path(args.out))
+        build_fixtures(Path(args.out), records=args.records)
     except FileNotFoundError as exc:
         log.error("%s", exc)
         return 1
@@ -261,6 +261,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_fx = sub.add_parser("fixtures", help="write the small deterministic fixture dataset")
     p_fx.add_argument("--out", default="fixtures/data-out")
+    p_fx.add_argument("--records", action="store_true",
+                      help="with career records from Wikipedia (network; cached)")
     p_fx.set_defaults(func=cmd_fixtures)
 
     p_all = sub.add_parser("all", help="fetch then build")

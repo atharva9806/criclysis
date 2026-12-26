@@ -751,6 +751,7 @@ The `MatchRow`, `PlayerProfile` and other row types live in `web/src/lib/contrac
 - Every claim shows its sample size.
 - Cricsheet (CC BY 4.0) is credited in the footer and on every data view, together with the "data as of" date.
 - Team lists come from Cricsheet `teams`. The `country` metadata is secondary.
+- A player's main side is the national side they represented most often in the format and gender shown (over every format on the profile header), counted from the matches in which they have a stored batting or bowling innings. Composite sides (Asia XI, Africa XI, ICC World XI) always come after national ones. The pipeline's `teams` is alphabetical; the data layer orders it (`web/src/lib/teams/order.ts`), so `teams[0]` is the side to show.
 - Win probability, projected score and par are shown only for `odi`/`t20i` matches whose `method` is null and whose scheduled and target overs are the full format. Otherwise the UI states why they are missing.
 - Replays label player context as "career figures as of <dataset date>". It is hindsight for older matches.
 - Replay scorecards split extras by kind (§1.9 ball `[9]`). Byes and leg byes run off a no-ball are byes and leg byes, in the extras and never in the bowler's figures; penalty runs are extras and never the bowler's.

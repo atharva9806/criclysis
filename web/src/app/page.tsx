@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui";
 
 const FMT_ORDER: Fmt[] = ["test", "odi", "t20i"];
 
+/** The side they have represented most often in this format; the data layer puts it first. */
 const team = (p: LeaderCard) => p.teams[0] ?? p.country ?? null;
 
 /** The leading run scorers and wicket takers, alternating, each player once. */

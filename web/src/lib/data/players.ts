@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, countDistinct, desc, eq, inArray, max, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { careerStats, dismissalCounts, innings, matches, players, profileDimensions, splits, traits, yearlyStats } from "@/db/schema";
@@ -19,6 +19,7 @@ import type {
 } from "@/lib/contract/db";
 import { FORMAT_KEYS, formatKey as toFormatKey, type Fmt, type FormatKey, type Gender, type PlayerPhoto } from "@/lib/contract/pipeline";
 import { batRates, bowlRates, toSplitRow } from "@/lib/metrics";
+import { orderTeams, type SideCount } from "@/lib/teams/order";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
 import { fmtOfKey, formatKeysFor, toTraitRow } from "./rows";
@@ -100,6 +101,32 @@ export function toCareerRow(c: CareerDbRow): CareerRow {
     strengths: c.strengths,
     weaknesses: c.weaknesses,
   };
+}
+
+/**
+ * The rows with each player's main side first in `teams` (orderTeams), and
+ * `teamIds` kept in step. The pipeline lists sides alphabetically, which puts
+ * "Asia XI" before "Sri Lanka". A side's count is the matches in these formats
+ * with a stored batting or bowling innings by the player: an innings names the
+ * opponent, so the player's side is the other one in that match. Only players
+ * with several sides cost a query.
+ */
+async function withMainTeamFirst<T extends { id: number; teams: string[]; teamIds?: string[] }>(rows: T[], fks: readonly FormatKey[]): Promise<T[]> {
+  const several = rows.filter((r) => r.teams.length > 1).map((r) => r.id);
+  if (!several.length) return rows;
+  const side = sql<string | null>`CASE ${innings.opponent} WHEN ${matches.team1} THEN ${matches.team2} WHEN ${matches.team2} THEN ${matches.team1} END`;
+  const found = await db
+    .select({ playerId: innings.playerId, side, matches: countDistinct(innings.matchId), lastPlayed: max(innings.playedOn) })
+    .from(innings)
+    .innerJoin(matches, eq(matches.id, innings.matchId))
+    .where(and(inArray(innings.playerId, several), inArray(innings.formatKey, [...fks])))
+    .groupBy(innings.playerId, side);
+  return rows.map((r) => {
+    if (r.teams.length < 2) return r;
+    const counts = found.filter((c): c is typeof c & SideCount => c.playerId === r.id && c.side !== null);
+    const teams = orderTeams(r.teams, counts);
+    return { ...r, teams, ...(r.teamIds ? { teamIds: teams.map((t) => r.teamIds![r.teams.indexOf(t)]) } : {}) };
+  });
 }
 
 const FMT_ORDER: Record<Fmt, number> = { test: 0, odi: 1, t20i: 2 };
@@ -188,7 +215,8 @@ async function loadPlayerProfile(slug: string, fmt?: Fmt): Promise<PlayerProfile
   if (!base) return null;
   const { player, careers } = base;
   const fk = pickFormatKey(player.gender, careers, fmt);
-  const header = toPlayerHeader(player);
+  const [main] = await withMainTeamFirst([player], fk ? [fk] : []);
+  const header = toPlayerHeader(main);
   if (!fk) {
     return {
       player: header, careers, formatKey: null, strengths: [], weaknesses: [], profile: [], splits: [], yearly: [],
@@ -245,12 +273,15 @@ async function loadPlayerProfile(slug: string, fmt?: Fmt): Promise<PlayerProfile
 }
 
 /**
- * The player's header and career rows only (two indexed queries): the cheap
- * existence check a profile page runs before it streams the full profile.
+ * The player's header and career rows only (two indexed queries, three for a
+ * player with several sides): the cheap existence check a profile page runs
+ * before it streams the full profile. Its main side is over every format.
  */
 async function loadPlayerHeader(slug: string): Promise<{ player: PlayerHeader; careers: CareerRow[] } | null> {
   const base = await playerWithCareers(slug);
-  return base ? { player: toPlayerHeader(base.player), careers: base.careers } : null;
+  if (!base) return null;
+  const [main] = await withMainTeamFirst([base.player], base.careers.map((c) => c.formatKey));
+  return { player: toPlayerHeader(main), careers: base.careers };
 }
 
 /** Runs and wickets per year in every format (one indexed query), for the overall-career charts. */
@@ -269,13 +300,12 @@ async function loadPlayerSummary(slug: string, fmt?: Fmt): Promise<PlayerSummary
   if (!base) return null;
   const { player, careers } = base;
   const fk = pickFormatKey(player.gender, careers, fmt);
-  const [axes, traitRows] = fk
-    ? await Promise.all([
-        db.select().from(profileDimensions).where(and(eq(profileDimensions.playerId, player.id), eq(profileDimensions.formatKey, fk))),
-        db.select().from(traits).where(and(eq(traits.playerId, player.id), eq(traits.formatKey, fk))),
-      ])
-    : [[], []];
-  return { player: toPlayerHeader(player), careers, formatKey: fk, profile: axes.map(toProfileAxis), ...splitTraits(traitRows) };
+  const [[main], axes, traitRows] = await Promise.all([
+    withMainTeamFirst([player], fk ? [fk] : []),
+    fk ? db.select().from(profileDimensions).where(and(eq(profileDimensions.playerId, player.id), eq(profileDimensions.formatKey, fk))) : [],
+    fk ? db.select().from(traits).where(and(eq(traits.playerId, player.id), eq(traits.formatKey, fk))) : [],
+  ]);
+  return { player: toPlayerHeader(main), careers, formatKey: fk, profile: axes.map(toProfileAxis), ...splitTraits(traitRows) };
 }
 
 // ---------------------------------------------------------------- listing
@@ -416,12 +446,16 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
     db.execute<{ total: number }>(sql`${filtered} SELECT count(*)::int AS total ${from}`),
   ]);
 
-  const rows = res.rows.map((r) => ({
+  const ordered = await withMainTeamFirst(
+    res.rows.map((r) => ({ id: r.player_id as number, teams: (r.teams as string[]) ?? [] })),
+    fks,
+  );
+  const rows = res.rows.map((r, i) => ({
     slug: r.slug as string,
     name: r.name as string,
     gender: r.gender as Gender,
     country: (r.country as string | null) ?? null,
-    teams: (r.teams as string[]) ?? [],
+    teams: ordered[i].teams,
     role: (r.role as string | null) ?? null,
     lastPlayed: (r.last_played as string | null) ?? null,
     photo: toPlayerPhoto({
@@ -450,7 +484,7 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
   return { rows, total: countRes.rows[0]?.total ?? 0, page, pageSize, minBalls };
 }
 
-/** A leader with what a player card needs: teams, role and photo. Presentational; not part of the contract. */
+/** A leader with what a player card needs: teams (the main one in this format first), role and photo. Presentational; not part of the contract. */
 export type LeaderCard = LeaderRow & { teams: string[]; role: string | null; photo: PlayerPhoto | null };
 
 /** Run or wicket leaders for one formatKey, by the career figures their profiles show, with each player's teams, role and photo. */
@@ -458,18 +492,19 @@ async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit:
   const bat = metric === "runs";
   const col = bat ? sql`c.runs` : sql`c.wickets`;
   const res = await db.execute<Record<string, unknown>>(sql`
-    SELECT p.slug, p.name, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url,
+    SELECT p.id, p.slug, p.name, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url,
       ${col} AS value, c.matches, c.full_record,
       ${bat ? sql`c.bat_innings` : sql`c.bowl_innings`} AS innings, ${bat ? sql`c.balls` : sql`c.bowl_balls`} AS balls
     FROM (${fullCareers([fk])}) c JOIN players p ON p.id = c.player_id
     WHERE ${col} IS NOT NULL
     ORDER BY ${col} DESC, p.name ASC
     LIMIT ${Math.min(Math.max(limit, 1), 50)}`);
-  return res.rows.map((r) => ({
+  const ordered = await withMainTeamFirst(res.rows.map((r) => ({ id: r.id as number, teams: (r.teams as string[]) ?? [] })), [fk]);
+  return res.rows.map((r, i) => ({
     slug: r.slug as string,
     name: r.name as string,
     country: (r.country as string | null) ?? null,
-    teams: (r.teams as string[]) ?? [],
+    teams: ordered[i].teams,
     role: (r.role as string | null) ?? null,
     photo: toPlayerPhoto({
       photoThumbUrl: r.photo_thumb_url as string | null,

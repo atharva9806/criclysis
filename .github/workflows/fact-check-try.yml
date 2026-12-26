@@ -3,7 +3,7 @@ name: Fact check try-out (temporary)
 # Temporary, on feat/fact-check only: a full build with career records and the
 # audit, to see what the comparison finds. It runs only when this file
 # changes. No secrets, no import, no database, nothing pushed.
-# Run: 1
+# Run: 2
 
 on:
   push:
@@ -51,11 +51,11 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .cache/records
-          key: facts-records-${{ github.run_id }}
-          restore-keys: facts-records-
+          key: facts-records-2-${{ github.run_id }}
+          restore-keys: facts-records-2-
       - name: Build with career records
         run: |
-          /usr/bin/time -v python -m pipeline build --records 2>&1 | tee build.log | grep -E "records:|wrote|WARNING|ERROR|Elapsed|Maximum resident" | cut -c1-600
+          /usr/bin/time -v PYTHONPATH=. python .github/facts/build.py 2>&1 | tee build.log | grep -E "^NAMES|^SAMPLE|records: (wiki|[0-9]+ players)|wrote|WARNING|ERROR|Elapsed|Maximum resident" | cut -c1-6000
       - name: Audit
         run: python -m pipeline audit --max-errors 25 || echo "::warning::audit found failures"
       - name: Report

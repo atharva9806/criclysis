@@ -7,6 +7,7 @@ import { FORMAT_LABEL, date, decided, formatKeyLabel, int, num, pct, winPct } fr
 import { pageNav, qs } from "@/lib/params";
 import { DataCredit } from "./DataCredit";
 import { ScrollRegion } from "./ScrollRegion";
+import { Explain } from "./Term";
 import { eventLine } from "./replay/ResultCard";
 import { ScoreRows } from "./broadcast/ScoreRows";
 import { Badge, EmptyState, SectionHeader, SegmentedLinks } from "./ui";
@@ -226,17 +227,14 @@ export function MatchGrid({ matches, empty }: { matches: MatchRow[]; empty: Reac
   );
 }
 
-/**
- * A number column headed by its scorecard abbreviation. Screen readers get the
- * full term; a mouse gets it, with any explanation, as a tooltip.
- */
+/** A number column headed by its scorecard abbreviation. Screen readers get the full term; tapping it shows the term with any explanation. */
 export function ColHead({ abbr, term, help }: { abbr: string; term: string; help?: string }) {
   return (
     <th scope="col" className="num">
-      <abbr title={help ? `${term}: ${help}` : term} aria-hidden="true" className="no-underline">
-        {abbr}
-      </abbr>
-      <span className="sr-only">{term}</span>
+      <Explain term={term} meaning={help}>
+        <span aria-hidden="true">{abbr}</span>
+        <span className="sr-only">{term}</span>
+      </Explain>
     </th>
   );
 }

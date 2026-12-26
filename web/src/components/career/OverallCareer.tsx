@@ -31,6 +31,7 @@ import { SectionSkeleton } from "@/components/Loading";
 import { ColHead, Section, TableWrap } from "@/components/data";
 import { ChartFrame } from "@/components/charts/Charts";
 import { RateByFormat, YearsByFormat, type FormatRate } from "@/components/charts/CareerCharts";
+import { Term } from "@/components/Term";
 import { Stat, StatGrid } from "@/components/ui";
 
 const score = (runs: number | null, notOut: boolean | null) => (runs === null ? DASH : `${int(runs)}${notOut ? "*" : ""}`);
@@ -42,7 +43,7 @@ const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(", ");
 
 // ---------------------------------------------------------------- headline
 
-type Figure = { key: string; label: string; value: string; sample: string };
+type Figure = { key: string; label: ReactNode; value: string; sample: string };
 
 function battingFigures(t: BattingTotal, lead: boolean): Figure[] {
   return [
@@ -50,8 +51,8 @@ function battingFigures(t: BattingTotal, lead: boolean): Figure[] {
       ? { key: "m", label: "Matches", value: int(t.matches), sample: line(count(t.innings, "innings", "innings")) }
       : { key: "i", label: "Innings", value: int(t.innings), sample: line(count(t.notOuts, "not out", "not out")) },
     { key: "r", label: "Runs", value: int(t.runs), sample: line(count(t.balls, "ball faced", "balls faced")) },
-    { key: "a", label: "Batting average", value: num(t.average), sample: line("runs per dismissal", count(t.outs, "dismissal")) },
-    { key: "s", label: "Strike rate", value: num(t.strikeRate), sample: "runs per 100 balls" },
+    { key: "a", label: <Term id="battingAverage" />, value: num(t.average), sample: line("runs per dismissal", count(t.outs, "dismissal")) },
+    { key: "s", label: <Term id="strikeRate" />, value: num(t.strikeRate), sample: "runs per 100 balls" },
     { key: "h", label: "Hundreds / fifties", value: `${int(t.hundreds)} / ${int(t.fifties)}`, sample: "scores of 100 or more / 50 to 99" },
     { key: "hs", label: "Highest score", value: score(t.highest, t.highestNotOut), sample: t.highestNotOut ? "not out" : "" },
   ];
@@ -60,11 +61,11 @@ function battingFigures(t: BattingTotal, lead: boolean): Figure[] {
 function bowlingFigures(t: BowlingTotal, lead: boolean): Figure[] {
   return [
     { key: "w", label: "Wickets", value: int(t.wickets), sample: line(lead ? count(t.matches, "match", "matches") : null, count(t.innings, "innings", "innings")) },
-    { key: "a", label: "Bowling average", value: num(t.average), sample: "runs per wicket" },
-    { key: "e", label: "Economy rate", value: num(t.economy), sample: line("runs per over", t.balls === null ? null : `${overs(t.balls)} overs`) },
-    { key: "s", label: "Bowling strike rate", value: num(t.strikeRate, 1), sample: "balls per wicket" },
-    { key: "b", label: "Best figures", value: figures(t.best), sample: "wickets / runs, one innings" },
-    { key: "5", label: "Five-wicket hauls", value: int(t.fiveWkts), sample: line(count(t.fourWkts, "four-wicket haul")) },
+    { key: "a", label: <Term id="bowlingAverage" />, value: num(t.average), sample: "runs per wicket" },
+    { key: "e", label: <Term id="economy" />, value: num(t.economy), sample: line("runs per over", t.balls === null ? null : `${overs(t.balls)} overs`) },
+    { key: "s", label: <Term id="bowlingStrikeRate" />, value: num(t.strikeRate, 1), sample: "balls per wicket" },
+    { key: "b", label: <Term id="bestFigures" />, value: figures(t.best), sample: "wickets / runs, one innings" },
+    { key: "5", label: <Term id="fiveWickets">Five-wicket hauls</Term>, value: int(t.fiveWkts), sample: line(count(t.fourWkts, "four-wicket haul")) },
   ];
 }
 

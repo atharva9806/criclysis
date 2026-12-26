@@ -77,12 +77,12 @@ export function SectionHeader({
   );
 }
 
-/** A row of links that behave as one control (format tabs, Men/Women). */
-export function SegmentedLinks({ label, items }: { label: string; items: { href: string; label: ReactNode; active: boolean; key?: string }[] }) {
+/** A row of links that behave as one control (format tabs, Men/Women). `scroll` is for links that jump to another part of the page. */
+export function SegmentedLinks({ label, items, scroll = false }: { label: string; items: { href: string; label: ReactNode; active: boolean; key?: string }[]; scroll?: boolean }) {
   return (
     <nav aria-label={label} className="segmented">
       {items.map((it, i) => (
-        <Link key={it.key ?? i} href={it.href} scroll={false} aria-current={it.active ? "true" : undefined}>
+        <Link key={it.key ?? i} href={it.href} scroll={scroll} aria-current={it.active ? "true" : undefined}>
           {it.label}
         </Link>
       ))}

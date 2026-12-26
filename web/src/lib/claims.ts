@@ -52,7 +52,7 @@ const ENTRY_WORDS: Record<string, string> = {
 const GROUND_WORDS: Record<string, string> = {
   pace: "At pace-friendly grounds",
   spin: "At spin-friendly grounds",
-  even: "At grounds that favour neither (pace or spin)",
+  even: "At grounds that favour neither pace nor spin",
   high: "At high-scoring grounds",
   par: "At average-scoring grounds",
   low: "At low-scoring grounds",
@@ -99,7 +99,7 @@ export function claimSituation(t: Pick<TraitRow, "dimensionKey" | "subject" | "s
     case "chase":
       return CHASE_WORDS[t.subjectKey] ?? t.subject;
     case "country":
-      return `In ${t.subject}`;
+      return `In ${/^(West Indies|United|Netherlands|Cayman)/.test(t.subject) ? "the " : ""}${t.subject}`;
     case "opposition":
       return `Against ${t.subject}`;
     case "ground_assist":

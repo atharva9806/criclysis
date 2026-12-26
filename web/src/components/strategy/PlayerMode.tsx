@@ -22,7 +22,7 @@ function PlanBanner({ player, name, formatKey, careers, career, side, weakest }:
   const mark = teamMark(player.teams[0] ?? player.country ?? null);
   const f = fmtOfKey(formatKey);
   return (
-    <div className="mt-8 overflow-hidden rounded-panel">
+    <div className="mt-6 overflow-hidden rounded-panel md:mt-8">
       <TeamBand mark={mark} label={`${name}, ${team ?? "team not recorded"}`}>
         <div className="flex items-start gap-4 sm:gap-7">
           <PlayerPhoto photo={player.photo} name={name} team={team} size="lg" tone="inherit" avatar={{ background: mark.deep, color: mark.on }} className="rise [&_img]:border-transparent" />
@@ -34,11 +34,6 @@ function PlanBanner({ player, name, formatKey, careers, career, side, weakest }:
               <span>{formatKeyLabel(formatKey)}</span>
             </p>
             <h2 className="rise rise-1 mt-2 font-display text-title text-balance break-words uppercase">{name}</h2>
-            {weakest.length ? (
-              <p className="rise rise-2 mt-2 text-base font-medium leading-snug">
-                <span aria-hidden="true">▼</span> Weakest when {side}: {weakest.join("; ")}
-              </p>
-            ) : null}
             <p className="rise rise-2 mt-2 text-sm">
               <Link href={`/players/${player.slug}${qs({ f })}`} className="font-semibold underline underline-offset-4">
                 Full profile <span aria-hidden="true">→</span>
@@ -46,6 +41,19 @@ function PlanBanner({ player, name, formatKey, careers, career, side, weakest }:
             </p>
           </div>
         </div>
+        {weakest.length ? (
+          <div className="rise rise-2 mt-5">
+            <h3 className="font-display text-sm font-bold uppercase tracking-[0.08em]">Weakest when {side}</h3>
+            <ul className="mt-1.5 flex flex-wrap gap-x-8 gap-y-1 font-display text-[1.625rem] font-extrabold uppercase leading-[1.05] sm:text-[2rem]">
+              {weakest.map((x) => (
+                <li key={x}>
+                  <span aria-hidden="true" className="mr-2 text-[0.6em]">▼</span>
+                  {x}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <dl className="rise rise-2 mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10">
           {bannerStats(career, side).map((x) => (
             <div key={x.label}>
@@ -85,7 +93,7 @@ export async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnTyp
           <input name="p" defaultValue={dossier ? displayName(dossier.player.name, dossier.player.fullName) : (slug ?? "")} placeholder="Name, e.g. Virat Kohli" className="input" />
         </label>
         <Select name="f" label="Format" value={fmt} options={[["", "Main format"], ["test", "Test"], ["odi", "ODI"], ["t20i", "T20I"]]} />
-        <button type="submit" className="btn-primary col-span-2 md:col-span-1">Show the plan</button>
+        <button type="submit" className="btn-primary">Show the plan</button>
       </form>
 
       {!slug ? (
@@ -132,7 +140,7 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
   const bowling = planSide(dossier, "bowling", ctx);
   const sides = [batting, bowling].filter((s) => s !== null);
   const start = mainSide(career, batting, bowling);
-  const weakest = (sides.find((s) => s.discipline === start)?.weakSpots ?? []).flatMap((s) => s.weakest?.situation.replace(/^\w/, (c) => c.toLowerCase()).replace(/\s*\((overs|numbers) .*\)$/, "") ?? []);
+  const weakest = (sides.find((s) => s.discipline === start)?.weakSpots ?? []).flatMap((s) => s.weakest?.situation.replace(/\s*\((overs|numbers) .*\)$/, "") ?? []);
   const inFormat = `in ${formatKeyLabel(dossier.formatKey).replace(/^[MW]/, (c) => c.toLowerCase())}s`;
   const missing = !sides.length
     ? `${title} has not batted or bowled enough ${inFormat} for a plan yet.`
@@ -167,9 +175,10 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
             </p>
             <p>
               “Where {name} is weakest” leads with the listed weakness that is most unusual for the balls behind it. When nothing is listed, it
-              uses {possessive(name)} own record: {ctx.gates.batting} balls or more when batting, {ctx.gates.bowling} when bowling, with smaller
-              samples pulled towards the overall figure so that a few bad days don’t look like a weakness. It leaves out any situation that cuts both
-              ways, such as one where a batter scores faster but also gets out more.
+              looks at the average in {possessive(name)} own record: {ctx.gates.batting} balls or more when batting, {ctx.gates.bowling} when bowling, with smaller
+              samples pulled towards the overall figure, and only a gap so wide that chance alone would give it about one time in twenty. If nothing
+              passes, it says there is no clear weak spot. It leaves out any situation that cuts both ways, such as one where a batter scores faster
+              but also gets out more, and grounds that favour neither side.
             </p>
             <p>
               The <Term id="battingAverage">batting average</Term> here counts only the times {name} got out while facing the ball, so it can

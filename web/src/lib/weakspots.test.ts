@@ -89,7 +89,7 @@ describe("weak spots from stored claims", () => {
     const [c] = batting(rows, [claim(death)], [fast]);
     expect(c.weakest).toBeNull();
     expect(c.strongest).toBeNull();
-    expect(c.none).toBe("of 2 with at least 150 balls, none is clearly worse than Smith overall.");
+    expect(c.none).toBe("Of 2 with at least 150 balls, none is clearly worse than Smith overall.");
   });
 
   it("still leads with a situation that is only slightly made up for", () => {
@@ -133,13 +133,42 @@ describe("weak spots from the player's own splits", () => {
     const [c] = batting([
       bat("country", "Wales", 149, 60, 12), // average 5, too few balls
       bat("country", "Ireland", 160, 80, 3), // 26.7, pulled to 34.1
-      bat("country", "India", 1800, 900, 30), // 30, pulled to 31
-      bat("country", "England", 1000, 500, 8), // 62.5
+      bat("country", "India", 1800, 900, 32), // 28.1, pulled to 29.3
+      bat("country", "England", 1000, 500, 6), // 83.3
     ]);
-    expect(c.weakest).toMatchObject({ label: "India", value: 30, balls: 1800, confidence: null });
-    expect(c.also.map((s) => s.label)).toEqual(["Ireland"]);
+    expect(c.weakest).toMatchObject({ label: "India", value: 28.125, balls: 1800, confidence: null });
+    expect(c.also).toEqual([]); // Ireland rests on 3 dismissals
     expect(c.strongest!.label).toBe("England");
     expect(shrink(26.6667, 40, 160, 200)).toBeCloseTo(34.07, 2);
+  });
+
+  it("calls nothing a weak spot that chance could explain, but shows what comes closest", () => {
+    // 30 dismissals where an average of 40 would bring 22.5: 1.6 standard errors.
+    const [c] = batting([bat("country", "India", 1800, 900, 30), bat("country", "England", 1000, 500, 12)]);
+    expect([c.weakest, c.lowest]).toMatchObject([null, { label: "India", value: 30, balls: 1800 }]);
+    expect(c.none).toBe("Of 2 with at least 150 balls, none is clearly worse than Smith overall.");
+    // About level: not even that.
+    expect(batting([bat("country", "India", 1800, 900, 23)])[0].lowest).toBeNull();
+  });
+
+  it("weighs a bowler's few wickets the same way", () => {
+    // 2 wickets where an average of 25 would bring 6: the average of 75 looks dramatic and isn't clear; at 12 there it is.
+    expect(bowling([bowl("country", "India", 300, 150, 2)])[0]).toMatchObject({ weakest: null, lowest: { value: 75 } });
+    expect(bowling([bowl("country", "India", 600, 300, 4)])[0].weakest).toMatchObject({ label: "India", value: 75 });
+  });
+
+  it("doesn't judge a scoring rate on the player's own record", () => {
+    // Only the economy rate has a claimed strength, and nothing is clear on the average.
+    const strong = claim({ kind: "strength", discipline: "bowling", dimensionKey: "ground_scoring", subject: "Low-scoring grounds", subjectKey: "low", metric: "economy", value: 2.5, baseline: 3, higherIsBetter: false });
+    const [g] = bowling([bowl("groundScoring", "high", 3000, 1700, 68), bowl("groundScoring", "low", 1500, 625, 25)], [], [strong]);
+    expect(g.metric.key).toBe("economy");
+    expect(g).toMatchObject({ weakest: null, lowest: { label: "High-scoring grounds", value: 3.4 }, strongest: { label: "Low-scoring grounds" } });
+  });
+
+  it("never answers with grounds that take no side", () => {
+    const even = claim({ dimensionKey: "ground_assist", subject: "Grounds that favour neither", subjectKey: "even", value: 20 });
+    const [g] = batting([bat("groundAssist", "even", 3000, 1000, 50), bat("groundScoring", "par", 3000, 1000, 50), bat("groundAssist", "spin", 100, 50, 1)], [even]);
+    expect(g).toMatchObject({ aspect: "ground", weakest: null, strongest: null, lowest: null, none: "Only neutral grounds have the 150 balls it takes to judge yet." });
   });
 
   it("works on every new split of a bowler, where a higher figure is worse", () => {
@@ -169,7 +198,7 @@ describe("weak spots from the player's own splits", () => {
   });
 
   it("says why when nothing qualifies, and leaves out what the build doesn't have", () => {
-    expect(batting([bat("country", "India", 100, 50, 1)]).map((s) => [s.aspect, s.weakest, s.none])).toEqual([["country", null, "nothing has the 150 balls it takes to judge yet."]]);
-    expect(batting([bat("country", "India", 396, 190, 5), bat("country", "Wales", 80, 20, 1)])[0].none).toBe("only one has the 150 balls it takes to judge: India.");
+    expect(batting([bat("country", "India", 100, 50, 1)]).map((s) => [s.aspect, s.weakest, s.none])).toEqual([["country", null, "Nothing has the 150 balls it takes to judge yet."]]);
+    expect(batting([bat("country", "India", 396, 190, 5), bat("country", "Wales", 80, 20, 1)])[0].none).toBe("Only one has the 150 balls it takes to judge: India.");
   });
 });

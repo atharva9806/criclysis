@@ -11,7 +11,13 @@
  * 2. When there is no such claim, the player's own splits with at least the
  *    claim gate of balls. Each is pulled towards the player's overall figure
  *    by its sample size, as the pipeline does, and the biggest change wins if
- *    it is still at least LEVEL.
+ *    it is still at least LEVEL and chance alone rarely gives it. These splits
+ *    have already failed the comparison with similar players, so they have to
+ *    be clear on their own. The one that comes closest is given as `lowest`,
+ *    which the page never calls a weak spot.
+ *
+ * Grounds that favour neither side or score at par are never the answer: they
+ * tell a captain nothing, and the pipeline makes no claims about them.
  *
  * A situation that cuts both ways is never called a weak spot or a strong one:
  * the player makes up for it on the other measure, by half as much or more
@@ -52,9 +58,13 @@ export type WeakSpot = {
   also: Spot[];
   /** Further from the overall figure than a claimed weak spot, which the pipeline ranks lower because it is less unusual among comparable players. */
   bigger: Spot | null;
-  /** Why there is no weakest, as the end of a sentence. */
+  /** Without a weakest: the biggest change for the worse, which could still be chance. */
+  lowest: Spot | null;
+  /** Without a weakest: why, as a sentence. */
   none: string | null;
 };
+
+type Ranked = { row: PlanRow; gain: number; clear: boolean };
 
 type Input = {
   discipline: "batting" | "bowling";
@@ -73,6 +83,26 @@ const OTHER: Record<string, Record<string, string>> = {
   bowling: { average: "economy", economy: "average", strikeRate: "economy" },
 };
 
+/** PlanRow.key of the ground kinds that take no side. */
+const NEUTRAL = ["groundAssist|even", "groundScoring|par"];
+
+/** Standard errors that chance alone goes beyond, in one direction, about one time in twenty. */
+const CHANCE = 1.645;
+
+/**
+ * Whether the dismissals (wickets for a bowler) in a split are further from
+ * the usual than chance explains. At the overall figure, the runs or balls
+ * there would bring an expected number of dismissals, and a count like that
+ * varies by about its square root. False for scoring rates and percentages:
+ * this can't test them, so only a stored claim calls one weak or strong.
+ */
+export function beyondChance(r: PlanRow, m: PlanMetric, discipline: "batting" | "bowling"): boolean {
+  const over = m.key === "average" ? r.runs : m.key === "strikeRate" && discipline === "bowling" ? r.balls : null;
+  if (over === null || r.outs === null || !m.overall) return false;
+  const expected = over / m.overall;
+  return Math.abs(r.outs - expected) >= CHANCE * Math.sqrt(expected);
+}
+
 const madeUp = (change: number, other: number) => Math.abs(other) >= Math.abs(change) / 2;
 
 /** The measure to read next to this one, e.g. strike rate next to the batting average. */
@@ -81,22 +111,21 @@ export function partner(metric: PlanMetric, discipline: "batting" | "bowling", m
 }
 
 /** Splits big enough to judge, by change on `metric`, worst first, without those where the other measure goes the opposite way by half as much or more. */
-function ranked(rows: PlanRow[], metric: PlanMetric, { discipline, metrics, gate }: Pick<Input, "discipline" | "metrics" | "gate">): { row: PlanRow; gain: number }[] {
+function ranked(rows: PlanRow[], metric: PlanMetric, { discipline, metrics, gate }: Pick<Input, "discipline" | "metrics" | "gate">): Ranked[] {
   const other = partner(metric, discipline, metrics);
   return rows
     .flatMap((row) => {
       const g = row.balls >= gate ? gain(row, metric, discipline) : null;
       if (g === null) return [];
       const o = other ? (gain(row, other, discipline) ?? 0) : 0;
-      return g * o < 0 && madeUp(g, o) ? [] : [{ row, gain: g }];
+      return g * o < 0 && madeUp(g, o) ? [] : [{ row, gain: g, clear: Math.abs(g) >= LEVEL && beyondChance(row, metric, discipline) }];
     })
     .sort((a, b) => a.gain - b.gain);
 }
 
 /** The clear weak spot among these splits by the player's own record, or null. */
 export function weakestRow(rows: PlanRow[], metric: PlanMetric, side: Pick<Input, "discipline" | "metrics" | "gate">): PlanRow | null {
-  const [worst] = ranked(rows, metric, side);
-  return worst && worst.gain <= -LEVEL ? worst.row : null;
+  return ranked(rows, metric, side).find((x) => x.clear && x.gain < 0)?.row ?? null;
 }
 
 const DIMENSION_KEY: Record<string, string> = { type: "vs_type", family: "vs_family", hand: "vs_hand", batOrder: "bat_order", groundAssist: "ground_assist", groundScoring: "ground_scoring" };
@@ -129,21 +158,23 @@ const lowerFirst = (s: string) => s[0].toLowerCase() + s.slice(1);
 export function weakSpots(input: Input): WeakSpot[] {
   const { discipline, name, metrics, gate } = input;
   return ASPECTS.flatMap(({ key: aspect, dimensions }): WeakSpot[] => {
-    const rows = dimensions.flatMap((d) => input.rows[d] ?? []);
-    const about = (cs: PlanClaim[]) => cs.filter((c) => dimensions.includes(c.dimension) && metrics.some((m) => m.key === c.metric));
-    if (!rows.length && !about([...input.attack, ...input.avoid]).length) return [];
+    const stored = dimensions.flatMap((d) => input.rows[d] ?? []);
+    const rows = stored.filter((r) => !NEUTRAL.includes(r.key));
+    const about = (cs: PlanClaim[]) => cs.filter((c) => dimensions.includes(c.dimension) && !NEUTRAL.includes(c.row) && metrics.some((m) => m.key === c.metric));
+    if (!stored.length && !about([...input.attack, ...input.avoid]).length) return [];
 
     const [weak, strong] = [clean(about(input.attack), about(input.avoid)), clean(about(input.avoid), about(input.attack))];
     const weakest = lead(weak);
     const best = lead(weakest ? strong.filter((c) => c.metric === weakest.metric) : strong);
-    // A claim decides the measure. Without one it is the average, which the pipeline judges grounds, countries and bowling types by.
-    const chosen = weakest ?? best;
-    const base = metrics.find((m) => m.key === (chosen?.metric ?? "average"))!;
-    const metric = { ...base, overall: chosen?.figures.overall ?? base.overall };
-
-    const mine = ranked(rows, metric, input);
-    const lows = mine.filter((x) => x.gain <= -LEVEL);
-    const highs = mine.filter((x) => x.gain >= LEVEL).reverse();
+    // A claimed weakness decides the measure. Without one it is the average, which the pipeline judges countries and bowling types by, unless only a claimed strength has something to say.
+    const on = (key: string, claim: PlanClaim | null) => {
+      const base = metrics.find((m) => m.key === key)!;
+      const metric = { ...base, overall: claim?.figures.overall ?? base.overall };
+      const mine = ranked(rows, metric, input);
+      return { metric, mine, lows: mine.filter((x) => x.clear && x.gain < 0), highs: mine.filter((x) => x.clear && x.gain > 0).reverse() };
+    };
+    const average = on("average", null);
+    const { metric, mine, lows, highs } = weakest ? on(weakest.metric, weakest) : best && !average.lows.length ? on(best.metric, best) : average;
 
     const summary = weakest
       ? `${name} ${joinWords(weak.filter((c) => c.row === weakest.row).map((c) => lowerFirst(c.does)))}.`
@@ -152,17 +183,29 @@ export function weakSpots(input: Input): WeakSpot[] {
     const next = weakest ? weak.filter((c) => c.metric === weakest.metric && c.row !== weakest.row).map(fromClaim) : lows.slice(1).map((x) => fromRow(x.row, metric));
     const change = weakest ? mine.find((x) => x.row.key === weakest.row)?.gain : undefined;
     const bigger = change === undefined ? undefined : lows.find((x) => x.gain < change && !next.some((n) => n.row === x.row.key));
-    const top = best ? fromClaim(best) : highs[0] ? fromRow(highs[0].row, metric) : null;
-    return [{ aspect, metric, weakest: spot && { ...spot, summary }, strongest: top, also: next.slice(0, 2), bigger: bigger ? fromRow(bigger.row, metric) : null, none: spot ? null : whyNone(rows, metric, gate, name) }];
+    const top = best && best.metric === metric.key ? fromClaim(best) : highs[0] ? fromRow(highs[0].row, metric) : null;
+    const lowest = !spot && mine[0] && mine[0].gain <= -LEVEL ? fromRow(mine[0].row, metric) : null;
+    return [
+      {
+        aspect,
+        metric,
+        weakest: spot && { ...spot, summary },
+        strongest: top,
+        also: next.slice(0, 2),
+        bigger: bigger ? fromRow(bigger.row, metric) : null,
+        lowest,
+        none: spot ? null : whyNone(rows, stored, metric, gate, name),
+      },
+    ];
   });
 }
 
 const METRIC: Record<string, string> = { average: "average", strikeRate: "strike_rate", economy: "economy" };
 
-function whyNone(rows: PlanRow[], metric: PlanMetric, gate: number, name: string): string {
+function whyNone(rows: PlanRow[], stored: PlanRow[], metric: PlanMetric, gate: number, name: string): string {
   const enough = rows.filter((r) => r.balls >= gate);
-  if (!enough.length) return `nothing has the ${gate} balls it takes to judge yet.`;
-  if (metric.overall === null) return `there is no overall ${metric.label.toLowerCase()} to compare with yet.`;
-  if (enough.length === 1) return `only one has the ${gate} balls it takes to judge: ${enough[0].label}.`;
-  return `of ${enough.length} with at least ${gate} balls, none is clearly worse than ${name} overall.`;
+  if (!enough.length) return `${stored.some((r) => r.balls >= gate) ? "Only neutral grounds have" : "Nothing has"} the ${gate} balls it takes to judge yet.`;
+  if (metric.overall === null) return `There is no overall ${metric.label.toLowerCase()} to compare with yet.`;
+  if (enough.length === 1) return `Only one has the ${gate} balls it takes to judge: ${enough[0].label}.`;
+  return `Of ${enough.length} with at least ${gate} balls, none is clearly worse than ${name} overall.`;
 }

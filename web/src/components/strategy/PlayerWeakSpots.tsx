@@ -19,10 +19,6 @@ const TITLE: Record<Discipline, Record<Aspect, { title: string; what: string }>>
     country: { title: "The country", what: "" },
   },
 };
-const BY: Record<Discipline, Record<Aspect, string>> = {
-  batting: { kind: "bowling or phase", ground: "kind of ground", country: "country" },
-  bowling: { kind: "batter or phase", ground: "kind of ground", country: "country" },
-};
 
 const PATHS: Record<Aspect, React.ReactNode> = {
   // A cricket ball with its seam, a ground with its pitch, a map pin.
@@ -59,16 +55,18 @@ function Bar({ label, v, text, max, color, strong = false }: { label: React.Reac
 }
 
 const balls = (s: Spot) => `${s.balls.toLocaleString("en-GB")}\u00a0balls`;
+const Sample = ({ of }: { of: Spot }) => <span className="block text-xs">{balls(of)}</span>;
 
 function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: Discipline }) {
   const { title, what } = TITLE[discipline][s.aspect];
   const m = s.metric;
   const who = discipline === "batting" ? "batters" : "bowlers";
   const w = s.weakest;
+  const charted = w || s.lowest || s.strongest;
   const bracket = w ? /^(.*?)\s*\(([^)]+)\)$/.exec(w.situation) : null;
-  const max = Math.max(w?.value ?? 0, m.overall ?? 0, s.strongest?.value ?? 0, 0.01);
+  const max = Math.max(w?.value ?? s.lowest?.value ?? 0, m.overall ?? 0, s.strongest?.value ?? 0, 0.01);
   return (
-    <article className={`card relative flex flex-col overflow-hidden p-5 ${w || s.strongest ? "" : "self-start"}`}>
+    <article className={`card relative flex flex-col overflow-hidden p-5 ${charted ? "" : "self-start"}`}>
       <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5" style={{ background: w ? TONE.attack : PLAIN }} />
       <h3 className="flex items-center gap-2.5">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted">
@@ -90,11 +88,12 @@ function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: 
           <p className="mt-2 text-base font-medium leading-snug">{w.summary}</p>
         </>
       ) : (
-        <p className="mt-4 text-sm leading-relaxed">
-          <b className="font-semibold">No clear weak spot by {BY[discipline][s.aspect]}:</b> {s.none}
-        </p>
+        <>
+          <p className="mt-4 font-display text-2xl font-bold uppercase leading-none">No clear weak spot</p>
+          <p className="mt-2 text-sm leading-relaxed">{s.none}</p>
+        </>
       )}
-      {w || s.strongest ? (
+      {charted ? (
         <>
           <p className="mt-4 text-sm text-muted">
             <Term id={m.term} />
@@ -102,6 +101,7 @@ function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: 
           </p>
           <dl className="mt-2 space-y-3">
             {w ? <Bar label={<>Here <span className="font-normal text-muted">· {balls(w)}</span></>} v={w.value} text={show(w.value, m)} max={max} color={TONE.attack} strong /> : null}
+            {s.lowest ? <Bar label={<>Weakest so far: <span className="text-fg"><Label text={s.lowest.label} /></span> <Sample of={s.lowest} /></>} v={s.lowest.value} text={show(s.lowest.value, m)} max={max} color={PLAIN} /> : null}
             {m.overall !== null ? <Bar label={`${name} overall`} v={m.overall} text={show(m.overall, m)} max={max} color={PLAIN} /> : null}
             {s.strongest ? (
               <Bar
@@ -110,7 +110,7 @@ function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: 
                     <span aria-hidden="true" style={{ color: TONE.avoid }}>
                       {ICON.avoid}
                     </span>{" "}
-                    Strongest: <span className="text-fg"><Label text={s.strongest.label} /></span> · {balls(s.strongest)}
+                    Strongest: <span className="text-fg"><Label text={s.strongest.label} /></span> <Sample of={s.strongest} />
                   </>
                 }
                 v={s.strongest.value}
@@ -131,11 +131,13 @@ function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: 
           ) : null}
           {s.bigger ? (
             <p>
-              Further from the overall figure, but less unusual among comparable {who}: {s.bigger.label} {show(s.bigger.value, m)} ({balls(s.bigger)}).
+              Further from the overall figure, but it doesn’t stand out among comparable {who}: {s.bigger.label} {show(s.bigger.value, m)} ({balls(s.bigger)}).
             </p>
           ) : null}
-          <p>{w.confidence ? `Stands out among comparable ${who} · ${w.confidence} confidence` : `Judged on ${possessive(name)} own record only`}</p>
+          <p>{w.confidence ? `Stands out among comparable ${who} · ${w.confidence} confidence` : `Clear on ${possessive(name)} own record, not compared with other ${who}`}</p>
         </div>
+      ) : s.lowest ? (
+        <p className="mt-auto pt-4 text-xs leading-relaxed text-muted">Worse there so far, but not by enough to call it a weak spot.</p>
       ) : null}
     </article>
   );

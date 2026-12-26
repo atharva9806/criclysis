@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
-from .grounds import new_ground, rate_grounds
+from .grounds import Grounds, rate_grounds
 from .styles import family
 
 CITY_COUNTRY: dict[str, str] = {
@@ -327,8 +327,8 @@ class VenueBook:
         self.index = index
         self.stats: dict[str, dict[str, dict]] = {}
         self.countries: dict[str, Counter] = defaultdict(Counter)
-        # formatKey -> VenueKey -> the sums a ground is rated from (grounds.py)
-        self.grounds: dict[str, dict[str, dict]] = defaultdict(dict)
+        # formatKey -> the sums its grounds are rated from (grounds.py)
+        self.grounds: dict[str, Grounds] = defaultdict(Grounds)
         self._ratings: dict[str, dict[str, dict]] | None = None
 
     def add(self, row: dict, bowling: dict[str, list] | None = None) -> None:
@@ -356,15 +356,14 @@ class VenueBook:
         self._add_ground(row, bowling or {})
 
     def _add_ground(self, row: dict, bowling: dict[str, list]) -> None:
-        ground = self.grounds[row["formatKey"]].get(row["venueKey"])
-        if ground is None:
-            ground = self.grounds[row["formatKey"]][row["venueKey"]] = new_ground()
-        ground["matches"] += 1
-        year = ground["years"][row["startDate"][:4]]
+        book = self.grounds[row["formatKey"]]
+        ground = book.ground(row["venueKey"])
+        if any(inn["balls"] for inn in row["innings"]):
+            ground["matches"] += 1
         for inn in row["innings"]:
-            year[0] += inn["runs"] - inn["penaltyRuns"]
-            year[1] += inn["balls"]
-            year[2] += inn["wickets"]
+            fielding = next((t["name"] for t in row["teams"] if t["name"] != inn["team"]), "")
+            book.add_innings(row["venueKey"], int(row["startDate"][:4]), inn["team"], fielding,
+                             inn["runs"] - inn["penaltyRuns"], inn["balls"])
         for bowling_type, (_innings, balls, runs, wickets, *_rest) in bowling.items():
             fam = ground[family(bowling_type)]
             fam["balls"] += balls
@@ -375,8 +374,7 @@ class VenueBook:
         """formatKey -> VenueKey -> GroundRating. Call once every match is in:
         a ground is rated against the whole build."""
         if self._ratings is None:
-            self._ratings = {fk: rate_grounds(fk.partition("-")[0], grounds)
-                             for fk, grounds in self.grounds.items()}
+            self._ratings = {fk: rate_grounds(fk, book) for fk, book in self.grounds.items()}
         return self._ratings
 
     def first_innings(self, key: str, fk: str) -> dict:

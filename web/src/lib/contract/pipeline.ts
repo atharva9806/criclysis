@@ -213,6 +213,9 @@ export type FormatPayload = {
     byOpposition: Rec<BatSplit>;
     byCountry: Rec<BatSplit>;
     byVenue: Rec<BatSplit>;
+    /** By GroundAssist and GroundScoring: how the grounds have played. Absent in builds from before ground ratings. */
+    byGroundAssist?: Rec<BatSplit>;
+    byGroundScoring?: Rec<BatSplit>;
     byHome: Rec<BatSplit>;
     byInningsNo: Rec<BatSplit>;
     byChase: Rec<BatSplit>;
@@ -231,6 +234,13 @@ export type FormatPayload = {
       fourWickets: number;
     };
     byHand: Rec<BowlSplit>;
+    /** "<hand>|<phase>", e.g. "left|new_ball". This and the next four are absent in builds from before ground ratings. */
+    byHandPhase?: Rec<BowlSplit>;
+    /** By BatOrder: the position of the batter facing. */
+    byBatOrder?: Rec<BowlSplit>;
+    byVenue?: Rec<BowlSplit>;
+    byGroundAssist?: Rec<BowlSplit>;
+    byGroundScoring?: Rec<BowlSplit>;
     byPhase: Rec<BowlSplit>;
     byOpposition: Rec<BowlSplit>;
     byCountry: Rec<BowlSplit>;
@@ -354,6 +364,28 @@ export type Cohorts = Partial<
   Record<FormatKey, Partial<Record<CohortMetric, { n: number; p10: number; p25: number; p50: number; p75: number; p90: number }>>>
 >;
 
+/** Which bowling a ground has helped, against the format's norm. */
+export type GroundAssist = "pace" | "spin" | "even";
+/** How freely runs have come at a ground, against the format's norm. */
+export type GroundScoring = "high" | "par" | "low";
+/** Position of the batter facing: 1-3, 4-7, 8-11. */
+export type BatOrder = "top" | "middle" | "tail";
+
+/**
+ * How a ground has played in one formatKey, worked out from the balls bowled
+ * there. Cricsheet records nothing about pitches, so this is a rating of
+ * results, not a pitch report. The labels are null below the sample gate.
+ */
+export type GroundRating = {
+  pace: { balls: number; runs: number; wickets: number };
+  spin: { balls: number; runs: number; wickets: number };
+  assist: GroundAssist | null;
+  scoring: GroundScoring | null;
+  /** Shrunk ratios to the format's norm behind the labels; 1 = the norm. assistIndex above 1 favours spin, scoringIndex above 1 means more runs. */
+  assistIndex: number | null;
+  scoringIndex: number | null;
+};
+
 export type Venues = {
   venues: Record<
     VenueKey,
@@ -370,6 +402,7 @@ export type Venues = {
             runsPerOver: number;
             ballsPerWicket: number | null;
             firstInnings: { n: number; avg: number | null };
+            ground?: GroundRating;
           }
         >
       >;
@@ -452,6 +485,23 @@ export type PhaseRow = {
   sixes: number;
 };
 
+/** A team's batting against, or bowling with, one bowling type (a key of manifest.bowlingTypes). */
+export type TeamTypeRow = { type: string; innings: number; balls: number; runs: number; wickets: number; dots: number; fours: number; sixes: number };
+
+/** The sections that also exist for recent matches only (TeamFormat.recent). */
+export type TeamSections = Pick<TeamFormat, "headToHead" | "venueType" | "batFirstChase" | "toss" | "phases" | "topBatters" | "topBowlers"> & {
+  /** Balls by bowlers whose type is known; runs are the batter's (batting) or the bowler's (bowling), wickets are credited to the bowler. */
+  battingVsType: TeamTypeRow[];
+  bowlingByType: TeamTypeRow[];
+  groundAssist: Record<GroundAssist, Record5>;
+  groundScoring: Record<GroundScoring, Record5>;
+  /** Completed first innings: this team's own when batting first, and what it conceded when bowling first. */
+  firstInnings: { scored: { n: number; avg: number | null }; conceded: { n: number; avg: number | null } };
+};
+
+/** The team's last `months` months, counted back from the newest match in the whole dataset. */
+export type TeamRecent = TeamSections & { months: number; from: string; to: string; record: Record5 };
+
 export type TeamFormat = {
   formatKey: FormatKey;
   span: { first: string; last: string };
@@ -500,6 +550,14 @@ export type TeamFormat = {
     fiveWickets: number;
   }>;
   recentMatchIds: MatchId[];
+  /** All-time figures for the sections added with `recent`. Absent in builds from before it. */
+  battingVsType?: TeamTypeRow[];
+  bowlingByType?: TeamTypeRow[];
+  groundAssist?: Record<GroundAssist, Record5>;
+  groundScoring?: Record<GroundScoring, Record5>;
+  firstInnings?: TeamSections["firstInnings"];
+  /** null when the team has not played in the window. */
+  recent?: TeamRecent | null;
 };
 
 /** team_summaries.detail: a TeamFormat without record and span. */

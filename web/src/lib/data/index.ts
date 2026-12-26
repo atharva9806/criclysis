@@ -11,4 +11,5 @@ export { getReplay, getReplayContext } from "./replays";
 export { getLeaderCards, getLeaders, getPlayerHeader, getPlayerNames, getPlayerProfile, getPlayerSummary, listPlayers } from "./players";
 export { getHeadToHead, getTeam, getTeamLabels, listTeams } from "./teams";
 export type { LeaderCard } from "./players";
-export { buildMatchupPlan, buildPlayerDossier } from "./strategy";
+export { buildPlayerDossier } from "./strategy-player";
+export { buildMatchupPlan } from "./strategy-team";

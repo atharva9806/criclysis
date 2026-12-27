@@ -225,6 +225,13 @@ describe("withFullRecord", () => {
     expect(t.partial.has("strikeRate")).toBe(true);
   });
 
+  it("does not show the 0 an article writes where there is no average", () => {
+    const [c] = withFullRecord([batOdi], record({ odi: figures({ matches: 400, runs: 0, batAvg: 0, hundreds: 0, fifties: 0, highest: 0, balls: 60, wickets: 0, bowlAvg: 0, fiveWickets: 0 }) }), "male");
+    expect(c).toMatchObject({ runs: 0, batAvg: null, wickets: 0, bowlAvg: null });
+    expect(battingTotal([c])!.average).toBeNull();
+    expect(bowlingTotal([c])!.average).toBeNull();
+  });
+
   it("adds a format we keep no record of", () => {
     const rows = withFullRecord([batOdi], record({ test: figures({ status: "only", matches: 2, runs: 30, batAvg: 10, outs: 3, hundreds: 0, fifties: 0, highest: 20 }) }), "male");
     expect(rows.map((c) => c.formatKey)).toEqual(["test-m", "odi-m"]);

@@ -96,7 +96,8 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
     if (r.highest === null) partial.add("highest");
     else [row.highest, row.highestNotOut] = [r.highest, r.highestNotOut];
     // Average and dismissals go together: both the career's, or neither. Rounded here, because some articles cut the average off.
-    row.batAvg = r.outs ? round2(r.runs / r.outs) : r.batAvg;
+    // An average of 0 can be a dismissal for 0 or an article's way to write none, so it is not shown.
+    row.batAvg = r.outs ? round2(r.runs / r.outs) : r.runs > 0 ? r.batAvg : null;
     row.outs = r.batAvg === null && r.runs === 0 ? base.outs : r.outs;
     for (const k of BAT_OWN) partial.add(k);
   } else if (hasRecord(base, "batting")) {
@@ -120,7 +121,7 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
     put("fiveWkts", r.fiveWickets);
     if (r.bestWickets !== null && r.bestRuns !== null) row.best = { wickets: r.bestWickets, runs: r.bestRuns };
     else if (r.wickets > 0) partial.add("best");
-    row.bowlAvg = r.bowlAvg;
+    row.bowlAvg = r.wickets > 0 ? r.bowlAvg : null;
     row.bowlSr = r.wickets > 0 ? Math.round((10 * r.balls) / r.wickets) / 10 : null;
     for (const k of BOWL_OWN) partial.add(k);
     const conceded = r.bowlAvg !== null && r.wickets > 0 ? concededFrom(r.wickets, r.bowlAvg) : null;

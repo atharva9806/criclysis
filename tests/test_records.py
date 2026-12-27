@@ -97,6 +97,11 @@ class ReadInfobox(unittest.TestCase):
                          (123, 9230, 254, True))
         self.assertEqual((test["wickets"], test["fiveWickets"], test["bestWickets"]), (0, None, None))
 
+    def test_no_bowling_average_without_a_wicket(self):
+        for written in ("0", "0.00", "–", ""):
+            article = ARTICLE.replace("| bowl avg1 = –", f"| bowl avg1 = {written}")
+            self.assertIsNone(records.parse_article(article)["formats"]["test"]["bowlAvg"], written)
+
     def test_womens_and_long_column_names(self):
         for name, fmt in [("[[Women's Test cricket|WTest]]", "test"), ("WODI", "odi"),
                           ("[[Women's One Day International|WODI]]", "odi"), ("WT20I", "t20i"),

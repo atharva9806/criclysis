@@ -278,6 +278,7 @@ def parse_article(text: str) -> dict | None:
         catches, stumpings = _pair(get("catches/stumpings"))
         top = get("top score").replace(" ", "")
         best = re.fullmatch(r"(\d{1,2})/(\d{1,3})", get("best bowling").replace(" ", ""))
+        wickets = _int(get("wickets"))
         formats[fmt] = {
             "matches": _int(get("matches")),
             "runs": _int(get("runs")),
@@ -287,8 +288,9 @@ def parse_article(text: str) -> dict | None:
             "highest": _int(top.rstrip("*")),
             "highestNotOut": top.endswith("*"),
             "balls": _int(get("deliveries", "balls")),
-            "wickets": _int(get("wickets")),
-            "bowlAvg": _decimal(get("bowl avg")),
+            "wickets": wickets,
+            # Some articles write 0 for a bowler without a wicket, who has no average.
+            "bowlAvg": _decimal(get("bowl avg")) if wickets != 0 else None,
             "fiveWickets": _int(get("fivefor")),
             "bestWickets": int(best.group(1)) if best else None,
             "bestRuns": int(best.group(2)) if best else None,

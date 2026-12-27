@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, decided, identityNote, planUnavailable, record, tossWinPcts, winPct } from "./format";
+import { DASH, decided, identityNote, planUnavailable, record, splitLabel, tossWinPcts, winPct } from "./format";
 
 const r5 = (matches: number, won: number, lost: number, tied = 0, drawn = 0) => {
   const d = won + lost + tied + drawn;
@@ -87,5 +87,20 @@ describe("identityNote", () => {
     expect(note(68, 1)).toBe(
       "In this build, 68 names belong to more than one person; bowling styles are not matched by name for 1 player with such a name, so that player appears without a style rather than with a guessed one.",
     );
+  });
+});
+
+describe("splitLabel", () => {
+  it("names when a ball came: in the over, in the innings and after which ball", () => {
+    const label = (dimension: string, subject: string) => splitLabel(dimension, subject, null, { bowlingTypes: {}, phases: [] });
+    expect(label("ballInOver", "6")).toBe("Ball 6 of the over");
+    expect(label("ballsFaced", "101+")).toBe("Balls 101+");
+    expect(["first", "dot", "dots", "run", "boundary"].map((s) => label("ballBefore", s))).toEqual([
+      "First ball faced",
+      "After one or two balls without scoring",
+      "After three or more balls without scoring",
+      "After runs without a boundary",
+      "After a boundary",
+    ]);
   });
 });

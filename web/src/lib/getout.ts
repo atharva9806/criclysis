@@ -3,10 +3,12 @@
  * in order, from the hardest for the batter to the easiest, and a short plan
  * made from the clearest of them.
  *
- * Averages count only dismissals while facing, so each part can be set against
- * the batter's own average worked out the same way. A part with few
- * dismissals is pulled towards that average before it is ranked, and a gap is
- * called clear only when luck alone would seldom open it.
+ * Each part is set against the batter's own figure counted the same way: a
+ * kind of bowling or a moment counts only dismissals while facing, a ground, a
+ * country or an opponent every dismissal. A part with few dismissals is pulled
+ * towards that figure before it is ranked, and a gap is called clear only when
+ * luck alone would seldom open it. The longer a list, the more often luck puts
+ * something far from the usual at one end of it, so a longer list asks for more.
  */
 import { byChance } from "@/lib/duel";
 
@@ -21,6 +23,7 @@ export const RANK_BALLS = 60;
 export const RANK_OUTS = 5;
 /** Percent away from the batter's usual before a part counts as hard or easy. */
 const LEVEL = 10;
+/** Luck alone would call something clear in fewer than this share of lists. */
 const RARE = 0.1;
 
 export const average = (t: Tally): number | null => (t.outs ? t.runs / t.outs : null);
@@ -31,10 +34,14 @@ export const sum = (parts: readonly Tally[]): Tally => parts.reduce((s, p) => ({
 export type Rung = Part & {
   average: number | null;
   ballsPerOut: number | null;
+  /** The batter's usual average, which this part is set against. */
+  usual: number;
   /** Percent from the batter's usual, after steadying: -20 is a fifth worse for the batter. */
   change: number;
   level: "hard" | "even" | "easy";
-  /** The gap is unlikely to be luck. */
+  /** How often luck alone would open a gap this wide in this part, from 0 to 1. */
+  luck: number;
+  /** The gap is unlikely to be luck, even for the furthest from the usual in a list this long. */
   clear: boolean;
   /** Too small a sample to rank. */
   few: boolean;
@@ -50,13 +57,16 @@ function level(change: number): Rung["level"] {
 export function ladder(parts: readonly Part[], usual: Tally, typical?: Readonly<Record<string, Tally>>): Rung[] {
   const own = average(usual);
   if (own === null) return [];
+  const isFew = (p: Part) => p.balls < RANK_BALLS || p.outs < RANK_OUTS;
+  const rare = RARE / Math.max(1, parts.filter((p) => !isFew(p)).length);
   return parts
     .filter((p) => p.balls > 0)
     .map((p) => {
       const steadied = (p.runs + STEADY * own) / (p.outs + STEADY);
       const change = 100 * (steadied / own - 1);
-      const few = p.balls < RANK_BALLS || p.outs < RANK_OUTS;
-      return { ...p, average: average(p), ballsPerOut: ballsPerOut(p), change, level: few ? "even" : level(change), clear: !few && byChance(p.runs / own, p.outs) < RARE, few, typical: typical?.[p.key] ?? null } satisfies Rung;
+      const few = isFew(p);
+      const luck = byChance(p.runs / own, p.outs);
+      return { ...p, average: average(p), ballsPerOut: ballsPerOut(p), usual: own, change, level: few ? "even" : level(change), luck, clear: !few && luck < rare, few, typical: typical?.[p.key] ?? null } satisfies Rung;
     })
     .sort((a, b) => Number(a.few) - Number(b.few) || a.change - b.change || b.balls - a.balls);
 }
@@ -68,7 +78,7 @@ export type Moment = Part & {
   typical: number | null;
   /** Percent more (or less) often than this batter's usual ball. */
   change: number;
-  /** More often than usual, and unlikely to be luck. */
+  /** More often than usual, and unlikely to be luck in a list this long. */
   clear: boolean;
 };
 
@@ -76,12 +86,23 @@ export type Moment = Part & {
 export function moments(parts: readonly Part[], usual: Tally, typical?: Readonly<Record<string, Tally>>): Moment[] {
   const per = (t: Tally) => (t.balls ? (100 * t.outs) / t.balls : 0);
   const own = per(usual);
-  return parts
-    .filter((p) => p.balls > 0)
+  const shown = parts.filter((p) => p.balls > 0);
+  return shown
     .map((p) => {
       const t = typical?.[p.key];
-      return { ...p, chance: per(p), typical: t && t.balls ? per(t) : null, change: own ? 100 * (per(p) / own - 1) : 0, clear: per(p) > own && byChance((p.balls * own) / 100, p.outs) < RARE };
+      return { ...p, chance: per(p), typical: t && t.balls ? per(t) : null, change: own ? 100 * (per(p) / own - 1) : 0, clear: per(p) > own && byChance((p.balls * own) / 100, p.outs) < RARE / shown.length };
     });
+}
+
+/**
+ * The first two bands of balls faced as one, because "the first 20 balls" is
+ * one claim: how many dismissals the usual rate would give in them, and how
+ * much more often than usual they came, in percent.
+ */
+export function firstTwenty(faced: readonly Part[], usual: Tally): Tally & { expected: number; rise: number } {
+  const both = sum(faced.filter((f) => f.key === "1-10" || f.key === "11-20"));
+  const expected = usual.balls ? (both.balls * usual.outs) / usual.balls : 0;
+  return { ...both, expected, rise: expected ? 100 * (both.outs / expected - 1) : 0 };
 }
 
 export type HowOut = { key: string; label: string; count: number; share: number; typical: number | null };
@@ -96,12 +117,14 @@ export function howOut(counts: readonly { key: string; label: string; count: num
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
-/** Bowled and lbw: the ball hit the stumps or was going to, so these are the wickets of a straight ball. */
-const STRAIGHT = ["bowled", "lbw"];
-export function straight(rows: readonly HowOut[]): { count: number; share: number; typical: number | null } {
-  const at = rows.filter((r) => STRAIGHT.includes(r.key));
+type Share = { count: number; share: number; typical: number | null };
+function together(rows: readonly HowOut[], keys: readonly string[]): Share {
+  const at = rows.filter((r) => keys.includes(r.key));
   return { count: at.reduce((n, r) => n + r.count, 0), share: at.reduce((n, r) => n + r.share, 0), typical: rows.some((r) => r.typical !== null) ? at.reduce((n, r) => n + (r.typical ?? 0), 0) : null };
 }
+/** Bowled and lbw: the ball hit the stumps or was going to, so these are the wickets of a straight ball. */
+export const straight = (rows: readonly HowOut[]) => together(rows, ["bowled", "lbw"]);
+export const caught = (rows: readonly HowOut[]) => together(rows, ["caught", "caught and bowled"]);
 
 export type Hunter = Tally & { slug: string; name: string; team: string | null; bowlingType: string | null };
 /** The bowlers with the most wickets against the batter; of two level, the one who needed fewer balls. */
@@ -117,6 +140,8 @@ export type Step = {
   why: string;
   /** False when the gap may well be luck; the page says so. */
   clear: boolean;
+  /** The part of a ladder it comes from. */
+  rung?: Rung;
 };
 
 const one = (n: number) => n.toFixed(1);
@@ -127,9 +152,12 @@ export type PlanInput = {
   usual: Tally;
   grounds: Rung[];
   scoring: Rung[];
+  /** Types of bowling, and pace and spin as a whole. */
   bowling: Rung[];
   /** Bands of balls faced, in order. */
   faced: Moment[];
+  /** How much more often than usual similar batters get out in their first 20 balls, in percent. */
+  typicalRise?: number | null;
   how: HowOut[];
   hunters: Hunter[];
   /** "right-arm fast" for a label of `bowling`. */
@@ -141,35 +169,44 @@ export function planSteps(p: PlanInput): Step[] {
   const own = average(p.usual);
   if (own === null) return [];
   const steps: Step[] = [];
-  const against = (r: Rung) => `Average ${one(r.average!)} there from ${wickets(r.outs)}, against ${one(own)} overall.`;
-  const hardest = (rungs: Rung[]) => rungs.find((r) => !r.few && r.level === "hard");
+  const against = (r: Rung) => `Average ${one(r.average!)} there from ${wickets(r.outs)}, against ${one(r.usual)} overall.`;
+  // The one with most behind it, not the furthest out: 44 a wicket from 40 dismissals says more than 38 from 9.
+  // A clear gap comes first, because lists of different lengths are judged differently.
+  const surest = (rungs: Rung[], level: Rung["level"]) => rungs.filter((r) => !r.few && r.level === level).sort((a, b) => Number(b.clear) - Number(a.clear) || a.luck - b.luck)[0];
 
   // The clearer of the two ways grounds are rated.
-  const ground = [hardest(p.grounds), hardest(p.scoring)].filter((r) => r !== undefined).sort((a, b) => Number(b.clear) - Number(a.clear) || a.change - b.change)[0];
-  if (ground) steps.push({ id: "ground", text: `Pick ${p.lower(ground.label)}`, why: against(ground), clear: ground.clear });
+  const ground = [surest(p.grounds, "hard"), surest(p.scoring, "hard")].filter((r) => r !== undefined).sort((a, b) => Number(b.clear) - Number(a.clear) || a.luck - b.luck)[0];
+  if (ground) steps.push({ id: "ground", text: `Pick ${p.lower(ground.label)}`, why: against(ground), clear: ground.clear, rung: ground });
 
-  const bowling = hardest(p.bowling);
-  if (bowling) steps.push({ id: "bowling", text: `Bowl ${p.lower(bowling.label)}`, why: `Average ${one(bowling.average!)} from ${wickets(bowling.outs)}, against ${one(own)} overall. A wicket every ${Math.round(bowling.ballsPerOut!)} balls.`, clear: bowling.clear });
+  const bowling = surest(p.bowling, "hard");
+  if (bowling) steps.push({ id: "bowling", text: `Bowl ${p.lower(bowling.label)}`, why: `Average ${one(bowling.average!)} from ${wickets(bowling.outs)}, against ${one(bowling.usual)} overall. A wicket every ${Math.round(bowling.ballsPerOut!)} balls.`, clear: bowling.clear, rung: bowling });
 
-  const [early] = p.faced;
-  if (early && early.outs >= RANK_OUTS && early.change >= LEVEL) {
-    const first = p.faced.slice(0, 2);
-    const outs = first.reduce((n, m) => n + m.outs, 0);
-    steps.push({ id: "when", text: "Attack in the first 20 balls", why: `${outs} of ${p.usual.outs} dismissals (${Math.round((100 * outs) / p.usual.outs)}%) came in the first 20 balls ${p.name} faced.`, clear: early.clear });
+  const early = firstTwenty(p.faced, p.usual);
+  if (early.outs >= RANK_OUTS && early.rise >= LEVEL) {
+    const share = (n: number, of: number) => `${Math.round((100 * n) / of)}%`;
+    steps.push({
+      id: "when",
+      text: "Attack in the first 20 balls",
+      why: `${early.outs} of ${p.usual.outs} dismissals (${share(early.outs, p.usual.outs)}) came in the first 20 balls of an innings, which are ${share(early.balls, p.usual.balls)} of the balls ${p.name} faced.${(p.typicalRise ?? 0) >= LEVEL ? " Similar batters get out more often early on too, so this holds for most batters." : ""}`,
+      clear: byChance(early.expected, early.outs) < RARE,
+    });
   }
 
-  const at = straight(p.how);
-  if (at.typical !== null && at.count >= RANK_OUTS && Math.abs(at.share - at.typical) >= 4) {
-    const more = at.share > at.typical;
-    const all = p.how.reduce((n, h) => n + h.count, 0);
-    const clear = byChance((all * at.typical) / 100, at.count) < RARE;
-    steps.push({ id: "straight", text: more ? "Bowl at the stumps" : "Look for the catch", why: `${Math.round(at.share)}% of dismissals were bowled or lbw, against ${Math.round(at.typical)}% for similar batters.`, clear });
-  }
+  const all = p.how.reduce((n, h) => n + h.count, 0);
+  // Tested both ways, so luck gets two chances.
+  const beyondLuck = (s: Share) => byChance((all * (s.typical ?? 0)) / 100, s.count) < RARE / 2;
+  const more = (s: Share) => s.typical !== null && s.count >= RANK_OUTS && s.share - s.typical >= 4;
+  const [at, held] = [straight(p.how), caught(p.how)];
+  if (more(at)) steps.push({ id: "straight", text: "Bowl at the stumps", why: `${Math.round(at.share)}% of dismissals were bowled or lbw, against ${Math.round(at.typical!)}% for similar batters.`, clear: beyondLuck(at) });
+  else if (more(held)) steps.push({ id: "straight", text: "Look for the catch", why: `${Math.round(held.share)}% of dismissals were caught, against ${Math.round(held.typical!)}% for similar batters.`, clear: beyondLuck(held) });
 
-  const [best] = p.hunters;
-  if (best && best.outs >= 3) steps.push({ id: "bowler", text: `Learn from ${best.name}`, why: `${best.name} got ${p.name} out ${best.outs} times in ${best.balls} balls.`, clear: true });
+  // Only a bowler who has done better than usual has something to teach, and the
+  // best of many bowlers over a few balls is never called clear.
+  const steadied = (h: Hunter) => (h.runs + STEADY * own) / (h.outs + STEADY);
+  const [best] = p.hunters.filter((h) => h.outs >= 3 && steadied(h) <= own * (1 - LEVEL / 100)).sort((a, b) => steadied(a) - steadied(b));
+  if (best) steps.push({ id: "bowler", text: `Learn from ${best.name}`, why: `${best.name} got ${p.name} out ${best.outs} times in ${best.balls} balls, at an average of ${one(best.runs / best.outs)} against ${one(own)} overall.`, clear: false });
 
-  const easiest = [...p.bowling].reverse().find((r) => !r.few && r.level === "easy");
-  if (easiest) steps.push({ id: "avoid", text: `Do not rely on ${p.lower(easiest.label)}`, why: `Average ${one(easiest.average!)} against it from ${wickets(easiest.outs)}.`, clear: easiest.clear });
+  const easiest = surest(p.bowling, "easy");
+  if (easiest) steps.push({ id: "avoid", text: `Do not rely on ${p.lower(easiest.label)}`, why: `Average ${one(easiest.average!)} against it from ${wickets(easiest.outs)}.`, clear: easiest.clear, rung: easiest });
   return steps;
 }

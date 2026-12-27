@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { PlayerHit } from "@/lib/contract/db";
 import { PlayerPhoto } from "./PlayerPhoto";
 
@@ -15,6 +15,7 @@ const WAIT_MS = 200;
  */
 export function PlayerSearch({ name, defaultValue = "", href, placeholder = "e.g. Joe Root" }: { name: string; defaultValue?: string; href: string; placeholder?: string }) {
   const router = useRouter();
+  const [opening, start] = useTransition();
   const list = useId();
   const box = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(defaultValue);
@@ -52,7 +53,7 @@ export function PlayerSearch({ name, defaultValue = "", href, placeholder = "e.g
   const go = (hit: PlayerHit) => {
     setText(hit.name);
     setOpen(false);
-    router.push(href.replace("{slug}", hit.slug));
+    start(() => router.push(href.replace("{slug}", hit.slug)));
   };
 
   return (
@@ -117,8 +118,13 @@ export function PlayerSearch({ name, defaultValue = "", href, placeholder = "e.g
           </li>
         ) : null}
       </ul>
+      {opening ? (
+        <span aria-hidden="true" className="absolute inset-y-0 right-3 my-auto grid h-5 w-5 place-items-center bg-surface">
+          <span className="h-4 w-4 rounded-full border-2 border-control border-t-accent motion-safe:animate-spin" />
+        </span>
+      ) : null}
       <span role="status" className="sr-only">
-        {open && q.length >= 2 && found?.q === q ? (hits.length ? `${hits.length} players found` : "No player found") : ""}
+        {opening ? `Opening ${text}` : open && q.length >= 2 && found?.q === q ? (hits.length ? `${hits.length} players found` : "No player found") : ""}
       </span>
     </div>
   );

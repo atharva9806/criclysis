@@ -23,6 +23,8 @@
 /compare?a=v-kohli-ba607b88&b=rg-sharma-740742ef&f=odi | Compare     | web/src/app/compare/page.tsx
 /compare?a=je-root-a343262c&b=ma-starc-3fb19989&f=test | Face to face | web/src/app/compare/page.tsx fixtures/data-out/manifest.json
 /strategy                                              | Strategy    | web/src/app/strategy/page.tsx
+/strategy?mode=out                                     | get out     | web/src/components/strategy/getout/GetOutMode.tsx
+/strategy?mode=out&p=je-root-a343262c&f=test           | Joe Root out | web/src/components/strategy/getout/GetOutMode.tsx fixtures/data-out/manifest.json
 /teams                                                 | Teams       | web/src/app/teams/page.tsx
 /teams?gender=female                                   | Teams       | web/src/app/teams/page.tsx
 /teams/india-m?f=odi                                   | India       | web/src/app/teams/[teamId]/page.tsx fixtures/data-out/manifest.json

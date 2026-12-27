@@ -23,6 +23,13 @@ describe("ladder", () => {
     expect(ladder([part("a", 700, 280, 7)], usual)[0]).toMatchObject({ level: "hard", clear: false }); // 7 for 5.6
     expect(ladder([part("a", 700, 280, 7)], { balls: 100, runs: 50, outs: 0 })).toEqual([]);
   });
+
+  it("asks for a wider gap in a longer list, where luck puts something far out more often", () => {
+    const odd = part("odd", 1000, 500, 15); // 15 for 10: about 1 time in 12
+    const plain = ["a", "b", "c", "d"].map((k) => part(k, 1000, 500, 10));
+    expect(ladder([odd], usual)[0]).toMatchObject({ level: "hard", clear: true });
+    expect(ladder([odd, ...plain], usual)[0]).toMatchObject({ key: "odd", level: "hard", clear: false });
+  });
 });
 
 describe("moments", () => {
@@ -59,7 +66,43 @@ describe("planSteps", () => {
     const steps = planSteps(base);
     expect(steps.map((s) => s.text)).toEqual(["Pick even", "Bowl fast", "Attack in the first 20 balls", "Bowl at the stumps", "Learn from A Bowler", "Do not rely on off break"]);
     expect(steps[1].why).toBe("Average 30.0 from 35 dismissals, against 50.0 overall. A wicket every 86 balls.");
-    expect(steps[2].why).toBe("35 of 100 dismissals (35%) came in the first 20 balls Smith faced.");
+    expect(steps[2]).toMatchObject({ why: "35 of 100 dismissals (35%) came in the first 20 balls of an innings, which are 19% of the balls Smith faced.", clear: true });
+    expect(steps[4].why).toBe("A Bowler got Smith out 7 times in 300 balls, at an average of 14.3 against 50.0 overall.");
+  });
+
+  it("judges a ground by every dismissal and the bowling by those while facing", () => {
+    const grounds = ladder([part("Pace", 6000, 2400, 60)], { balls: 10_000, runs: 5_000, outs: 104 });
+    expect(planSteps({ ...base, grounds })[0].why).toBe("Average 40.0 there from 60 dismissals, against 48.1 overall.");
+  });
+
+  it("judges the first 20 balls as one, not by the first 10", () => {
+    const step = (first: Part, second: Part, typicalRise?: number) => planSteps({ ...base, faced: moments([first, second], usual), typicalRise }).find((s) => s.id === "when");
+    // 15 out for 10 expected at first, then 6 for 10: 21 for 20 is no more than usual.
+    expect(step(part("1-10", 1000, 300, 15), part("11-20", 1000, 500, 6))).toBeUndefined();
+    // Neither band is far out, but together they are 25 for 20.
+    expect(step(part("1-10", 1000, 300, 12), part("11-20", 1000, 500, 13))).toMatchObject({ clear: false });
+    expect(step(part("1-10", 1000, 300, 14), part("11-20", 1000, 500, 16), 5)).toMatchObject({ clear: true, why: expect.not.stringContaining("most batters") });
+    expect(step(part("1-10", 1000, 300, 14), part("11-20", 1000, 500, 16), 40)!.why).toMatch(/Similar batters get out more often early on too, so this holds for most batters\.$/);
+  });
+
+  it("prefers the bowling with most behind it to the lowest average", () => {
+    const bowling = ladder([part("Medium", 700, 320, 9), part("Fast", 3000, 1850, 45), part("Off break", 5000, 2800, 40)], usual);
+    expect(bowling[0].key).toBe("Medium");
+    expect(planSteps({ ...base, bowling }).find((s) => s.id === "bowling")!.text).toBe("Bowl fast");
+  });
+
+  it("learns only from a bowler who did better than usual, and never calls it clear", () => {
+    const bowler = (name: string, balls: number, runs: number, outs: number) => ({ slug: name, name, team: null, bowlingType: null, balls, runs, outs });
+    const learn = (...rows: ReturnType<typeof bowler>[]) => planSteps({ ...base, hunters: rows }).find((s) => s.id === "bowler");
+    expect(learn(bowler("Long", 1100, 560, 11))).toBeUndefined(); // most wickets, but 51 runs each
+    expect(learn(bowler("Long", 1100, 560, 11), bowler("Short", 400, 210, 7))).toMatchObject({ text: "Learn from Short", clear: false });
+  });
+
+  it("asks for catches only when more were caught, not when more were run out", () => {
+    const step = (how: ReturnType<typeof howOut>) => planSteps({ ...base, how }).find((s) => s.id === "straight");
+    const count = (key: string, n: number) => ({ key, label: key, count: n });
+    expect(step(howOut([count("bowled", 20), count("caught", 60), count("run out", 20)], { bowled: 30, caught: 60, "run out": 10 }))).toBeUndefined();
+    expect(step(howOut([count("bowled", 20), count("caught", 80)], { bowled: 30, caught: 70 }))).toMatchObject({ text: "Look for the catch", why: "80% of dismissals were caught, against 70% for similar batters.", clear: false });
   });
 
   it("leaves out what does not stand out", () => {

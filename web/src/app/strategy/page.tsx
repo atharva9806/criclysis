@@ -1,13 +1,17 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { getDatasetMeta } from "@/lib/data";
 import { fmtParam, str, type SearchParams } from "@/lib/params";
 import { PageHeader } from "@/components/data";
+import { SectionSkeleton } from "@/components/Loading";
+import { GetOutMode } from "@/components/strategy/getout/GetOutMode";
 import { PlayerMode } from "@/components/strategy/PlayerMode";
 import { TeamMode } from "@/components/strategy/TeamMode";
 
 export default async function StrategyPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const mode = str(sp.mode) === "team" ? "team" : "player";
+  const asked = str(sp.mode);
+  const mode = asked === "team" || asked === "out" ? asked : "player";
   const fmt = fmtParam(sp.f);
   const meta = await getDatasetMeta();
 
@@ -17,13 +21,25 @@ export default async function StrategyPage({ searchParams }: { searchParams: Pro
         eyebrow="Strategy"
         title="Game plans from the record."
         // With a plan on the page, the plan comes first; its own "How this plan is made" says the same.
-        sub={(mode === "player" ? str(sp.p) : str(sp.team) && str(sp.opp)) ? undefined : "Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."}
+        sub={(mode === "team" ? str(sp.team) && str(sp.opp) : str(sp.p)) ? undefined : "Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."}
       />
-      <nav className="segmented" aria-label="Mode">
+      <nav className="segmented max-sm:grid max-sm:grid-cols-3 max-sm:text-center max-sm:[&>a]:px-1.5 max-sm:[&>a]:leading-tight" aria-label="Mode">
         <Link href="/strategy?mode=player" aria-current={mode === "player" ? "true" : undefined}>Plan for a player</Link>
+        <Link href="/strategy?mode=out" aria-current={mode === "out" ? "true" : undefined}>Get a player out</Link>
         <Link href="/strategy?mode=team" aria-current={mode === "team" ? "true" : undefined}>Plan for a match</Link>
       </nav>
-      {mode === "player" ? <PlayerMode p={str(sp.p)} fmt={fmt} meta={meta} /> : <TeamMode team={str(sp.team)} opp={str(sp.opp)} fmt={fmt} period={str(sp.period) === "all" ? "all" : "recent"} meta={meta} />}
+      {mode === "out" ? (
+        // Not streamed, and no loading.tsx beside this page: a streamed plan would stay hidden without JavaScript.
+        <GetOutMode p={str(sp.p)} fmt={fmt} meta={meta} />
+      ) : (
+        <Suspense fallback={<div className="mt-6"><SectionSkeleton label="Loading the plan" height="h-96" /></div>}>
+          {mode === "player" ? (
+            <PlayerMode p={str(sp.p)} fmt={fmt} meta={meta} />
+          ) : (
+            <TeamMode team={str(sp.team)} opp={str(sp.opp)} fmt={fmt} period={str(sp.period) === "all" ? "all" : "recent"} meta={meta} />
+          )}
+        </Suspense>
+      )}
     </div>
   );
 }

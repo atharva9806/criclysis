@@ -10,6 +10,7 @@ import { ChartFrame } from "@/components/charts/Charts";
 import { Term } from "@/components/Term";
 import { EmptyState, Stat } from "@/components/ui";
 import { MIN_BALLS } from "@/lib/duel";
+import { RANK_BALLS, RANK_OUTS } from "@/lib/getout";
 
 export const metadata: Metadata = {
   title: "Method and data · Criclysis",
@@ -26,6 +27,7 @@ const TOC: [string, string][] = [
   ["traits", "Strengths and weaknesses"],
   ["percentiles", "Percentiles"],
   ["face-to-face", "Face to face"],
+  ["get-out", "Get a player out"],
   ["grounds", "Grounds"],
   ["winprob", "Win probability"],
 ];
@@ -582,6 +584,39 @@ export default async function MethodPage() {
             </ul>
           </Prose>
         </div>
+      </Section>
+
+      <Section
+        id="get-out"
+        title="Get a player out: what counts as a weakness"
+        sub="The plan on the Strategy page puts grounds, bowling and moments in order, from the hardest for the batter to the easiest. It says what has happened, not what will happen."
+      >
+        {/* The rules are lib/getout.ts (RANK_BALLS, RANK_OUTS, STEADY, LEVEL, RARE) and components/strategy/getout/model.ts (LUCK_ONLY). */}
+        <Prose>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>Hard or easy.</strong> A kind of ground or bowling is hard when the batter&apos;s average there is at least 10% below usual, and easy when it is
+              at least 10% above. Each is first pulled towards the usual, as if it had five more dismissals at the batter&apos;s own average, so a handful of
+              cheap wickets does not beat a long record. Below {RANK_BALLS} balls or {RANK_OUTS} dismissals it is not ranked.
+            </li>
+            <li>
+              <strong>Clear gap, or may be luck.</strong> Something always comes first in a list, even by luck. A gap is called clear only when luck alone would put
+              one like it there less than 1 time in 10. When we dealt the same wickets out at random, about 6% of batters got a clear weakness against a type of
+              bowling; in the real records it is about 15%. Most steps are therefore marked “May be luck”.
+            </li>
+            <li>
+              <strong>Similar batters</strong> are everyone with 300 balls or more in the format, in two groups: those who mostly bat in the top seven, and those below.
+            </li>
+            <li>
+              <strong>What makes no difference.</strong> We tested whether some batters get out more on a certain ball of the over, or after a dot ball or a
+              boundary. They differ only as much as luck would make them. How long a batter has been in, and pace against spin, do tell batters apart.
+            </li>
+            <li>
+              <strong>We know the result of each ball, not where it pitched.</strong> Bowled and lbw are the exception that helps: the ball hit the stumps, or was
+              going to.
+            </li>
+          </ul>
+        </Prose>
       </Section>
 
       <Section

@@ -94,7 +94,7 @@ class WholeBuild(unittest.TestCase):
             pid = sorted(last_played)[0]
             found.update({pid: {"title": "X Y", "revision": 1, "asOf": None,
                                 "fetched": "2026-12-26T00:00:00+00:00", "formats": {"t20i": figures}}})
-            return records.Found(found, {}, {}, {})
+            return records.Found(found, {}, {}, {}, {})
         with mock.patch("pipeline.build.records_for_build", fake):
             build_dataset(cls.out, formats=("t20i",), archives={"t20i": root / "t20.zip"},
                           register={}, records=True)

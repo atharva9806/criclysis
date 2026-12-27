@@ -51,7 +51,7 @@ ARTICLE_BASE = "https://en.wikipedia.org/wiki/"
 
 CACHE_FILE = CACHE_DIR / "records" / "records.json"
 #: refresh.yml puts this in the actions/cache key.
-CACHE_VERSION = 4
+CACHE_VERSION = 5
 #: A record younger than this is reused. Active players' articles change after
 #: every match; the others hardly ever.
 MAX_AGE_ACTIVE = timedelta(hours=20)
@@ -244,8 +244,18 @@ def _date(value: str) -> str | None:
         return None
 
 
+def image_file(value: str) -> str | None:
+    """The file an infobox shows ("Joe Root 2023.jpg"). None for a template that
+    crops a bigger picture: the site could not show the same part of it."""
+    if "{{" in value:
+        return None
+    found = re.search(r"(?:^|\[\[|:)\s*(?:file|image)?\s*:?\s*([^\[\]|:<>{}\n]+?\.(?:jpe?g|png|webp))\s*(?:$|[|\]<])",
+                      value.strip(), re.IGNORECASE)
+    return found.group(1).strip() if found else None
+
+
 def parse_article(text: str) -> dict | None:
-    """{"asOf": date or None, "formats": {format: figures}, "bio": biodata}
+    """{"asOf": date or None, "formats": {format: figures}, "bio": biodata, "image": file}
     from an article's lead section; None when it has no single cricketer
     infobox."""
     box = infobox(text)
@@ -288,7 +298,7 @@ def parse_article(text: str) -> dict | None:
     for fmt in repeated:
         del formats[fmt]
     return {"asOf": _date(box.get("date", "")), "formats": formats,
-            "bio": player_bio(box, plain, _date)}
+            "bio": player_bio(box, plain, _date), "image": image_file(box.get("image", ""))}
 
 
 def parse_team_article(title: str, text: str, name: str, gender: str) -> dict | None:
@@ -713,9 +723,10 @@ class Found(NamedTuple):
     names: dict[str, str]      # the name each matched player is known by (names.py)
     bios: dict[str, dict]      # biodata (bio.py), with its source
     teams: dict[str, dict]
+    images: dict[str, str]     # the picture in the infobox, for photos.py
 
 
-NOTHING = Found({}, {}, {}, {})
+NOTHING = Found({}, {}, {}, {}, {})
 
 
 def _source(page: dict, fetched: str) -> dict:
@@ -828,12 +839,14 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
         page = entry.get("record")
         return {**page["bio"], "source": _source(page, entry["fetched"])} if page and page["bio"] else None
 
-    out, bios = {}, {}
+    out, bios, images = {}, {}, {}
     awards = (wikidata or {}).get("awards", {})
     for pid, title in titles.items():
         entry = articles.get(title)
         if entry and entry.get("record") and entry["record"]["formats"]:
             out[pid] = {**entry["record"], "fetched": entry["fetched"]}
+        if entry and entry.get("record") and entry["record"].get("image"):
+            images[pid] = entry["record"]["image"]
         if bio := biodata(title):
             given = awards.get(matched[pid][0])
             bios[pid] = {**bio, "awards": given} if given else bio
@@ -846,7 +859,7 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
              stats["wikidata"], stats["calls"], stats["failedCalls"], stats["fetched"])
     log.info("records: biodata of %d players and %d of %d sides; awards of %d players",
              len(bios), len(team_bios), len(sides), sum("awards" in b for b in bios.values()))
-    return Found(out, names, bios, team_bios), stats
+    return Found(out, names, bios, team_bios, images), stats
 
 
 def records_for_build(last_played: dict[str, str], register: dict[str, str],

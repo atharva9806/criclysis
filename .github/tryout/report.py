@@ -53,3 +53,16 @@ print("BIO teams without", sorted(t for t, d in sides.items() if "bio" not in d)
 for t, d in sorted(sides.items()):
     if d.get("bio", {}).get("tournaments"):
         print("BIO team", t, json.dumps({k: v for k, v in d["bio"].items() if k != "source"}, ensure_ascii=False)[:700])
+
+# Photos: how many are wide, and which well-met players have one.
+wide, shapes = [], Counter()
+for r in index:
+    ph = r.get("photo")
+    if ph:
+        shapes[None if "ratio" not in ph else "wide" if ph["ratio"] > 1.15 else "upright"] += 1
+        if ph.get("ratio", 0) > 1.15:
+            wide.append((-sum(r["matches"].values()) if isinstance(r.get("matches"), dict) else -(r.get("matches") or 0), r["name"], ph["ratio"], ph["pageUrl"].rsplit("File:", 1)[-1]))
+print("PHOTOS", dict(shapes))
+print("PHOTOS wide", json.dumps(sorted(wide)[:150], ensure_ascii=False))
+for want in ("JE Root", "V Kohli", "SR Tendulkar", "A Zampa"):
+    print("PHOTO", want, next(((r["photo"].get("ratio"), r["photo"]["pageUrl"]) for r in index if r["scorecardName"] == want and r.get("photo")), None))

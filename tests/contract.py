@@ -318,6 +318,7 @@ PHOTO = Obj({
     "pageUrl": Str(r"https://commons\.wikimedia\.org/\S+"),
     "author": Str(r".*\S.*"), "license": Str(r".*\S.*"),
     "licenseUrl": Null(Str(r"https?://\S+")),
+    "ratio?": Num(0.05),  # width over height
 })
 PLAYER_META = Obj({
     "bowlingType": Str(), "battingHand": Str(), "role": Str(), "country": Str(),

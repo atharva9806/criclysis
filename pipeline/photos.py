@@ -16,8 +16,13 @@ How a photo finds its player (all by id, never by name):
    same query returns P2697's formatter URL, and the join is refused unless
    it points at espncricinfo.com, so a wrong property id can never attach
    strangers' photos.
-3. Commons API calls, 50 files each, give a 480px thumbnail, the author and
-   the licence of every matched image.
+3. The player's Wikipedia infobox can name a picture too (``records.py`` reads
+   the article, found through the same Wikidata item). It is usually a closer
+   portrait than P18, so it goes first.
+4. Commons API calls, 50 files each, give a 480px thumbnail, the author, the
+   licence and the shape of every image. A player gets the first acceptable
+   image that is not a wide one: the site shows photos in upright frames, and
+   the middle of a wide action shot can be the crowd instead of the player.
 
 Nothing is guessed. An ESPNcricinfo id claimed by two Wikidata items is
 skipped, and so is a player whose ids lead to two items and an item that two
@@ -66,8 +71,9 @@ USER_AGENT = (f"criclysis-photos/1.0 (https://github.com/atharva9806/criclysis) 
 
 CACHE_FILE = CACHE_DIR / "photos" / "photos.json"
 #: 2: canonical file names, and entries without a thumbnail are asked for again.
+#: 3: the shape of each image.
 #: refresh.yml puts this in the actions/cache key.
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 #: Cached answers younger than this are reused without asking again. Below a
 #: week, so the first run after the weekly cache key rotates refreshes them.
 MAX_AGE = timedelta(days=6)
@@ -78,6 +84,8 @@ COMMONS_BATCH = 50
 #: Keep each Commons GET comfortably below URL length limits.
 MAX_URL_LENGTH = 6000
 THUMB_WIDTH = 480
+#: Width over height above which an image counts as wide.
+WIDE = 1.15
 #: Consecutive failed Commons calls after which the step stops asking.
 MAX_FAILURES = 2
 #: Commons scales only so many images per request and leaves `thumburl` out for
@@ -255,7 +263,15 @@ def to_photo(info: dict) -> tuple[dict | None, str | None]:
         "author": plain_text(info.get("artist", "")) or "Unknown author",
         "license": licence,
         "licenseUrl": licence_url if licence_url.startswith(("https://", "http://")) else None,
+        **({"ratio": info["ratio"]} if info.get("ratio") else {}),
     }, None
+
+
+def choose_photo(candidates: list[dict]) -> dict | None:
+    """The first photo that is not wide, else the least wide; one of unknown
+    shape counts as not wide."""
+    upright = next((p for p in candidates if p.get("ratio", 0) <= WIDE), None)
+    return upright or min(candidates, key=lambda p: p["ratio"], default=None)
 
 
 # ---------------------------------------------------------------------------
@@ -324,7 +340,7 @@ def fetch_claims() -> dict[str, dict[str, str | None]]:
 def commons_url(files: list[str], extra: dict | None = None) -> str:
     params = {
         "action": "query", "format": "json", "formatversion": "2", "maxlag": "5",
-        "redirects": "1", "prop": "imageinfo", "iiprop": "url|extmetadata",
+        "redirects": "1", "prop": "imageinfo", "iiprop": "url|size|extmetadata",
         "iiurlwidth": str(THUMB_WIDTH),
         "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
         "titles": "|".join(f"File:{f}" for f in files),
@@ -375,6 +391,8 @@ def parse_imageinfo(payload: dict) -> dict[str, dict]:
                      "url": info.get("url") or "",
                      "artist": value("Artist"), "license": value("LicenseShortName"),
                      "licenseUrl": value("LicenseUrl")}
+        if info.get("width") and info.get("height"):
+            out[name]["ratio"] = round(info["width"] / info["height"], 2)
         if info.get("thumberror"):
             out[name]["error"] = str(info["thumberror"])
     return out
@@ -518,9 +536,10 @@ def _counts(counter: Counter, examples: dict[str, list[str]] | None = None) -> s
 
 
 def resolve_photos(person_ids: Iterable[str], register: dict[str, str], *,
-                   cache_file: Path | None = None, now: datetime | None = None,
+                   portraits: dict[str, str] | None = None, cache_file: Path | None = None, now: datetime | None = None,
                    budget: float = BUDGET_SECONDS) -> tuple[dict[str, dict], dict]:
     """Photos for the given Cricsheet person ids, and counts for the log.
+    ``portraits`` are the infobox pictures (person id -> file name).
 
     Network faults are logged and fall back to the cache; this only raises on
     a programming error (and :func:`photos_for_build` catches even those).
@@ -532,7 +551,7 @@ def resolve_photos(person_ids: Iterable[str], register: dict[str, str], *,
     ids = {pid: cids for pid, cids in cricinfo_ids(register).items() if pid in wanted}
     stats: dict = {"players": len(wanted), "withCricinfoId": len(ids), "matched": 0, "withImage": 0,
                    "accepted": 0, "rejected": 0, "unavailable": 0, "wikidata": "", "commonsCalls": 0,
-                   "commonsFailed": 0}
+                   "commonsFailed": 0, "wide": 0}
     if not register:
         log.warning("photos: no people register (run `python -m pipeline fetch`), so no player has "
                     "an ESPNcricinfo id; building without photos")
@@ -557,11 +576,13 @@ def resolve_photos(person_ids: Iterable[str], register: dict[str, str], *,
             log.warning("photos: Wikidata query failed (%s); %s", _brief(exc), fallback)
     claims = (wikidata or {}).get("claims", {})
     matched, skipped = match_people(ids, claims)
-    with_image = {pid: image for pid, (_qid, image) in matched.items() if image}
+    portraits = {pid: file_name(f) for pid, f in (portraits or {}).items()}
+    with_image = {pid: files for pid, (_qid, image) in matched.items()
+                  if (files := list(dict.fromkeys(f for f in (portraits.get(pid), image) if f)))}
     stats["matched"], stats["withImage"] = len(matched), len(with_image)
 
     commons: dict[str, dict] = cache.get("commons", {})
-    files = sorted(set(with_image.values()))
+    files = sorted({f for wanted_files in with_image.values() for f in wanted_files})
     # Files never seen first, then the oldest, so a run cut short by the
     # budget still moves the cache forward. An answer without a thumbnail is
     # asked for again on every run.
@@ -598,15 +619,19 @@ def resolve_photos(person_ids: Iterable[str], register: dict[str, str], *,
     rejected: Counter = Counter()
     examples: dict[str, list[str]] = defaultdict(list)
     for pid in sorted(with_image):
-        info = commons.get(with_image[pid])
-        if info is None:
+        known = [(f, commons[f]) for f in with_image[pid] if f in commons]
+        if not known:
             stats["unavailable"] += 1
             continue
-        photo, reason = to_photo(info)
+        answers = [(f, info, *to_photo(info)) for f, info in known]
+        photo = choose_photo([p for _f, _i, p, _r in answers if p])
         if photo:
             photos[pid] = photo
             licences[photo["license"]] += 1
+            stats["wide"] += photo.get("ratio", 0) > WIDE
         else:
+            # The reason of the last one, Wikidata's image when there is one.
+            name, info, _photo, reason = answers[-1]
             rejected[reason] += 1
             if reason in FILE_REASONS and len(examples[reason]) < 3:
                 if reason == NOT_WIKIMEDIA:
@@ -614,7 +639,7 @@ def resolve_photos(person_ids: Iterable[str], register: dict[str, str], *,
                               f"page {url_shape(info.get('pageUrl', ''))})")
                 else:
                     detail = f" ({info['error']})" if info.get("error") else ""
-                examples[reason].append(f"File:{with_image[pid]}{detail}")
+                examples[reason].append(f"File:{name}{detail}")
     stats["accepted"], stats["rejected"] = len(photos), sum(rejected.values())
 
     if wikidata:
@@ -626,7 +651,7 @@ def resolve_photos(person_ids: Iterable[str], register: dict[str, str], *,
 
     line = (f"photos: {stats['withCricinfoId']} players with a cricinfo id, {stats['matched']} matched "
             f"on Wikidata, {stats['withImage']} with an image, {stats['accepted']} accepted "
-            f"(licences: {_counts(licences) or 'none'}), {stats['rejected']} rejected"
+            f"(licences: {_counts(licences) or 'none'}), {stats['wide']} of them wide, {stats['rejected']} rejected"
             + (f" ({_counts(rejected, examples)})" if rejected else ""))
     if stats["unavailable"]:
         line += f", {stats['unavailable']} without Commons metadata"

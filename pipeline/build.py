@@ -330,28 +330,29 @@ def build_dataset(out_dir: Path, *, formats=tuple(FORMATS), genders=tuple(GENDER
             if count % 1000 == 0:
                 log.info("  %s: %d matches", fmt, count)
 
+    # Before the photos: an infobox also names the picture it shows.
+    wikipedia, wikipedia_source = NOTHING, []
+    if records:
+        wikipedia = records_for_build(builder.last_played(), register, teams=builder.sides())
+        wikipedia_source = [{
+            "id": "wikipedia", "used": bool(wikipedia.records),
+            "note": f"Career records of {len(wikipedia.records)} players and biodata of "
+                    f"{len(wikipedia.bios)} players and {len(wikipedia.teams)} teams from their English "
+                    "Wikipedia infoboxes (CC BY-SA 4.0), found through Wikidata's ESPNcricinfo player id "
+                    "(P2697) and compared with the ball-by-ball figures; shown only where they "
+                    "cover more matches and contradict nothing"}]
+
     photo_map: dict[str, dict] = {}
     photo_sources: list[dict] = []
     if photos:
         from .photos import photos_for_build
-        photo_map, _photo_stats = photos_for_build(builder.person_ids(), register)
+        photo_map, _photo_stats = photos_for_build(builder.person_ids(), register, portraits=wikipedia.images)
         photo_sources = [{
             "id": "wikimedia", "used": bool(photo_map),
             "note": f"Photos of {len(photo_map)} players from Wikimedia Commons, found through "
                     "Wikidata's ESPNcricinfo player id (P2697) and Cricsheet's people register; "
                     "only CC0, public domain, CC BY, CC BY-SA and GODL-India images, each credited with its "
                     "author and licence"}]
-
-    wikipedia = NOTHING
-    if records:
-        wikipedia = records_for_build(builder.last_played(), register, teams=builder.sides())
-        photo_sources.append({
-            "id": "wikipedia", "used": bool(wikipedia.records),
-            "note": f"Career records of {len(wikipedia.records)} players and biodata of "
-                    f"{len(wikipedia.bios)} players and {len(wikipedia.teams)} teams from their English "
-                    "Wikipedia infoboxes (CC BY-SA 4.0), found through Wikidata's ESPNcricinfo player id "
-                    "(P2697) and compared with the ball-by-ball figures; shown only where they "
-                    "cover more matches and contradict nothing"})
 
     provenance = {
         "sources": [
@@ -364,6 +365,7 @@ def build_dataset(out_dir: Path, *, formats=tuple(FORMATS), genders=tuple(GENDER
                      + ", or by name only where the name is unique, on one row, "
                        "and the row's country is a team the player played for"},
             *photo_sources,
+            *wikipedia_source,
             *(extra_sources or []),
         ],
         "enrichment": stats,

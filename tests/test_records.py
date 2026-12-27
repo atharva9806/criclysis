@@ -117,6 +117,19 @@ class ReadInfobox(unittest.TestCase):
         self.assertIsNone(records.parse_article("{{Infobox cricketer\n| matches1 = 1"))
         self.assertIsNone(records.parse_article("{{Infobox cricketer season\n| matches1 = 1}}"))
 
+    def test_the_picture_of_the_infobox(self):
+        for value, want in {
+            "Joe Root 2023.jpg": "Joe Root 2023.jpg",
+            "File:Joe Root 2023.JPG": "Joe Root 2023.JPG",
+            "[[File:Joe Root (cropped).jpeg|thumb|Root in 2023]]": "Joe Root (cropped).jpeg",
+            "Joe_Root.png <!-- keep -->": "Joe_Root.png",
+            "{{CSS image crop|Image = Crowd.jpg|bSize = 500}}": None,  # part of a bigger picture
+            "": None, "none": None, "Joe Root.svg": None,
+        }.items():
+            self.assertEqual(records.image_file(value), want, value)
+        self.assertIsNone(records.parse_article(ARTICLE)["image"])
+        self.assertEqual(records.parse_article(ARTICLE.replace("A Batter at the {{nowrap|nets}}.jpg", "Batter.jpg"))["image"], "Batter.jpg")
+
     def test_the_same_format_twice_is_skipped(self):
         parsed = records.parse_article(ARTICLE.replace("[[First-class cricket|FC]]", "Test"))
         self.assertEqual(sorted(parsed["formats"]), ["t20i"])

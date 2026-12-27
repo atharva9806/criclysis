@@ -28,6 +28,7 @@ export function photoColumns(photo) {
     photo_author: photo.author || "Unknown author",
     photo_license: photo.license,
     photo_license_url: photo.licenseUrl || null,
+    ...(photo.ratio ? { photo_ratio: photo.ratio } : {}),
   };
 }
 

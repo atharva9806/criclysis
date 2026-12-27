@@ -22,7 +22,7 @@ export type MatchBar = {
 export function niceTop(n: number): number {
   if (n <= 5) return Math.max(1, Math.ceil(n));
   const unit = 10 ** Math.floor(Math.log10(n));
-  return [1, 2, 2.5, 5, 10].map((k) => k * unit).find((v) => v >= n && Number.isInteger(v)) ?? 10 * unit;
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((k) => k * unit).find((v) => v >= n && Number.isInteger(v)) ?? 10 * unit;
 }
 
 /**

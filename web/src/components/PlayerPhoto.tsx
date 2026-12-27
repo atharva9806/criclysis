@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
 import type { PlayerPhoto as Photo } from "@/lib/contract/pipeline";
-import { smallPhoto } from "@/lib/photo";
+import { isWide, smallPhoto } from "@/lib/photo";
 import { PhotoImage } from "./PhotoImage";
 
 export type PlayerPhotoSize = "xs" | "sm" | "md" | "lg" | "xl" | "fill";
 
-/** Width per size; the height follows from the fixed 4:5 portrait ratio. */
+/** Width per size; the height follows from the fixed 4:5 portrait ratio, or from the photo itself when it is wide and has room. */
 const WIDTH: Record<PlayerPhotoSize, string> = {
   xs: "w-10",
   sm: "w-12",
@@ -118,11 +118,15 @@ export function PlayerPhoto({
     </div>
   );
   if (!photo) return initialsBox(`${WIDTH[size]} shrink-0 ${className}`);
+  // A wide photo is never cropped: the middle of an action shot can be the crowd instead of the player.
+  const wide = isWide(photo.ratio);
+  const whole = wide && size === "xl" && credit === "full";
   const img = (
     <PhotoImage
       src={small ? smallPhoto(photo.thumbUrl) : photo.thumbUrl}
       alt={name}
-      className={`${frame} block w-full object-cover object-top`}
+      ratio={whole ? photo.ratio! : undefined}
+      className={`${whole ? frame.replace("aspect-[4/5] ", "") : frame} block w-full ${wide && !whole ? "object-contain" : "object-cover object-top"}`}
       fallback={initialsBox("w-full")}
     />
   );
@@ -156,7 +160,7 @@ export function PlayerPhoto({
 
   const linkCls = tone === "inherit" ? "font-normal underline underline-offset-2" : "link font-normal";
   return (
-    <figure className={`${WIDTH[size]} shrink-0 ${className}`}>
+    <figure className={`${whole ? "w-40 sm:w-64 lg:w-80" : WIDTH[size]} shrink-0 ${className}`}>
       {img}
       <figcaption className={`mt-1.5 break-words text-[0.6875rem] leading-snug ${tone === "inherit" ? "" : "text-muted"}`}>
         Photo:{" "}

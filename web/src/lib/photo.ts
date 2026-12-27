@@ -10,6 +10,10 @@ export const SMALL = 120;
 
 export const isCommons = (url: string): boolean => HOST.test(url);
 
+/** Wider than this, an upright frame would cut away much of the photo, and the player may not be in the middle. */
+export const WIDE = 1.15;
+export const isWide = (ratio: number | null | undefined): boolean => (ratio ?? 0) > WIDE;
+
 /** A short fingerprint of the file, so a new photo gets a new address and an old copy is never shown for it. */
 function version(url: string): string {
   let h = 5381;

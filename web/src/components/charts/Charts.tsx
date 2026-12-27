@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ordinal } from "../numbers";
 
 /**
@@ -134,44 +134,6 @@ export function YearBars({ data, unit, color = CHART.series[0] }: { data: { year
           separator=""
         />
         <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={!still} />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-}
-
-export type InningsBar = { key: string; value: number; notOut: boolean; label: string };
-
-/**
- * One bar per recent innings, oldest on the left: runs (or wickets). Not-out
- * innings are drawn hollow, so the difference never rests on colour alone;
- * the tooltip and the table below the chart carry every figure.
- */
-/** `average` draws a dashed reference line; the caller names it in a key, since a label on the line can collide with a bar. */
-export function InningsBars({ data, unit, color = CHART.series[0], average }: { data: InningsBar[]; unit: string; color?: string; average?: number | null }) {
-  const still = useReducedMotion();
-  return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} margin={{ left: -12, right: 8, top: 12, bottom: 0 }} accessibilityLayer={false}>
-        <CartesianGrid stroke={CHART.grid} vertical={false} />
-        <XAxis dataKey="key" tick={false} axisLine={{ stroke: CHART.grid }} tickLine={false} height={8} />
-        <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={44} />
-        {average != null ? (
-          <ReferenceLine y={average} stroke={CHART.fg} strokeOpacity={0.55} strokeDasharray="5 4" />
-        ) : null}
-        <Tooltip
-          cursor={{ fill: "var(--surface-2)" }}
-          labelFormatter={() => ""}
-          formatter={(v, _n, item) => {
-            const p = item?.payload as InningsBar | undefined;
-            return [`${v}${p?.notOut ? "*" : ""} ${unit} · ${p?.label ?? ""}`, ""];
-          }}
-          separator=""
-        />
-        <Bar dataKey="value" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={!still}>
-          {data.map((d) => (
-            <Cell key={d.key} fill={color} fillOpacity={d.notOut ? 0.18 : 1} stroke={color} strokeWidth={d.notOut ? 1.5 : 0} />
-          ))}
-        </Bar>
       </BarChart>
     </ResponsiveContainer>
   );

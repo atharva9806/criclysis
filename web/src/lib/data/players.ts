@@ -38,6 +38,7 @@ type PhotoColumns = {
   photoAuthor: string | null;
   photoLicense: string | null;
   photoLicenseUrl: string | null;
+  photoRatio: number | null;
 };
 
 /** The photo_* columns as a PlayerPhoto, or null unless the image, its page and the credit are all there. */
@@ -50,6 +51,7 @@ export function toPlayerPhoto(p: PhotoColumns): PlayerPhoto | null {
     author: p.photoAuthor || "Unknown author",
     license: p.photoLicense,
     licenseUrl: p.photoLicenseUrl,
+    ratio: p.photoRatio,
   };
 }
 
@@ -383,7 +385,7 @@ export function searchSteps(q: string): SQL[] {
 async function loadPlayerSearch(q: string, limit = 8): Promise<{ hits: PlayerHit[]; loose: boolean }> {
   for (const [step, where] of searchSteps(q).entries()) {
     const res = await db.execute<Record<string, unknown>>(sql`
-      SELECT p.slug, p.name, p.gender, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url
+      SELECT p.slug, p.name, p.gender, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio
       FROM players p WHERE ${where}
       ORDER BY (lower(p.name) = lower(${q.trim()})) DESC, p.sample_balls DESC, p.id ASC LIMIT ${Math.min(Math.max(limit, 1), 20)}`);
     if (!res.rows.length) continue;
@@ -410,6 +412,7 @@ const photoOf = (r: Record<string, unknown>) =>
     photoAuthor: r.photo_author as string | null,
     photoLicense: r.photo_license as string | null,
     photoLicenseUrl: r.photo_license_url as string | null,
+    photoRatio: r.photo_ratio as number | null,
   });
 
 // ---------------------------------------------------------------- listing
@@ -552,7 +555,7 @@ async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<Li
     db.execute<Record<string, unknown>>(sql`
       ${filtered}
       SELECT p.slug, p.name, p.gender, p.country, p.teams, p.role, p.last_played,
-        p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, r.* ${from}
+        p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio, r.* ${from}
       ORDER BY ${order[sort]}, p.name ASC, p.id ASC
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`),
     db.execute<{ total: number }>(sql`${filtered} SELECT count(*)::int AS total ${from}`),
@@ -598,7 +601,7 @@ async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit:
   const bat = metric === "runs";
   const col = bat ? sql`c.runs` : sql`c.wickets`;
   const res = await db.execute<Record<string, unknown>>(sql`
-    SELECT p.id, p.slug, p.name, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url,
+    SELECT p.id, p.slug, p.name, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio,
       ${col} AS value, c.matches, c.full_record,
       ${bat ? sql`c.bat_innings` : sql`c.bowl_innings`} AS innings, ${bat ? sql`c.balls` : sql`c.bowl_balls`} AS balls
     FROM (${fullCareers([fk])}) c JOIN players p ON p.id = c.player_id

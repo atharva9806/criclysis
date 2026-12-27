@@ -78,6 +78,8 @@ export const players = pgTable(
     photoAuthor: text("photo_author"),
     photoLicense: text("photo_license"),
     photoLicenseUrl: text("photo_license_url"),
+    /** Width over height; null when Commons did not say. */
+    photoRatio: real("photo_ratio"),
     // Optional career record from Wikipedia (§1.4 CareerRecord); null when there is none.
     record: jsonb("record").$type<CareerRecord>(),
     // Optional biodata from the same article (§1.4 PlayerBio); null when there is none.

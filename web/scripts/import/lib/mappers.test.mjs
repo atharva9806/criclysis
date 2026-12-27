@@ -102,6 +102,8 @@ describe("mapPlayer", () => {
     expect(withPhoto(photo)).toMatchObject(expected);
     expect(withPhoto(photo, "index")).toMatchObject(expected);
     expect(withPhoto({ ...photo, license: "Public domain", licenseUrl: null }).photo_license_url).toBeNull();
+    expect(withPhoto({ ...photo, ratio: 1.43 }).photo_ratio).toBe(1.43);
+    expect("photo_ratio" in withPhoto(photo)).toBe(false);
   });
 
   it("stores the career record as it is, and leaves the hash alone without one", () => {

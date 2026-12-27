@@ -7,7 +7,7 @@ export const TABLES = {
     cols: [
       "source_id", "slug", "name", "scorecard_name", "full_name", "gender", "country", "teams", "team_ids", "role", "batting_hand",
       "bowling_type", "cricinfo_id", "born", "debut", "last_played", "sample_balls", "photo_thumb_url",
-      "photo_page_url", "photo_author", "photo_license", "photo_license_url", "record", "bio", "content_hash",
+      "photo_page_url", "photo_author", "photo_license", "photo_license_url", "photo_ratio", "record", "bio", "content_hash",
     ],
     json: ["record", "bio"],
     key: ["source_id"],

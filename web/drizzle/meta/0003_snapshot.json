@@ -1,5 +1,5 @@
 {
-  "id": "c444b0ee-740e-4656-8c1d-7ff1ad135916",
+  "id": "7dff40cb-4e0f-466f-a416-ea6450c3bb50",
   "prevId": "891fb590-190e-4df8-9e22-a973accba515",
   "version": "7",
   "dialect": "postgresql",
@@ -1254,6 +1254,12 @@
         "photo_license_url": {
           "name": "photo_license_url",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "photo_ratio": {
+          "name": "photo_ratio",
+          "type": "real",
           "primaryKey": false,
           "notNull": false
         },

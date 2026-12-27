@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type CSSProperties } from "react";
-import { formatKey, type Fmt, type PhaseRow, type Record5 } from "@/lib/contract/pipeline";
-import { getDatasetMeta, getTeam } from "@/lib/data";
+import { formatKey, type Fmt, type Gender, type PhaseRow, type Record5 } from "@/lib/contract/pipeline";
+import { getDatasetMeta, getTeam, getTeamAbout } from "@/lib/data";
 import { FMTS, findTeam, pickFormat } from "../lookup";
 import { DASH, date, decided, formatKeyLabel, int, num, pct, plural, record, tossWinPcts, winPct } from "@/lib/format";
 import { phaseRates } from "@/lib/metrics";
@@ -17,6 +17,7 @@ import { SectionSkeleton, TableSkeleton } from "@/components/Loading";
 import { Flag } from "@/components/broadcast/Flag";
 import { FormGuide } from "@/components/broadcast/FormGuide";
 import { TeamBand } from "@/components/broadcast/TeamBand";
+import { AboutTeam } from "@/components/team/AboutTeam";
 import { EmptyState, Stat, StatGrid } from "@/components/ui";
 
 type Props = { params: Promise<{ teamId: string }>; searchParams: Promise<SearchParams> };
@@ -397,6 +398,15 @@ async function TeamBody({ teamId, fmt, label }: { teamId: string; fmt: Fmt; labe
   );
 }
 
+async function About({ teamId, name, gender, since }: { teamId: string; name: string; gender: Gender; since: string | null }) {
+  const about = await getTeamAbout(teamId);
+  return about ? (
+    <div className="mb-14">
+      <AboutTeam about={about} name={name} gender={gender} since={since} />
+    </div>
+  ) : null;
+}
+
 export default async function TeamPage({ params, searchParams }: Props) {
   const [{ teamId }, sp] = await Promise.all([params, searchParams]);
   // Existence first, before any Suspense boundary streams, so an unknown team is a real 404.
@@ -458,6 +468,9 @@ export default async function TeamPage({ params, searchParams }: Props) {
             </StatGrid>
           </section>
         ) : null}
+        <Suspense fallback={<SectionSkeleton label={`Loading what ${team.label} has won`} height="h-72" />}>
+          <About teamId={teamId} name={team.name} gender={team.gender} since={team.firstMatch} />
+        </Suspense>
         {fmt ? (
           <Suspense
             key={fmt}

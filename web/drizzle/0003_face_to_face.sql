@@ -8,6 +8,7 @@ CREATE TABLE "duels" (
 );
 --> statement-breakpoint
 ALTER TABLE "players" ADD COLUMN "scorecard_name" text;--> statement-breakpoint
+ALTER TABLE "players" ADD COLUMN "photo_ratio" real;--> statement-breakpoint
 ALTER TABLE "players" ADD COLUMN "bio" jsonb;--> statement-breakpoint
 ALTER TABLE "teams" ADD COLUMN "bio" jsonb;--> statement-breakpoint
 ALTER TABLE "duels" ADD CONSTRAINT "duels_player_id_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."players"("id") ON DELETE cascade ON UPDATE no action;

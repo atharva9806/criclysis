@@ -58,7 +58,7 @@ export function PlayerBioSection({
           </Panel>
         ) : null}
         {career.length ? (
-          <Panel title="International career">
+          <Panel title="Debuts and latest matches">
             <FactList facts={career} />
           </Panel>
         ) : null}
@@ -91,7 +91,7 @@ export function PlayerBioSection({
         ) : null}
         {clubs.length ? (
           <Panel title="Domestic and league teams">
-            <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+            <ul className={`grid gap-x-6 gap-y-1.5 text-sm ${clubs.length > 5 ? "sm:grid-cols-2" : ""}`}>
               {clubs.map((c, i) => (
                 <li key={`${c.name}-${i}`} className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5">
                   <span className="font-medium">{c.name}</span>

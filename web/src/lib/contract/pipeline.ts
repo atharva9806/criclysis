@@ -279,6 +279,8 @@ export type PlayerPhoto = {
   license: string;
   /** null when Commons gives no licence page (public domain, usually). */
   licenseUrl: string | null;
+  /** Width over height of the image; missing when Commons did not say. */
+  ratio?: number | null;
 };
 
 /**

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
-import type { CareerRow, DismissalRow, InningsRow, SplitRow, TraitRow } from "@/lib/contract/db";
+import type { CareerRow, DismissalRow, InningsRow, PlayerHeader, SplitRow, TraitRow } from "@/lib/contract/db";
 import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
-import { getDatasetMeta, getPlayerHeader, getPlayerProfile } from "@/lib/data";
+import { getDatasetMeta, getLatestMatches, getPlayerBreakdown, getPlayerHeader, getPlayerProfile, getRivals } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
 import { leadDiscipline, withFullRecord, type Discipline, type FullCareerRow } from "@/lib/career";
 import { DASH, FORMAT_LABEL, capitalise, date, dismissalLabel, formatKeyLabel, genderWord, int, num, plural, splitLabel, type LabelContext } from "@/lib/format";
@@ -13,14 +13,20 @@ import { shortName } from "@/lib/names";
 import { fmtParam, qs, type SearchParams } from "@/lib/params";
 import { teamMark } from "@/lib/teams/flags";
 import { teamVars } from "@/lib/teams/colors";
-import { axisTerm, dimensionTerm, metricTerm } from "@/lib/terms";
+import { playerStyles } from "@/lib/styles";
+import { dimensionTerm, metricTerm } from "@/lib/terms";
 import { DataCredit } from "@/components/DataCredit";
 import { OverallCareer } from "@/components/career/OverallCareer";
 import { ColHead, FormatTabs, Muted, Section, SplitTable, TableWrap, genderHref } from "@/components/data";
-import { ChartFrame, InningsBars, PercentileRadar, YearBars } from "@/components/charts/Charts";
+import { ChartFrame, YearBars } from "@/components/charts/Charts";
+import { MatchBars } from "@/components/charts/MatchBars";
 import { ordinal } from "@/components/numbers";
 import { SectionSkeleton, TableSkeleton } from "@/components/Loading";
+import { PlayerBioSection } from "@/components/PlayerBioSection";
 import { PlayerPhoto } from "@/components/PlayerPhoto";
+import { LatestMatches } from "@/components/player/LatestMatches";
+import { PercentileCard, PercentileTable, byDiscipline } from "@/components/player/Percentiles";
+import { RivalTable, RivalsSection } from "@/components/player/Rivals";
 import { Flag } from "@/components/broadcast/Flag";
 import { TeamBand } from "@/components/broadcast/TeamBand";
 import { Badge, SectionHeader, SegmentedLinks, Stat, StatGrid } from "@/components/ui";
@@ -211,10 +217,31 @@ function Part({ id, eyebrow, title, children }: { id: string; eyebrow: string; t
   );
 }
 
-const shortDate = (d: string) => date(d);
+const matchHref = (id: string) => `/matches/${id}`;
+
+/** The way from an innings to its match, in words. */
+function ScorecardLink({ i }: { i: InningsRow }) {
+  return (
+    <Link href={matchHref(i.matchId)} prefetch={false} className="link whitespace-nowrap">
+      Scorecard<span className="sr-only">, v {i.opponent}, {date(i.playedOn)}</span>
+    </Link>
+  );
+}
+
+/** What does not depend on a format: the latest matches, who the player is, and the opponents met most. */
+async function Story({ player, side, lead }: { player: PlayerHeader; side: string | null; lead: Discipline | null }) {
+  const [latest, breakdown, rivals, meta] = await Promise.all([getLatestMatches(player.slug, 6), getPlayerBreakdown(player.slug), getRivals(player.slug), getDatasetMeta()]);
+  return (
+    <div className="mb-14">
+      <LatestMatches rows={latest} gender={player.gender} side={side} />
+      <PlayerBioSection player={player} styles={playerStyles(player, meta?.bowlingTypes ?? {})} playerOfMatch={breakdown?.playerOfMatch ?? {}} today={new Date().toISOString().slice(0, 10)} />
+      {rivals ? <RivalsSection slug={player.slug} who={shortName(player.scorecardName)} rivals={rivals} lead={lead} /> : null}
+    </div>
+  );
+}
 
 async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fmt; gender: Gender; teamCode: string }) {
-  const [p, meta] = await Promise.all([getPlayerProfile(slug, fmt), getDatasetMeta()]);
+  const [p, meta, rivals] = await Promise.all([getPlayerProfile(slug, fmt), getDatasetMeta(), getRivals(slug, fmt)]);
   const fk = p?.formatKey;
   if (!p || !fk) return <Muted>No format has enough data for analysis.</Muted>;
   const ctx: LabelContext = { bowlingTypes: meta?.bowlingTypes ?? {}, phases: meta?.phases[fmt] ?? [] };
@@ -241,10 +268,21 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
   const recent: InningsRow[] = [...(batLead ? p.recentBatting : p.recentBowling)].reverse();
   const formData = recent.map((i, k) => ({
     key: `${i.matchId}-${i.inningsNo ?? k}-${k}`,
+    href: matchHref(i.matchId),
     value: (batLead ? i.runs : i.wickets) ?? 0,
-    notOut: batLead ? i.out === false : false,
-    label: `v ${i.opponent}, ${shortDate(i.playedOn)}${batLead ? ` (${int(i.ballsFaced)} balls)` : ` (${int(i.wickets)}/${int(i.runsConceded)} in ${overs(i.ballsBowled)} overs)`}`,
+    text: batLead ? `${int(i.runs)}${i.out === false ? "*" : ""}` : int(i.wickets),
+    hollow: batLead && i.out === false,
+    label: batLead
+      ? `${int(i.runs)}${i.out === false ? "*" : ""} off ${int(i.ballsFaced)} balls v ${i.opponent}, ${date(i.playedOn)}`
+      : `${int(i.wickets)}/${int(i.runsConceded)} in ${overs(i.ballsBowled)} overs v ${i.opponent}, ${date(i.playedOn)}`,
   }));
+  const percentiles = byDiscipline(p.profile, batLead ? "batting" : "bowling");
+  const recentTable = (id: string, title: string, first: boolean, children: ReactNode) => (
+    <div id={id} tabIndex={-1} className={first ? "" : "mt-6"}>
+      <h3 className="mb-3 font-display text-lg font-bold uppercase tracking-[0.03em]">{title}</h3>
+      <TableWrap caption={`Recent ${FORMAT_LABEL[fmt]} innings: ${title.toLowerCase()}`}>{children}</TableWrap>
+    </div>
+  );
   const lastBowl = p.form.bowling;
   const bowlForm = lastBowl && bowlRates({ balls: lastBowl.balls, runs: lastBowl.runsConceded, wickets: lastBowl.wickets, dots: 0, fours: 0, sixes: 0 });
   const formTable = batLead ? "recent-batting" : "recent-bowling";
@@ -268,7 +306,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
           </div>
         </Section>
 
-        <Section id="form" title="Form" sub={`The last ${plural(recent.length, "innings", "innings")} in this format, oldest on the left, next to the career figures for this format.`}>
+        <Section id="form" title={`${FORMAT_LABEL[fmt]} form`} sub={`The last ${plural(recent.length, "innings", "innings")} in ${FORMAT_LABEL[fmt]}s, oldest on the left, next to the ${FORMAT_LABEL[fmt]} career figures.`}>
           {p.form.batting || p.form.bowling ? (
             <dl className={`tiles mb-4 grid grid-cols-1 gap-3 ${p.form.batting && p.form.bowling ? "sm:grid-cols-2" : ""}`} style={{ "--tile-accent": TEAM_LINE } as CSSProperties}>
               {p.form.batting ? (
@@ -288,7 +326,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                 <Stat
                   label={`Last ${p.form.bowling.innings} innings bowling`}
                   value={int(p.form.bowling.wickets)}
-                  unit={`wickets for ${int(p.form.bowling.runsConceded)} runs`}
+                  unit={`${p.form.bowling.wickets === 1 ? "wicket" : "wickets"} for ${int(p.form.bowling.runsConceded)} runs`}
                   sample={`Bowling average ${num(bowlForm?.average)} (career ${num(career?.bowlAvg)}) · economy rate ${num(bowlForm?.economy)} (career ${num(career?.bowlEcon)}) · ${oversNotation(p.form.bowling.balls)} overs · ${date(p.form.bowling.from)} to ${date(p.form.bowling.to)}`}
                 />
               ) : null}
@@ -297,7 +335,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
           {formData.length ? (
             <div className="card p-4 sm:p-5">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">{batLead ? "Runs per innings" : "Wickets per innings"}</h3>
+                <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">{FORMAT_LABEL[fmt]} {batLead ? "runs per innings" : "wickets per innings"}</h3>
                 {batLead ? (
                   <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
                     <span className="inline-flex items-center gap-2">
@@ -313,37 +351,28 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                   </p>
                 ) : null}
               </div>
-              <ChartFrame
-                label={`Bar chart of ${primary} in each of the last ${formData.length} innings, oldest first: ${formData.map((d) => `${d.value}${d.notOut ? "*" : ""}`).join(", ")}.`}
-                tableId={formTable}
-                className="h-56"
-              >
-                <InningsBars data={formData} unit={primary} color={TEAM_LINE} average={batLead ? (career?.batAvg ?? null) : null} />
-              </ChartFrame>
+              <MatchBars data={formData} color={TEAM_LINE} average={batLead ? (career?.batAvg ?? null) : null} />
+              <p className="mt-3 text-sm">
+                <a href={`#${formTable}`} className="link">
+                  See these innings as a table
+                </a>
+              </p>
             </div>
           ) : (
             <Muted>No recent innings in this format.</Muted>
           )}
         </Section>
 
-        <Section id="profile" title="Percentile profile and career by year" sub="Where each measure ranks among comparable players: 50 is the cohort median, and higher is always better, including for measures where a low figure is good (economy rate, bowling average). Next to it, the career in this format year by year.">
+        <Section id="profile" title={`${FORMAT_LABEL[fmt]} percentiles and career by year`} sub="Where each measure ranks among comparable players: 50 is the cohort median, and higher is always better, including for measures where a low figure is good (economy rate, bowling average).">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="card p-4">
-              <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">Percentiles</h3>
-              {p.profile.length ? (
-                <ChartFrame
-                  label={`Radar chart of ${p.player.name}'s percentiles: ${p.profile.map((a) => `${axisTerm(a).term} ${ordinal(a.percentile)}`).join(", ")}.`}
-                  tableId="profile-table"
-                  className="h-72 sm:h-80"
-                >
-                  <PercentileRadar data={p.profile.map((a) => ({ label: axisTerm(a).term, percentile: a.percentile }))} colors={[TEAM_LINE]} />
-                </ChartFrame>
-              ) : (
-                <p className="mt-3 text-sm text-muted">Not enough balls in this format to place the player in a cohort.</p>
-              )}
-            </div>
-            <div className="card p-4">
-              <h3 className="font-display text-lg font-bold uppercase tracking-[0.03em]">{FORMAT_LABEL[fmt]} {primary} by year</h3>
+            {percentiles.map((g) => (
+              <PercentileCard key={g.d} d={g.d} axes={g.axes} name={p.player.name} color={TEAM_LINE} />
+            ))}
+            {percentiles.length ? null : <Muted>Not enough balls in this format to rank the player among comparable players.</Muted>}
+            <div className={`card p-4 sm:p-5 ${percentiles.length === 2 ? "lg:col-span-2" : ""}`}>
+              <h3 className="sub-title">
+                {FORMAT_LABEL[fmt]} {primary} by year
+              </h3>
               {p.yearly.length ? (
                 <ChartFrame label={`Bar chart of ${primary} per year: ${yearData.map((y) => `${y.year} ${y.value}`).join(", ")}.`} tableId="year-table" className="h-72 sm:h-80">
                   <YearBars data={yearData} unit={primary} color={TEAM_LINE} />
@@ -367,43 +396,23 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
       </Part>
 
       <Part id="numbers" eyebrow="Every figure behind the charts" title="The numbers">
-        {p.profile.length ? (
-          <Section id="profile-numbers" title="Percentile profile">
-            <div id="profile-table" tabIndex={-1}>
-              <TableWrap caption="Percentile profile">
-                <thead>
-                  <tr>
-                    <th scope="col">Measure</th>
-                    <th scope="col" className="num">Value</th>
-                    <th scope="col" className="num">Percentile</th>
-                    <th scope="col" className="num">Balls</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {p.profile.map((a) => (
-                    <tr key={a.axis}>
-                      <th scope="row" className="!font-normal">
-                        <span className="font-medium">{axisTerm(a).term}</span> <span className="text-xs text-muted">{axisTerm(a).help}</span>
-                      </th>
-                      <td className="num">{num(a.value)}</td>
-                      <td className="num font-semibold">{num(a.percentile, 0)}</td>
-                      <td className="num">{int(a.balls)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </TableWrap>
+        {percentiles.length ? (
+          <Section id="profile-numbers" title={`${FORMAT_LABEL[fmt]} percentiles`}>
+            <div className="space-y-6">
+              {percentiles.map((g) => (
+                <PercentileTable key={g.d} d={g.d} axes={g.axes} format={FORMAT_LABEL[fmt]} />
+              ))}
             </div>
           </Section>
         ) : null}
 
-        <Section id="recent" title="Recent innings">
+        <Section id="recent" title={`Recent ${FORMAT_LABEL[fmt]} innings`} sub="The date and the last column open the match.">
           {p.recentBatting.length ? (
-            <div id="recent-batting" tabIndex={-1}>
-              <h3 className="mb-3 font-display text-lg font-bold uppercase tracking-[0.03em]">Batting</h3>
-              <TableWrap caption="Recent batting innings">
+            recentTable("recent-batting", "Batting", true, <>
                 <thead>
                   <tr>
                     <th scope="col">Date</th>
+                    <th scope="col">Format</th>
                     <th scope="col">Opposition</th>
                     <th scope="col" className="num">Runs</th>
                     <ColHead abbr="BF" term="Balls faced" />
@@ -412,6 +421,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                     <ColHead abbr="6s" term="Sixes" />
                     <ColHead abbr="Pos" term="Batting position" />
                     <th scope="col">Dismissal</th>
+                    <th scope="col">Match</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -422,6 +432,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                           {date(i.playedOn)}
                         </Link>
                       </th>
+                      <td>{FORMAT_LABEL[fmt]}</td>
                       <td>
                         <span className="inline-flex items-center gap-2">
                           <Flag mark={teamMark(i.opponent)} size="xs" />
@@ -439,25 +450,27 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                       <td className="num">{int(i.sixes)}</td>
                       <td className="num">{int(i.position)}</td>
                       <td className="whitespace-nowrap">{i.out ? (i.dismissal ?? DASH) : "not out"}</td>
+                      <td>
+                        <ScorecardLink i={i} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
-              </TableWrap>
-            </div>
+              </>)
           ) : null}
           {p.recentBowling.length ? (
-            <div id="recent-bowling" tabIndex={-1} className={p.recentBatting.length ? "mt-6" : ""}>
-              <h3 className="mb-3 font-display text-lg font-bold uppercase tracking-[0.03em]">Bowling</h3>
-              <TableWrap caption="Recent bowling innings">
+            recentTable("recent-bowling", "Bowling", !p.recentBatting.length, <>
                 <thead>
                   <tr>
                     <th scope="col">Date</th>
+                    <th scope="col">Format</th>
                     <th scope="col">Opposition</th>
                     <th scope="col" className="num">Overs</th>
                     <ColHead abbr="Mdns" term="Maidens" />
                     <ColHead abbr="Runs" term="Runs conceded" />
                     <ColHead abbr="Wkts" term="Wickets" />
                     <ColHead abbr="Econ" term="Economy rate" help="runs per over" />
+                    <th scope="col">Match</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -468,6 +481,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                           {date(i.playedOn)}
                         </Link>
                       </th>
+                      <td>{FORMAT_LABEL[fmt]}</td>
                       <td>
                         <span className="inline-flex items-center gap-2">
                           <Flag mark={teamMark(i.opponent)} size="xs" />
@@ -479,11 +493,13 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                       <td className="num">{int(i.runsConceded)}</td>
                       <td className="num font-semibold">{int(i.wickets)}</td>
                       <td className="num">{num(inningsEconomy(i))}</td>
+                      <td>
+                        <ScorecardLink i={i} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
-              </TableWrap>
-            </div>
+              </>)
           ) : null}
           {!p.recentBatting.length && !p.recentBowling.length ? <Muted>No recent innings in this format.</Muted> : null}
         </Section>
@@ -558,8 +574,12 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                 </details>
               </div>
             </Section>
-            <Section id="vs-bowlers" title="Head to head with bowlers" sub="The bowlers this batter has faced most.">
-              <SplitTable rows={bat("vsBowler")} label={lab} caption="Batting: head to head with bowlers" subjectHeader="Bowler" empty={batEmpty} />
+            <Section id="vs-bowlers" title="Head to head with bowlers" sub={`The bowlers ${who} has faced most in ${FORMAT_LABEL[fmt]}s. Tap a name to see every meeting.`}>
+              {rivals ? (
+                rivals.bowlers.length ? <RivalTable slug={slug} fmt={fmt} rows={rivals.bowlers} side="bowler" caption={`${FORMAT_LABEL[fmt]} batting: head to head with bowlers`} /> : <Muted>{batEmpty}</Muted>
+              ) : (
+                <SplitTable rows={bat("vsBowler")} label={lab} caption="Batting: head to head with bowlers" subjectHeader="Bowler" empty={batEmpty} />
+              )}
             </Section>
           </>
         ) : null}
@@ -575,8 +595,12 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
                 <SplitTable rows={bowl("country")} label={lab} caption="Bowling: host country" subjectHeader="Host country" empty={bowlEmpty} />
               </div>
             </Section>
-            <Section id="vs-batters" title="Head to head with batters">
-              <SplitTable rows={bowl("vsBatter")} label={lab} caption="Bowling: head to head with batters" subjectHeader="Batter" empty={bowlEmpty} />
+            <Section id="vs-batters" title="Head to head with batters" sub={`The batters ${who} has bowled to most in ${FORMAT_LABEL[fmt]}s. Tap a name to see every meeting.`}>
+              {rivals ? (
+                rivals.batters.length ? <RivalTable slug={slug} fmt={fmt} rows={rivals.batters} side="batter" caption={`${FORMAT_LABEL[fmt]} bowling: head to head with batters`} /> : <Muted>{bowlEmpty}</Muted>
+              ) : (
+                <SplitTable rows={bowl("vsBatter")} label={lab} caption="Bowling: head to head with batters" subjectHeader="Batter" empty={bowlEmpty} />
+              )}
             </Section>
           </>
         ) : null}
@@ -655,18 +679,21 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             </p>
           </div>
         </div>
-        {several ? (
+        {careers.length ? (
           <div className="rise rise-3 mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
             <span aria-hidden="true" className="font-display text-sm font-semibold uppercase tracking-[0.06em]">
               Jump to
             </span>
             <div className="theme-dark">
               <SegmentedLinks
-                label="Jump to a part of the career"
+                label="Jump to a part of the page"
                 scroll
                 items={[
                   { key: "overall", href: "#overall", label: "Overall", active: false },
-                  ...careers.map((c) => ({ key: c.format, href: `/players/${slug}${qs({ f: c.format })}#format`, label: FORMAT_LABEL[c.format], active: false })),
+                  { key: "latest", href: "#latest", label: "Latest", active: false },
+                  { key: "biodata", href: "#biodata", label: "Biodata", active: false },
+                  { key: "rivals", href: "#rivals", label: "Face to face", active: false },
+                  ...(several ? careers : []).map((c) => ({ key: c.format, href: `/players/${slug}${qs({ f: c.format })}#format`, label: FORMAT_LABEL[c.format], active: false })),
                 ]}
               />
             </div>
@@ -681,6 +708,9 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             <OverallCareer player={player} careers={careers} />
           </div>
         ) : null}
+        <Suspense fallback={<SectionSkeleton label={`Loading ${player.name}'s latest matches and biodata`} height="h-72" />}>
+          <Story player={player} side={side} lead={leadDiscipline(player.role, withFullRecord(careers, player.record, player.gender))} />
+        </Suspense>
 
         {/* With one format, the overall section already is that format's record. */}
         {several && career && fk && fmt ? (

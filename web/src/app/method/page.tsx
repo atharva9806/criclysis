@@ -601,8 +601,8 @@ export default async function MethodPage() {
             </li>
             <li>
               <strong>Clear gap, or may be luck.</strong> Something always comes first in a list, even by luck. A gap is called clear only when luck alone would put
-              one like it there less than 1 time in 10. When we dealt the same wickets out at random, about 6% of batters got a clear weakness against a type of
-              bowling; in the real records it is about 15%. Most steps are therefore marked “May be luck”.
+              one like it there less than 1 time in 10. We tested the rule on 258 records of 2,000 balls or more. With the same wickets dealt out at
+              random, about 6% of them showed a clear weakness against a type of bowling; as they really happened, about 15% did. Most steps are therefore marked “May be luck”.
             </li>
             <li>
               <strong>Similar batters</strong> are everyone with 300 balls or more in the format, in two groups: those who mostly bat in the top seven, and those below.

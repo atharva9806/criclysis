@@ -38,9 +38,9 @@ export function othersText(s: Pick<StepView, "id" | "others">): string | null {
 /** How much of the plan rests on gaps that luck would seldom open. */
 export function planNote(steps: readonly Pick<StepView, "clear">[], name: string): string {
   const clear = steps.filter((s) => s.clear).length;
-  if (!clear) return `What the record says about getting ${name} out. None of these gaps is wide enough to rule out luck, so read them as leads, not as proof.`;
-  if (clear === steps.length) return `What the record says about getting ${name} out. Every gap here is too wide to put down to luck.`;
-  return `What the record says about getting ${name} out. ${clear === 1 ? "The step marked “Clear gap” rests" : `The ${clear} steps marked “Clear gap” rest`} on a difference too wide to put down to luck; the others may be luck.`;
+  if (!clear) return `What the record says about getting ${name} out. Luck alone could have opened any of these gaps, so read them as leads, not as proof.`;
+  if (clear === steps.length) return `What the record says about getting ${name} out. Luck alone would seldom open gaps like these.`;
+  return `What the record says about getting ${name} out. ${clear === 1 ? "The step marked “Clear gap” rests" : `The ${clear} steps marked “Clear gap” rest`} on a gap that luck alone would seldom open; the others may be luck.`;
 }
 
 export function PlanSteps({ steps, name, inFormat }: { steps: StepView[]; name: string; inFormat: string }) {

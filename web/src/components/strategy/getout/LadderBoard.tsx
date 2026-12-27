@@ -27,7 +27,7 @@ function verdict(r: Row, l: LadderView, m: Metric, name: string): string {
     r.level === "even"
       ? `Close to ${possessive(name)} usual.`
       : r.clear
-        ? `${r.level === "hard" ? "Harder" : "Easier"} than usual for ${name}, and the gap is too wide to put down to luck${ranked > 1 ? `, even in a list of ${ranked}` : ""}.`
+        ? `${r.level === "hard" ? "Harder" : "Easier"} than usual for ${name}, and luck alone would seldom open such a gap${ranked > 1 ? `, even in a list of ${ranked}` : ""}.`
         : `${r.level === "hard" ? "Harder" : "Easier"} than usual for ${name} so far, but ${r.outs < 30 ? `with ${plural(r.outs, "dismissal")} ` : ""}a gap like this can be luck.`;
   if (!theirs) return own;
   const them = theirs === "even" ? "For similar batters it makes little difference." : `Similar batters find it ${theirs === "hard" ? "harder" : "easier"} than usual ${theirs === r.level ? "too" : "there"}.`;

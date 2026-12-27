@@ -112,9 +112,9 @@ describe("small rules", () => {
   });
 
   it("never lets a plan of lucky gaps sound certain", () => {
-    expect(planNote([{ clear: false }, { clear: false }], "Batter")).toMatch(/None of these gaps is wide enough to rule out luck/);
+    expect(planNote([{ clear: false }, { clear: false }], "Batter")).toMatch(/Luck alone could have opened any of these gaps/);
     expect(planNote([{ clear: true }, { clear: false }], "Batter")).toMatch(/The step marked/);
-    expect(planNote([{ clear: true }], "Batter")).toMatch(/Every gap here/);
+    expect(planNote([{ clear: true }], "Batter")).toMatch(/Luck alone would seldom open gaps like these/);
   });
 });
 

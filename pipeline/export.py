@@ -32,7 +32,7 @@ T = THRESHOLDS
 EXPORT_MIN_BALLS = T.min_balls_split
 EXPORT_MIN_BALLS_BOWL = T.min_balls_bowled_split
 #: The moments of an innings are kept whole, so they add up to every ball, but
-#: only for batters with enough of them to say when they get out.
+#: only for batters and bowlers with enough of them to say when a wicket falls.
 MOMENTS_MIN_BALLS = 300
 # Head-to-heads: the most-contested 40, each above the same gate.
 H2H_MAX = 40
@@ -202,6 +202,14 @@ def build_player_record(record, analysis: dict, agg, person) -> dict:
             "vsBatter": _top_h2h(record.vs_batter, person, EXPORT_MIN_BALLS_BOWL),
             "innings": [i.to_dict() for i in bowl_innings],
         }
+        if bowl.balls >= MOMENTS_MIN_BALLS:
+            payload["bowling"].update({
+                "byOverOfSpell": dict_of_splits(record.bowl_by_over_of_spell),
+                "byBatterIn": dict_of_splits(record.bowl_by_batter_in),
+                "byBallInOver": dict_of_splits(record.bowl_by_ball_in_over),
+                "byBallBefore": dict_of_splits(record.bowl_by_ball_before),
+                "wicketsHow": dict(sorted(record.wickets_how.items())),
+            })
 
     return payload
 

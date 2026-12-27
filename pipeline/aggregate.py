@@ -39,6 +39,16 @@ def balls_faced_band(faced: int) -> str:
     return f"{start}+"
 
 
+#: Overs bowled in a row from one end are 2 apart, and 3 when the bowler changes
+#: ends. After a longer gap the bowler was rested, so a new spell begins.
+SPELL_GAP = 3
+
+
+def spell_over_band(over: int) -> str:
+    """The over of a spell: "1", "2", "3", "4-5" or "6+"."""
+    return str(over) if over <= 3 else "4-5" if over <= 5 else "6+"
+
+
 def entry_phase(balls_faced: int) -> str:
     if balls_faced < NEW_BATTER_BALLS:
         return "new"
@@ -131,6 +141,7 @@ class Aggregator:
                                over_runs, over_balls)
         self._add_meetings(deliveries)
         self._add_moments(deliveries)
+        self._add_bowler_moments(deliveries)
 
         # --- close out innings -------------------------------------------
         maidens: dict[tuple[int, str], int] = defaultdict(int)
@@ -207,6 +218,45 @@ class Aggregator:
                 dots[key] = 0 if d.runs_batter else dots[key] + 1
                 before[key] = ("boundary" if d.is_boundary_four or d.is_boundary_six else
                                "run" if d.runs_batter else "dots" if dots[key] >= DOTS_IN_A_ROW else "dot")
+
+    def _add_bowler_moments(self, deliveries: list) -> None:
+        """When in the spell, in the over and in the batter's innings each ball
+        was bowled, and what the bowler's ball before brought. Every ball a
+        bowler is charged with falls in one part of each."""
+        legal: dict[tuple[int, int], int] = defaultdict(int)
+        faced: dict[tuple[int, str], int] = defaultdict(int)
+        spell: dict[tuple[int, str], tuple[int, int]] = {}   # the last over bowled, and its number in the spell
+        dots: dict[tuple[int, str], int] = defaultdict(int)
+        before: dict[tuple[int, str], str] = {}
+        for d in deliveries:
+            ball = min(legal[(d.innings, d.over)] + 1, 6)
+            legal[(d.innings, d.over)] += d.is_legal
+            batter_in = balls_faced_band(faced[(d.innings, d.batter_id)])
+            if d.is_batter_ball:
+                faced[(d.innings, d.batter_id)] += 1
+            if not d.bowler_id:
+                continue
+            key = (d.innings, d.bowler_id)
+            last, number = spell.get(key, (d.over, 1))
+            if d.over != last:
+                number = number + 1 if d.over - last <= SPELL_GAP else 1
+            spell[key] = (d.over, number)
+            wicket = d.credited_wicket
+            conceded = d.runs_batter + d.wides + d.noballs
+            dot = d.is_legal and d.runs_total == 0
+            boundary = d.is_boundary_four or d.is_boundary_six
+            args = (conceded, d.is_legal, wicket is not None, dot, d.is_boundary_four, d.is_boundary_six, d.wides, d.noballs)
+            bowler = self.player(d.bowler_id, d.bowler)
+            bowler.bowl_by_over_of_spell[spell_over_band(number)].add(*args)
+            bowler.bowl_by_batter_in[batter_in].add(*args)
+            bowler.bowl_by_ball_in_over[str(ball)].add(*args)
+            bowler.bowl_by_ball_before[before.get(key, "first")].add(*args)
+            hand = self.hands.get(wicket.player_out_id, "") if wicket is not None else ""
+            if hand:
+                bowler.wickets_how[f"{hand}|{wicket.kind}"] += 1
+            dots[key] = dots[key] + 1 if dot and wicket is None else 0
+            before[key] = ("wicket" if wicket is not None else "boundary" if boundary else
+                           "run" if not dot else "dots" if dots[key] >= DOTS_IN_A_ROW else "dot")
 
     # ------------------------------------------------------------------
     def _batting_innings(self, d, person_id: str, name: str, order, next_position,

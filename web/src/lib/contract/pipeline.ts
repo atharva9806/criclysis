@@ -265,6 +265,12 @@ export type FormatPayload = {
     byInningsNo: Rec<BowlSplit>;
     byYear: Rec<BowlSplit>;
     wicketKinds: Rec<number>;
+    /** When each ball was bowled; only for a bowler with 300 balls or more, and then every ball is in each. */
+    byOverOfSpell?: Rec<BowlSplit>; // "1", "2", "3", "4-5", "6+"
+    byBatterIn?: Rec<BowlSplit>; // how long the batter had been in: the bands of byBallsFaced
+    byBallInOver?: Rec<BowlSplit>; // "1" to "6"
+    byBallBefore?: Rec<BowlSplit>; // the bowler's ball before: "first" | "dot" | "dots" | "run" | "boundary" | "wicket"
+    wicketsHow?: Rec<number>; // "left|caught"
     vsBatter: Record<string, BowlSplit & { name?: string }>;
     innings: BowlingInnings[];
   };

@@ -440,6 +440,31 @@ export type GetOutRecord = {
   hunters: { slug: string; name: string; team: string | null; bowlingType: string | null; balls: number; runs: number; outs: number }[];
 };
 
+type SpellTally = { balls: number; runs: number; outs: number; dots: number; fours: number; sixes: number };
+/** One bowler's record in one format, for the plans against that bowler (lib/data/face.ts). `outs` are wickets, `runs` those conceded. */
+export type BowlingRecord = {
+  usual: SpellTally;
+  /** By split dimension and subject, as in SplitRow. */
+  parts: Record<string, Record<string, SpellTally>>;
+  how: Record<string, number>;
+  /** "left|caught": how the wickets of left- and right-handers came. */
+  handHow: Record<string, number>;
+  /** Whom `typical` adds up: pace bowlers or spinners. */
+  family: "pace" | "spin";
+  bowlingType: string | null;
+  typical: { splits: Record<string, Record<string, { balls: number; runs: number; outs: number }>>; how: Record<string, number> };
+};
+/** What the "face a bowler" plan is made from, in one format. */
+export type FaceRecord = {
+  player: PlayerHeader;
+  formatKey: FormatKey;
+  careers: CareerRow[];
+  career: CareerRow | null;
+  bowling: BowlingRecord | null;
+  /** The batters who did best against the bowler. */
+  masters: { slug: string; name: string; team: string | null; hand: string | null; balls: number; runs: number; outs: number }[];
+};
+
 export type PlayerDossier = {
   player: PlayerHeader;
   formatKey: FormatKey;

@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { dismissalCounts, players, splits } from "@/db/schema";
+import { careerStats, dismissalCounts, players, splits } from "@/db/schema";
 import type { GetOutRecord } from "@/lib/contract/db";
 import type { BowledTo, Fmt, FormatKey, PersonId } from "@/lib/contract/pipeline";
 import { hunters, sum, type Tally } from "@/lib/getout";
@@ -56,6 +56,35 @@ async function loadHunters(playerId: number, fk: FormatKey): Promise<GetOutRecor
   });
 }
 
+type Batting = NonNullable<GetOutRecord["batting"]>;
+
+/** What a plan against each of these batters is made from, in one format. Players who have not batted there are left out. */
+export async function battingOf(ids: readonly number[], fk: FormatKey): Promise<Map<number, Batting>> {
+  if (!ids.length) return new Map();
+  const mine = [...ids];
+  const [careers, rows, outs, typical] = await Promise.all([
+    db.select({ id: careerStats.playerId, balls: careerStats.balls, runs: careerStats.runs, outs: careerStats.outs }).from(careerStats).where(and(inArray(careerStats.playerId, mine), eq(careerStats.formatKey, fk))),
+    db.select().from(splits).where(and(inArray(splits.playerId, mine), eq(splits.formatKey, fk), eq(splits.discipline, "batting"), inArray(splits.dimension, [...DIMENSIONS, "position"]))),
+    db.select().from(dismissalCounts).where(and(inArray(dismissalCounts.playerId, mine), eq(dismissalCounts.formatKey, fk), eq(dismissalCounts.discipline, "batting"), inArray(dismissalCounts.kind, ["how", "familyHow"]))),
+    getTypical(fk),
+  ]);
+  const out = new Map<number, Batting>();
+  for (const career of careers) {
+    if (!career.balls) continue;
+    const parts: Record<string, Record<string, Tally>> = {};
+    for (const r of rows) if (r.playerId === career.id) (parts[r.dimension] ??= {})[r.subject] = { balls: r.balls, runs: r.runs, outs: r.outs ?? 0 };
+    const { position = {}, ...rest } = parts;
+    const all = sum(Object.values(position)).balls;
+    const above = sum(Object.entries(position).flatMap(([n, t]) => (Number(n) <= 7 ? [t] : []))).balls;
+    const group: Group = 2 * above >= all ? "top" : "lower";
+    const counts = (kind: string) => Object.fromEntries(outs.filter((o) => o.playerId === career.id && o.kind === kind).map((o) => [o.subject, o.count]));
+    // Dismissals while facing, when they are kept; else every dismissal, a run-out at the other end included.
+    const usual = rest.ballInOver ? sum(Object.values(rest.ballInOver)) : { balls: career.balls, runs: career.runs ?? 0, outs: career.outs ?? 0 };
+    out.set(career.id, { usual, parts: rest, how: counts("how"), familyHow: counts("familyHow"), group, typical: typical[group] });
+  }
+  return out;
+}
+
 /**
  * Everything the "get a player out" plan is made from, in one format: the one
  * asked for, or the player's main one. `batting` is null for a player with no
@@ -70,22 +99,8 @@ async function loadGetOut(slug: string, fmt?: Fmt): Promise<GetOutRecord | null>
   const record = { player: s.player, formatKey: fk, careers: s.careers, career };
   if (!career?.balls) return { ...record, batting: null, hunters: [] };
   const [p] = await db.select({ id: players.id }).from(players).where(eq(players.slug, slug)).limit(1);
-  const [rows, outs, position, typical, hunted] = await Promise.all([
-    db.select().from(splits).where(and(eq(splits.playerId, p.id), eq(splits.formatKey, fk), eq(splits.discipline, "batting"), inArray(splits.dimension, DIMENSIONS))),
-    db.select().from(dismissalCounts).where(and(eq(dismissalCounts.playerId, p.id), eq(dismissalCounts.formatKey, fk), inArray(dismissalCounts.kind, ["how", "familyHow"]))),
-    db.select({ subject: splits.subject, balls: splits.balls }).from(splits).where(and(eq(splits.playerId, p.id), eq(splits.formatKey, fk), eq(splits.discipline, "batting"), eq(splits.dimension, "position"))),
-    getTypical(fk),
-    loadHunters(p.id, fk),
-  ]);
-  const parts: Record<string, Record<string, Tally>> = {};
-  for (const r of rows) (parts[r.dimension] ??= {})[r.subject] = { balls: r.balls, runs: r.runs, outs: r.outs ?? 0 };
-  const above = position.filter((x) => Number(x.subject) <= 7).reduce((n, x) => n + x.balls, 0);
-  const all = position.reduce((n, x) => n + x.balls, 0);
-  const group: Group = 2 * above >= all ? "top" : "lower";
-  const counts = (kind: string) => Object.fromEntries(outs.filter((o) => o.kind === kind && o.discipline === "batting").map((o) => [o.subject, o.count]));
-  // Dismissals while facing, when they are kept; else every dismissal, a run-out at the other end included.
-  const usual = parts.ballInOver ? sum(Object.values(parts.ballInOver)) : { balls: career.balls, runs: career.runs ?? 0, outs: career.outs ?? 0 };
-  return { ...record, batting: { usual, parts, how: counts("how"), familyHow: counts("familyHow"), group, typical: typical[group] }, hunters: hunted };
+  const [batting, hunted] = await Promise.all([battingOf([p.id], fk), loadHunters(p.id, fk)]);
+  return { ...record, batting: batting.get(p.id) ?? null, hunters: hunted };
 }
 
 export const getGetOut = cached("getGetOut", loadGetOut);

@@ -15,3 +15,4 @@ export type { LeaderCard } from "./players";
 export { buildPlayerDossier } from "./strategy-player";
 export { buildMatchupPlan } from "./strategy-team";
 export { getGetOut } from "./getout";
+export { getFace } from "./face";

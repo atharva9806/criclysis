@@ -782,7 +782,7 @@ Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-f
 | | | Over of the spell | 0.98 |
 | | | Ball of the over | 0.96 |
 
-Where the figure is close to 1, players differ only as much as luck would make them. The plans therefore never mark a ball of the over, or a stage at which one bowler takes more wickets; for bowlers those counts are not even exported. Runs are different: a bowler's economy by phase (2.4) and by hand (4.1) does differ from others', but it also swings about twice as much from innings to innings as ball-by-ball luck, so `lib/face.ts` doubles the variance (`SWING`).
+Where the figure is close to 1, players differ only as much as luck would make them. The plans therefore never mark a ball of the over, or a stage at which one bowler takes more wickets; for bowlers those counts are not even exported. Runs are different: a bowler's economy by phase (2.4) and by hand (4.1) does differ from others', but it also swings about twice as much from innings to innings as ball-by-ball luck, so `lib/face.ts` doubles the variance (`SWING`). For a whole side (`lib/beat.ts`, 28 sides), wickets dealt out at random give a clear weakness against a kind of bowling in 7% of sides, the real records in 36%.
 
 ### 4.2 API routes
 

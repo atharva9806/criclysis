@@ -662,7 +662,8 @@ export default async function MethodPage() {
             </li>
             <li>
               <strong>Why a side&apos;s gaps are clearer.</strong> One batter has 30 dismissals against a type of bowling, a side has 100 or more. The rule for “clear
-              gap” is the same.
+              gap” is the same. We tested it on 28 sides: with the same wickets dealt out at random, 7% of them showed a clear weakness against a kind of bowling; as
+              they really fell, 36% did.
             </li>
             <li>
               <strong>Match-ups</strong> use the rules of the <a href="#face-to-face" className="link">face to face</a>.

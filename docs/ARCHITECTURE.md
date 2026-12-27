@@ -182,6 +182,7 @@ type FormatPayload = {
                   notOuts: number; highest: number; highestNotOut: boolean };
     // CHANGED: exported only when balls >= thresholds.minBallsSplit (60). byYear is not gated.
     byType: Rec<BatSplit>; byFamily: Rec<BatSplit>; byPhase: Rec<BatSplit>; byEntry: Rec<BatSplit>;
+    byOver: Rec<BatSplit>;                 // every ball: "1" to "20" (T20I), "1-5" to "46-50" (ODI), "1-10" to "71-80" and "81+" (Test)
     byTypePhase: Rec<BatSplit>;            // key "<type>|<phase>", e.g. "lb|middle"
     byOpposition: Rec<BatSplit>; byCountry: Rec<BatSplit>;
     byVenue: Rec<BatSplit>;                // CHANGED: keyed by VenueKey
@@ -208,7 +209,7 @@ type FormatPayload = {
     byBatOrder?: Rec<BowlSplit>;           // position of the batter facing: "top" 1-3, "middle" 4-7, "tail" 8-11
     byVenue?: Rec<BowlSplit>;              // keyed by VenueKey
     byGroundAssist?: Rec<BowlSplit>; byGroundScoring?: Rec<BowlSplit>;     // as for batting
-    byHand: Rec<BowlSplit>; byPhase: Rec<BowlSplit>; byOpposition: Rec<BowlSplit>; byCountry: Rec<BowlSplit>;
+    byHand: Rec<BowlSplit>; byPhase: Rec<BowlSplit>; byOver: Rec<BowlSplit>; byOpposition: Rec<BowlSplit>; byCountry: Rec<BowlSplit>;
     byHome: Rec<BowlSplit>; byInningsNo: Rec<BowlSplit>; byYear: Rec<BowlSplit>;
     wicketKinds: Rec<number>;
     byBatterIn?: Rec<BowlSplit>;           // this and the next only from 300 balls: how long the batter had been in, in the bands of byBallsFaced

@@ -220,6 +220,8 @@ export type FormatPayload = {
     byType: Rec<BatSplit>;
     byFamily: Rec<BatSplit>;
     byPhase: Rec<BatSplit>;
+    /** Over of the innings: "1" to "20" in a T20I, "1-5" to "46-50" in an ODI, "1-10" to "71-80" and "81+" in a Test. Every ball is there. */
+    byOver?: Rec<BatSplit>;
     byEntry: Rec<BatSplit>;
     byTypePhase: Rec<BatSplit>;
     byOpposition: Rec<BatSplit>;
@@ -259,6 +261,7 @@ export type FormatPayload = {
     byGroundAssist?: Rec<BowlSplit>;
     byGroundScoring?: Rec<BowlSplit>;
     byPhase: Rec<BowlSplit>;
+    byOver?: Rec<BowlSplit>;
     byOpposition: Rec<BowlSplit>;
     byCountry: Rec<BowlSplit>;
     byHome: Rec<BowlSplit>;

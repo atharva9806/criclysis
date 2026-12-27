@@ -150,6 +150,13 @@ def check_player(player: dict, row: dict, matches: dict[str, dict], checks: dict
             got_y = {k: sum(y[k] for y in years) for k in want_y}
             checks["years"].expect(want_y == got_y, f"{kind}: {_off(want_y, got_y)}", **at)
 
+            # Every ball belongs to an over; a batter out at the other end is out on nobody's ball.
+            want_o = {k: overall[k] for k in ("runs", "balls", "fours", "sixes", "dots") + (() if bats else ("wickets",))}
+            overs = part["byOver"].values()
+            got_o = {k: sum(o[k] for o in overs) for k in want_o}
+            checks["overs"].expect(want_o == got_o and (not bats or sum(o["outs"] for o in overs) <= overall["outs"]),
+                                   f"{kind}: {_off(want_o, got_o)}", **at)
+
             if bats and "byBallInOver" in part:
                 want_m = {k: overall[k] for k in ("runs", "balls", "fours", "sixes", "dots")}
                 for by in ("byBallInOver", "byBallsFaced", "byBallBefore"):
@@ -379,6 +386,7 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
     checks = {c.key: c for c in (
         Check("career", "Career totals equal the sum of the innings"),
         Check("years", "Career totals equal the sum of the years"),
+        Check("overs", "Career totals equal the sum of the overs of the innings"),
         Check("moments", "The balls of an over, of an innings and after each kind of ball add up to the career"),
         Check("rates", "Averages, strike rates and economy rates follow from the totals"),
         Check("index", "Player lists show the same figures as the profiles"),

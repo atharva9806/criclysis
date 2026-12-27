@@ -101,6 +101,18 @@ MATCH_SPLITS = frozenset({
     "bat_by_ground_scoring"})
 
 
+def over_band(fmt: str, over: int) -> str:
+    """Where in the innings an over (from 0) falls: every over of a T20I, five at
+    a time in an ODI and ten at a time in a Test, where all from the 81st are one."""
+    if fmt == "t20i":
+        return str(min(over, 19) + 1)
+    if fmt == "test" and over >= 80:
+        return "81+"
+    size = 10 if fmt == "test" else 5
+    first = (over if fmt == "test" else min(over, 49)) // size * size + 1
+    return f"{first}-{first + size - 1}"
+
+
 @dataclass(slots=True)
 class Meeting:
     """One batter against one bowler in one innings."""
@@ -162,6 +174,8 @@ class PlayerFormat:
     bat_by_ball_in_over: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_balls_faced: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_ball_before: defaultdict[str, BatSplit] = field(default_factory=_bat)
+    # The over of the innings, in the bands of over_band().
+    bat_by_over: defaultdict[str, BatSplit] = field(default_factory=_bat)
     # Summed from bat_by_venue once the grounds are rated (add_ground_splits).
     bat_by_ground_assist: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_ground_scoring: defaultdict[str, BatSplit] = field(default_factory=_bat)
@@ -198,6 +212,7 @@ class PlayerFormat:
     bowl_by_innings_no: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     # How many balls the batter had faced (Aggregator._add_bowler_moments).
     bowl_by_batter_in: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
+    bowl_by_over: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     wicket_kinds: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
     # Keyed "<batter's hand>|<how>".
     wickets_how: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
@@ -223,6 +238,7 @@ class PlayerFormat:
         if bowler_family:
             self.bat_by_family[bowler_family].add(*args)
         self.bat_by_phase[d.phase].add(*args)
+        self.bat_by_over[over_band(self.fmt, d.over)].add(*args)
         for split in self.match_splits(d, home=home, position=position, year=year):
             split.add(*args)
         # bat_by_entry is filled by add_entry_phase(), which needs the ball
@@ -294,6 +310,7 @@ class PlayerFormat:
             self.bowl_by_hand[batter_hand].add(*args)
             self.bowl_by_hand_phase[f"{batter_hand}|{d.phase}"].add(*args)
         self.bowl_by_phase[d.phase].add(*args)
+        self.bowl_by_over[over_band(self.fmt, d.over)].add(*args)
         if position:
             self.bowl_by_bat_order[bat_order(position)].add(*args)
         if d.venue_key:

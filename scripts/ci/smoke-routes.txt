@@ -45,6 +45,8 @@
 /api/meta                                              | "buildId"   | web/src/app/api/meta/route.ts
 /api/players                                           | Kohli       | web/src/app/api/players/route.ts
 /api/players/search?q=joe+root                         | Root        | web/src/app/api/players/search/route.ts fixtures/data-out/manifest.json
+/api/search?q=india+v+australia                        | India v Australia | web/src/app/api/search/route.ts
+/search?q=kohli                                        | Virat Kohli | web/src/app/search/page.tsx
 /api/players/v-kohli-ba607b88                          | Kohli       | web/src/app/api/players/[slug]/route.ts
 /api/teams                                             | India       | web/src/app/api/teams/route.ts fixtures/data-out/manifest.json
 /api/teams/india-m                                     | India       | web/src/app/api/teams/[teamId]/route.ts fixtures/data-out/manifest.json

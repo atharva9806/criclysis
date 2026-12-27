@@ -77,7 +77,9 @@ balls or taken 5 wickets, in at least one format.
 - **Strategy** turns a player's
   claims into a scouting plan you can tap through: where to attack, a threat
   map of every phase and bowling type, and charts against the player's own
-  overall figures.
+  overall figures. Three planners answer a captain's questions: **Get a player
+  out**, **Face a bowler** and **Beat a team**, a dossier on a whole side that
+  also prints. Each gap says whether luck alone could have opened it.
 
 ### 3. "Live" without an API
 

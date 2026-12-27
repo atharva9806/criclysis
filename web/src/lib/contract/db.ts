@@ -6,6 +6,7 @@
  * a contract change.
  */
 import type {
+  BowledTo,
   CareerRecord,
   Cohorts,
   Fmt,
@@ -427,6 +428,8 @@ export type GetOutRecord = {
   batting: {
     /** Every ball faced, with the dismissals while facing. */
     usual: { balls: number; runs: number; outs: number };
+    /** The same with every dismissal, a run-out at the other end included: what grounds, countries and opponents are counted by. */
+    every: { balls: number; runs: number; outs: number };
     /** By split dimension and subject, as in SplitRow. */
     parts: Record<string, Record<string, { balls: number; runs: number; outs: number }>>;
     how: Record<string, number>;
@@ -438,6 +441,71 @@ export type GetOutRecord = {
   } | null;
   /** The bowlers with the most wickets against the player. */
   hunters: { slug: string; name: string; team: string | null; bowlingType: string | null; balls: number; runs: number; outs: number }[];
+};
+
+type SpellTally = { balls: number; runs: number; outs: number; dots: number; fours: number; sixes: number };
+/** One bowler's record in one format, for the plans against that bowler (lib/data/face.ts). `outs` are wickets, `runs` those conceded. */
+export type BowlingRecord = {
+  usual: SpellTally;
+  /** By split dimension and subject, as in SplitRow. */
+  parts: Record<string, Record<string, SpellTally>>;
+  how: Record<string, number>;
+  /** "left|caught": how the wickets of left- and right-handers came. */
+  handHow: Record<string, number>;
+  /** Whom `typical` adds up: pace bowlers or spinners. */
+  family: "pace" | "spin";
+  bowlingType: string | null;
+  typical: { splits: Record<string, Record<string, { balls: number; runs: number; outs: number }>>; how: Record<string, number> };
+};
+/** What the "face a bowler" plan is made from, in one format. */
+export type FaceRecord = {
+  player: PlayerHeader;
+  formatKey: FormatKey;
+  careers: CareerRow[];
+  career: CareerRow | null;
+  bowling: BowlingRecord | null;
+  /** The batters who did best against the bowler. */
+  masters: { slug: string; name: string; team: string | null; hand: string | null; balls: number; runs: number; outs: number }[];
+};
+
+type Tally3 = { balls: number; runs: number; outs: number };
+/** A player of a team's present side, for the "beat a team" plan (lib/data/beat.ts). */
+export type SidePlayer = {
+  slug: string;
+  sourceId: PersonId;
+  name: string;
+  scorecardName: string;
+  photo: PlayerPhoto | null;
+  battingHand: string | null;
+  bowlingType: string | null;
+  /** How many of the side's last matches the player batted or bowled in, and how long ago the latest was (1 = the last match). */
+  played: number;
+  lastSeen: number;
+  /** The usual place in the batting order in those matches; null when the player did not bat. */
+  position: number | null;
+  /** For this side in the last two years. `outs` are wickets for `bowl`. */
+  recent: { bat: Tally3; bowl: Tally3 };
+  /** The whole career in the format; `typical` is kept once per group in SideRecord. */
+  batting: Omit<NonNullable<GetOutRecord["batting"]>, "typical"> | null;
+  bowling: Omit<BowlingRecord, "typical"> | null;
+};
+export type SideRecord = {
+  team: { id: TeamId; name: string; label: string };
+  formatKey: FormatKey;
+  /** The matches the side is taken from. */
+  from: string;
+  to: string;
+  matches: number;
+  players: SidePlayer[];
+  typical: { batting: Partial<Record<"top" | "lower", NonNullable<GetOutRecord["batting"]>["typical"]>>; bowling: Partial<Record<"pace" | "spin", BowlingRecord["typical"]>> };
+};
+/** One side's batters against the other side's bowlers: totals of every meeting, and what each did against everyone. */
+export type SideMeetings = {
+  everyone: Tally3;
+  batters: Record<PersonId, Tally3>;
+  bowlers: Record<PersonId, Tally3>;
+  /** By batter, then bowler: innings, runs, balls, dots, fours, sixes, wickets. */
+  met: Record<PersonId, Record<PersonId, BowledTo>>;
 };
 
 export type PlayerDossier = {

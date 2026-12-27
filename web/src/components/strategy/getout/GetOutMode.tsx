@@ -29,10 +29,10 @@ type Meta = Awaited<ReturnType<typeof getDatasetMeta>>;
 
 export async function GetOutMode({ p, fmt, meta }: { p?: string; fmt?: Fmt; meta: Meta }) {
   const { found, query, suggestions, loose } = await findPlayer(p, (slug) => getGetOut(slug, fmt));
-  if (!query) return <Hero fmt={fmt} />;
+  if (!query) return <Hero mode="out" fmt={fmt} />;
   return (
     <>
-      <SearchForm fmt={fmt} value={found?.player.name ?? query} />
+      <SearchForm mode="out" fmt={fmt} value={found?.player.name ?? query} />
       {found ? <Plan record={found} asked={fmt} meta={meta} /> : <Suggestions query={query} hits={suggestions} loose={loose} href={(slug) => outHref(slug, fmt)} />}
     </>
   );

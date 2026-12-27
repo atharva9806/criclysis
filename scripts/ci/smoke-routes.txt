@@ -25,6 +25,10 @@
 /strategy                                              | Strategy    | web/src/app/strategy/page.tsx
 /strategy?mode=out                                     | get out     | web/src/components/strategy/getout/GetOutMode.tsx
 /strategy?mode=out&p=je-root-a343262c&f=test           | Joe Root out | web/src/components/strategy/getout/GetOutMode.tsx fixtures/data-out/manifest.json
+/strategy?mode=face                                    | have to face | web/src/components/strategy/face/FaceMode.tsx
+/strategy?mode=face&p=jj-bumrah-462411b3&f=test        | Face Jasprit Bumrah | web/src/components/strategy/face/FaceMode.tsx fixtures/data-out/manifest.json
+/strategy?mode=beat                                    | have to beat | web/src/components/strategy/beat/BeatMode.tsx
+/strategy?mode=beat&opp=india-m&team=australia-m&f=odi | Beat India  | web/src/components/strategy/beat/BeatMode.tsx fixtures/data-out/manifest.json
 /teams                                                 | Teams       | web/src/app/teams/page.tsx
 /teams?gender=female                                   | Teams       | web/src/app/teams/page.tsx
 /teams/india-m?f=odi                                   | India       | web/src/app/teams/[teamId]/page.tsx fixtures/data-out/manifest.json

@@ -196,7 +196,11 @@ class PlayerFormat:
     bowl_by_home: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     bowl_by_year: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     bowl_by_innings_no: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
+    # How many balls the batter had faced (Aggregator._add_bowler_moments).
+    bowl_by_batter_in: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     wicket_kinds: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
+    # Keyed "<batter's hand>|<how>".
+    wickets_how: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
     vs_batter: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     bowl_innings: list[BowlingInnings] = field(default_factory=list)
 

@@ -163,6 +163,23 @@ class TestMoments(unittest.TestCase):
         kohli = self.agg.players["p-kohli"].bat_by_ball_before
         self.assertEqual((kohli["first"].runs, kohli["dot"].outs), (6, 1))
 
+    def test_a_bowler_s_balls_by_how_long_the_batter_has_been_in(self):
+        for pid in ("p-starc", "p-zampa"):
+            p = self.agg.players[pid]
+            for what in ("balls", "runs", "wickets", "fours", "sixes", "dots", "wides", "noballs"):
+                self.assertEqual(sum(getattr(s, what) for s in p.bowl_by_batter_in.values()),
+                                 getattr(p.bowl_overall, what), (pid, what))
+        # Eleven balls to one batter: the last is the first of the next band.
+        first = self.raw["innings"][0]["overs"][0]["deliveries"][0]
+        dot = {**first, "runs": {"batter": 0, "extras": 0, "total": 0}}
+        self.raw["innings"][0]["overs"] = [{"over": 0, "deliveries": [dot] * 11}]
+        starc = build(self.raw).players["p-starc"].bowl_by_batter_in
+        self.assertEqual({k: v.balls for k, v in starc.items()}, {"1-10": 10, "11-20": 1})
+
+    def test_how_each_hand_was_out(self):
+        starc = self.agg.players["p-starc"]
+        self.assertEqual(dict(starc.wickets_how), {f"{HANDS['p-kohli']}|caught": 1})
+
     def test_three_dots_in_a_row_are_pressure(self):
         first = self.raw["innings"][0]["overs"][0]["deliveries"][0]
         dot = {**first, "runs": {"batter": 0, "extras": 0, "total": 0}}

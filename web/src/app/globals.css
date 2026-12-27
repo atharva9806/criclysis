@@ -616,3 +616,75 @@
 .recharts-sector:focus {
   outline: none;
 }
+
+/*
+ * On paper: the light values whatever the theme, no navigation or controls, and
+ * no animation caught half-way. Player photos stay off paper on the pages that
+ * credit them in a pop-up, because a printed photo needs a printed credit.
+ */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  :root,
+  :root[data-theme="light"] .theme-dark,
+  .theme-dark {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #eef1f6;
+    --surface-3: #e1e6ee;
+    --line: #c2cad7;
+    --line-strong: #9aa3af;
+    --control: #737e91;
+    --fg: #0a1020;
+    --muted: #4b566a;
+    --accent: #9c0c54;
+    --accent-strong: #9c0c54;
+    --chart-1: #0072b2;
+    --chart-2: #c85a00;
+    --chart-3: #00845f;
+    --chart-4: #b8508c;
+    --chart-5: #8a6d00;
+    --chart-6: #5f6b7a;
+  }
+  * {
+    animation: none !important;
+    transition: none !important;
+    print-color-adjust: exact;
+  }
+  body > header,
+  body > footer,
+  .skip-link {
+    display: none;
+  }
+  /* The banner names the plan. */
+  body:has(.beat) h1 {
+    display: none;
+  }
+  .beat {
+    font-size: 11px;
+  }
+  .beat h2,
+  .beat h3 {
+    break-after: avoid;
+  }
+  .beat tr,
+  .beat ol > li {
+    break-inside: avoid;
+  }
+  .beat #batters,
+  .beat #bowlers,
+  .beat #matchups {
+    break-before: page;
+    margin-top: 0;
+  }
+  /* The whole table, instead of one that scrolls. */
+  .beat .data-table {
+    font-size: 9px;
+  }
+  .beat .data-table :is(th, td) {
+    padding: 2px 4px;
+    white-space: normal;
+  }
+}

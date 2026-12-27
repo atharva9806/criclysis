@@ -132,14 +132,12 @@ export function familyShares(familyHow: Readonly<Record<string, number>>): Famil
   });
 }
 
-export function getOutView(record: GetOutRecord, labels: LabelContext): GetOutView | null {
+export function getOutView(record: Pick<GetOutRecord, "formatKey" | "batting" | "hunters"> & { player: Pick<GetOutRecord["player"], "scorecardName"> }, labels: LabelContext): GetOutView | null {
   const b = record.batting;
   if (!b) return null;
   const name = shortName(record.player.scorecardName);
   const inFormat = `in ${firstLower(formatKeyLabel(record.formatKey))}s`;
-  const { career } = record;
-  // Every dismissal, a run-out at the other end included: what grounds, countries and opponents are counted by.
-  const every: Tally = { balls: career?.balls ?? b.usual.balls, runs: career?.runs ?? b.usual.runs, outs: career?.outs ?? b.usual.outs };
+  const { every } = b;
   const usualOf = (dimension: string) => (ABOUT_MATCH.includes(dimension) ? every : b.usual);
   const parts = (dimension: string): Part[] => Object.entries(b.parts[dimension] ?? {}).map(([key, t]) => ({ key, label: splitLabel(dimension, key, null, labels), balls: t.balls, runs: t.runs, outs: t.outs }));
   const typical = (dimension: string) => b.typical.splits[dimension];

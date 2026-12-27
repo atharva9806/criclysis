@@ -171,6 +171,8 @@ export function splitLabel(dimension: string, subject: string, label: string | n
       return `Balls ${subject}`;
     case "ballBefore":
       return BALL_BEFORE[subject] ?? subject;
+    case "batterIn":
+      return `The batter's balls ${subject}`;
     case "home":
       return HOME[subject] ?? subject;
     case "chase":

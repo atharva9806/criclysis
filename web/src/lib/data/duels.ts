@@ -30,7 +30,7 @@ async function loadFormatTotals(): Promise<Partial<Record<FormatKey, Usual>>> {
     .groupBy(careerStats.formatKey);
   return Object.fromEntries(rows.map(({ fk, ...u }) => [fk, usual(u)]));
 }
-const getFormatTotals = cached("getFormatTotals", loadFormatTotals);
+export const getFormatTotals = cached("getFormatTotals", loadFormatTotals);
 
 type Person = { id: number; sourceId: string };
 

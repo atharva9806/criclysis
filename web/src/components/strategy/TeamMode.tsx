@@ -199,6 +199,10 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
           </nav>
         </Section>
 
+        <p className="mt-6 text-sm">
+          <Link href={`/strategy${qs({ mode: "beat", opp, team, f })}`} className="link inline-flex min-h-10 items-center font-semibold">Beat {O.name}: every batter and bowler, one by one&nbsp;→</Link>
+        </p>
+
         <Section id="h2h" title="Head to head">
           <HeadToHead plan={plan} sides={sides} minMatches={min.teamMinMatches} />
         </Section>

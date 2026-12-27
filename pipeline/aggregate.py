@@ -131,6 +131,7 @@ class Aggregator:
                                over_runs, over_balls)
         self._add_meetings(deliveries)
         self._add_moments(deliveries)
+        self._add_bowler_moments(deliveries)
 
         # --- close out innings -------------------------------------------
         maidens: dict[tuple[int, str], int] = defaultdict(int)
@@ -207,6 +208,29 @@ class Aggregator:
                 dots[key] = 0 if d.runs_batter else dots[key] + 1
                 before[key] = ("boundary" if d.is_boundary_four or d.is_boundary_six else
                                "run" if d.runs_batter else "dots" if dots[key] >= DOTS_IN_A_ROW else "dot")
+
+    def _add_bowler_moments(self, deliveries: list) -> None:
+        """How long the batter had been in when each ball was bowled, and how the
+        wickets of right- and left-handers came. Every ball a bowler is charged
+        with falls in one band.
+
+        Also tried, and left out: the over of the spell, the ball of the over and
+        what the ball before had brought. Bowlers differ there only as much as
+        luck would make them (docs/ARCHITECTURE.md, "Face a bowler")."""
+        faced: dict[tuple[int, str], int] = defaultdict(int)
+        for d in deliveries:
+            band = balls_faced_band(faced[(d.innings, d.batter_id)])
+            faced[(d.innings, d.batter_id)] += d.is_batter_ball
+            if not d.bowler_id:
+                continue
+            wicket = d.credited_wicket
+            bowler = self.player(d.bowler_id, d.bowler)
+            bowler.bowl_by_batter_in[band].add(
+                d.runs_batter + d.wides + d.noballs, d.is_legal, wicket is not None,
+                d.is_legal and d.runs_total == 0, d.is_boundary_four, d.is_boundary_six, d.wides, d.noballs)
+            hand = self.hands.get(wicket.player_out_id, "") if wicket is not None else ""
+            if hand:
+                bowler.wickets_how[f"{hand}|{wicket.kind}"] += 1
 
     # ------------------------------------------------------------------
     def _batting_innings(self, d, person_id: str, name: str, order, next_position,

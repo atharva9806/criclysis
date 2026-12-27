@@ -24,6 +24,7 @@ const record = (batting: Partial<NonNullable<GetOutRecord["batting"]>> = {}) =>
     career: { balls: 10_000, runs: 5_000, outs: 104, matches: 90 },
     batting: {
       usual: t(10_000, 5_000, 100),
+      every: t(10_000, 5_000, 104),
       parts: {
         type: { rf: t(4000, 1500, 50), ob: t(6000, 3500, 50) },
         groundAssist: { pace: t(6000, 2400, 64), spin: t(4000, 2600, 40) },

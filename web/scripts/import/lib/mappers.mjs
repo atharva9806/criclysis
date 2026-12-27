@@ -84,12 +84,12 @@ const BAT_DIMS = [
   ["chase", "byChase"],
   ["position", "byPosition"],
   ["vsBowler", "vsBowler"],
-  // Exported whole for batters with enough balls, so no part of them is left out (see KEPT_WHOLE).
+  // Exported whole for batters and bowlers with enough balls, so no part of them is left out (see KEPT_WHOLE).
   ["ballInOver", "byBallInOver"],
   ["ballsFaced", "byBallsFaced"],
   ["ballBefore", "byBallBefore"],
 ];
-const KEPT_WHOLE = new Set(["ballInOver", "ballsFaced", "ballBefore"]);
+const KEPT_WHOLE = new Set(["ballInOver", "ballsFaced", "ballBefore", "batterIn"]);
 const BOWL_DIMS = [
   ["hand", "byHand"],
   ["handPhase", "byHandPhase"],
@@ -103,6 +103,7 @@ const BOWL_DIMS = [
   ["home", "byHome"],
   ["inningsNo", "byInningsNo"],
   ["vsBatter", "vsBatter"],
+  ["batterIn", "byBatterIn"],
 ];
 
 function batSplitRows(batting, minBalls) {
@@ -134,7 +135,7 @@ function bowlSplitRows(bowling, minBalls) {
   const rows = [];
   for (const [dimension, key] of BOWL_DIMS) {
     for (const [subject, s] of Object.entries(bowling[key] ?? {})) {
-      if (s.balls < minBalls) continue;
+      if (s.balls < minBalls && !KEPT_WHOLE.has(dimension)) continue;
       rows.push({
         discipline: "bowling",
         dimension,
@@ -334,6 +335,7 @@ export function mapPlayerFormat(fmt, payload, gender, thresholds) {
     ...dismissalRows("batting", "byType", bat?.dismissedByType),
     ...dismissalRows("batting", "familyHow", bat?.dismissedHow),
     ...dismissalRows("bowling", "wicketKind", bowl?.wicketKinds),
+    ...dismissalRows("bowling", "handHow", bowl?.wicketsHow),
   ];
   const traitsR = traitRows(payload);
   const profile = profileRows(payload);

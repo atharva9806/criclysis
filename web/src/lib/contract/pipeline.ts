@@ -265,6 +265,9 @@ export type FormatPayload = {
     byInningsNo: Rec<BowlSplit>;
     byYear: Rec<BowlSplit>;
     wicketKinds: Rec<number>;
+    /** How long the batter had been in, in the bands of byBallsFaced; only for a bowler with 300 balls or more, and then every ball is there. */
+    byBatterIn?: Rec<BowlSplit>;
+    wicketsHow?: Rec<number>; // "left|caught"
     vsBatter: Record<string, BowlSplit & { name?: string }>;
     innings: BowlingInnings[];
   };

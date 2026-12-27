@@ -20,6 +20,7 @@ export function PlanBanner({
   formats,
   mode,
   list,
+  marked = true,
   stats,
   note,
 }: {
@@ -29,9 +30,11 @@ export function PlanBanner({
   /** The formats to switch between. */
   formats: Fmt[];
   /** The tab of /strategy this banner belongs to. */
-  mode: "player" | "out";
+  mode: "player" | "out" | "face";
   /** What stands out, in big letters: "Weakest when batting". */
   list: { title: string; items: string[] };
+  /** Whether each of them is a weakness, and so carries ▼. */
+  marked?: boolean;
   stats: { label: string; value: string }[];
   /** Said under the figures, e.g. which matches they cover. */
   note?: ReactNode;
@@ -65,7 +68,7 @@ export function PlanBanner({
             <ul className="mt-1.5 flex flex-wrap gap-x-8 gap-y-1 font-display text-[1.625rem] font-extrabold uppercase leading-[1.05] sm:text-[2rem]">
               {list.items.map((x) => (
                 <li key={x}>
-                  <span aria-hidden="true" className="mr-2 text-[0.6em]">▼</span>
+                  {marked ? <span aria-hidden="true" className="mr-2 text-[0.6em]">▼</span> : null}
                   {x}
                 </li>
               ))}

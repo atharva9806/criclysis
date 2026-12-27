@@ -159,6 +159,11 @@ def check_player(player: dict, row: dict, matches: dict[str, dict], checks: dict
                     checks["moments"].expect(want_m == got_m and sum(p["outs"] for p in parts) <= overall["outs"],
                                              f"{by}: {_off(want_m, got_m)}", **at)
 
+            if not bats and "byBatterIn" in part:
+                want_m = {k: overall[k] for k in ("runs", "balls", "wickets", "fours", "sixes", "dots")}
+                got_m = {k: sum(p[k] for p in part["byBatterIn"].values()) for k in want_m}
+                checks["moments"].expect(want_m == got_m, f"byBatterIn: {_off(want_m, got_m)}", **at)
+
             rates = _rates(overall, bats)
             # A bowling strike rate is kept to one decimal, the others to two.
             bad = [k for k, v in rates.items()

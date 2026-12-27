@@ -1,13 +1,13 @@
 name: Match-up try-out (temporary)
 
-# Temporary, on feat/face-to-face only: a full build with every batter v bowler
+# Temporary, on feat/get-out only: a full build with every batter v bowler
 # match-up, to see that it adds up and how big it is. Runs only when this file
 # changes. No secrets, no import, no database, nothing pushed.
-# Run: 8
+# Run: 1 (get-out)
 
 on:
   push:
-    branches: [feat/face-to-face]
+    branches: [feat/get-out]
     paths: [".github/workflows/tryout.yml"]
 
 concurrency:

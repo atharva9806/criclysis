@@ -418,6 +418,28 @@ export type H2HRow = TeamFormat["headToHead"][number];
 
 // -------------------------------------------------------------- strategy (B2)
 
+/** What the "get a player out" plan is made from, in one format (lib/data/getout.ts). */
+export type GetOutRecord = {
+  player: PlayerHeader;
+  formatKey: FormatKey;
+  careers: CareerRow[];
+  career: CareerRow | null;
+  batting: {
+    /** Every ball faced, with the dismissals while facing. */
+    usual: { balls: number; runs: number; outs: number };
+    /** By split dimension and subject, as in SplitRow. */
+    parts: Record<string, Record<string, { balls: number; runs: number; outs: number }>>;
+    how: Record<string, number>;
+    /** "pace|caught" */
+    familyHow: Record<string, number>;
+    /** Whom `typical` adds up: batters who mostly bat in the top seven, or those below. */
+    group: "top" | "lower";
+    typical: { splits: Record<string, Record<string, { balls: number; runs: number; outs: number }>>; how: Record<string, number> };
+  } | null;
+  /** The bowlers with the most wickets against the player. */
+  hunters: { slug: string; name: string; team: string | null; bowlingType: string | null; balls: number; runs: number; outs: number }[];
+};
+
 export type PlayerDossier = {
   player: PlayerHeader;
   formatKey: FormatKey;

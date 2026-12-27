@@ -9,8 +9,8 @@ In short:
 
 | Source | What it provides | Licence |
 |---|---|---|
-| [Cricsheet](https://cricsheet.org) JSON archives | Every ball of every match: batter, bowler, runs, extras, wickets, plus match info | CC BY 4.0 |
-| Cricsheet people register (`register/people.csv`) | A link from ESPNcricinfo player ids to Cricsheet person ids, used to attach bowling styles, career records, names, biodata and photos | CC BY 4.0 |
+| [Cricsheet](https://cricsheet.org) JSON archives | Every ball of every match: batter, bowler, runs, extras, wickets, plus match info | ODC-By 1.0 |
+| Cricsheet people register (`register/people.csv`) | A link from ESPNcricinfo player ids to Cricsheet person ids, used to attach bowling styles, career records, names, biodata and photos | ODC-By 1.0 |
 | `data/player_styles.csv` | Bowling style, batting hand, role and country | Not open data; see section 2 |
 | `data/styles.csv` | 74 hand-curated corrections | Part of this repository |
 | [Wikimedia Commons](https://commons.wikimedia.org) | Player photos, each with its author and licence; never a number | Per image: CC0, public domain, CC BY, CC BY-SA or GODL-India; see section 3 |
@@ -34,9 +34,14 @@ Every delivery on the site comes from [Cricsheet](https://cricsheet.org).
   `t20s_json.zip`. Each zip holds men's and women's matches side by side;
   each match's `info.gender` tells them apart.
 - **Licence.** Cricsheet publishes the data under the
-  [Creative Commons Attribution 4.0 licence (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/),
+  [Open Data Commons Attribution Licence (ODC-By 1.0)](https://opendatacommons.org/licenses/by/1-0/),
   which requires credit wherever the data appears.
-- **Credit.** The site credits Cricsheet (CC BY 4.0) in the footer and on
+  It allows commercial use. [Cricsheet's licensing
+  page](https://cricsheet.org/licensing/) gives this licence for the JSON, YAML
+  and CSV files, which is what we download, and for the people register; only
+  its XML files are CC BY 4.0. Until 27 Dec 2026 this project named CC BY 4.0
+  by mistake.
+- **Credit.** The site credits Cricsheet (ODC-By 1.0) in the footer and on
   every data view, together with the "data as of" date. The build also writes
   the credit into `manifest.json`, every replay file and `winprob.json`.
 - **Politeness.** All downloads go through `pipeline/net.py`. It sends an
@@ -102,7 +107,7 @@ Release copies of the men's archives. It is not used, for three reasons:
   `robots.txt` check refused the mirror's URLs, so the fallback downloads
   nothing.
 
-Mirrored data would still be Cricsheet data under CC BY 4.0, with the same
+Mirrored data would still be Cricsheet data under ODC-By 1.0, with the same
 credit obligation.
 
 ## 2. Bowling style and batting hand

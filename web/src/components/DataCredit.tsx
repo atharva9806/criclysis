@@ -3,7 +3,7 @@ import { getDatasetMeta } from "@/lib/data";
 import { date } from "@/lib/format";
 
 /**
- * "Data: Cricsheet (CC BY 4.0), matches up to <date>" (docs/ARCHITECTURE.md §4.4),
+ * "Data: Cricsheet (ODC-By 1.0), matches up to <date>" (docs/ARCHITECTURE.md §4.4),
  * and where to read about what is not Cricsheet's.
  * Renders without the date when the database is unreachable, so a static
  * shell (e.g. the 404 page at build time) never fails on it.
@@ -22,8 +22,8 @@ export async function DataCredit({ className = "" }: { className?: string }) {
         Cricsheet
       </a>{" "}
       (
-      <a href="https://creativecommons.org/licenses/by/4.0/" className="link">
-        CC BY 4.0
+      <a href="https://opendatacommons.org/licenses/by/1-0/" className="link">
+        ODC-By 1.0
       </a>
       )
       {asOf ? (

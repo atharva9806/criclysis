@@ -379,7 +379,7 @@ def build_dataset(out_dir: Path, *, formats=tuple(FORMATS), genders=tuple(GENDER
     provenance = {
         "sources": [
             {"id": "cricsheet", "used": True,
-             "note": "Ball-by-ball data for every split on the site (CC BY 4.0)"},
+             "note": "Ball-by-ball data for every split on the site (ODC-By 1.0)"},
             {"id": "playermeta", "used": bool(styles),
              "note": "Bowling styles and batting hands from data/player_styles.csv "
                      "and data/styles.csv, joined by Cricsheet id"

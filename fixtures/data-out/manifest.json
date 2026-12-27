@@ -198,7 +198,7 @@
     "cricsheet": {
       "name": "Cricsheet",
       "base": "https://cricsheet.org",
-      "licence": "CC BY 4.0",
+      "licence": "ODC-By 1.0",
       "role": "Ball-by-ball match data (primary source for every split on this site)",
       "bulk": true
     },
@@ -215,7 +215,7 @@
       {
         "id": "cricsheet",
         "used": true,
-        "note": "Ball-by-ball data for every split on the site (CC BY 4.0)"
+        "note": "Ball-by-ball data for every split on the site (ODC-By 1.0)"
       },
       {
         "id": "playermeta",

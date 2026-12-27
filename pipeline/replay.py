@@ -227,7 +227,7 @@ def build_replay(raw: dict, match_id: str, fmt: str, *, venue_key: str | None = 
         "method": outcome.get("method"),
         "people": people,
         "innings": innings_out,
-        "credit": "Ball-by-ball data from Cricsheet (cricsheet.org), CC BY 4.0",
+        "credit": "Ball-by-ball data from Cricsheet (cricsheet.org), ODC-By 1.0",
     }
 
 

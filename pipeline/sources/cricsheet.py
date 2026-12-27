@@ -2,12 +2,12 @@
 
 Cricsheet publishes ball-by-ball data for essentially every men's and women's
 international since the mid-2000s, plus the major franchise leagues, under
-CC BY 4.0. It is the primary source for this project: aggregate scorecards
+ODC-By 1.0. It is the primary source for this project: aggregate scorecards
 (Statsguru, ICC) can tell you a batter averages 48, but only ball-by-ball data
 can tell you they average 21 against left-arm wrist spin in the middle overs,
 which is the kind of statement this site exists to make.
 
-Attribution requirement (CC BY 4.0): any deployment must credit Cricsheet. The
+Attribution requirement (ODC-By 1.0): any deployment must credit Cricsheet. The
 generated ``manifest.json`` carries that credit and the Method page renders it.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ REGISTER_URL = f"{BASE}/register/people.csv"
 # assets. We try Cricsheet first - it is the source, and it is always current -
 # and fall back to a mirror rather than failing the build outright.
 #
-# Mirrors carry the same CC BY 4.0 Cricsheet data; the attribution obligation is
+# Mirrors carry the same ODC-By 1.0 Cricsheet data; the attribution obligation is
 # unchanged and travels with it.
 MIRRORS = [
     {

@@ -855,7 +855,7 @@ The `MatchRow`, `PlayerProfile` and other row types live in `web/src/lib/contrac
 - Splits are hidden below `thresholds.minBallsSplit` and `minBallsBowledSplit`. The UI shows "not enough balls" instead.
 - Team win percentages are hidden below `teamMinMatches`; venue averages below `venueMinInnings`.
 - Every claim shows its sample size.
-- Cricsheet (CC BY 4.0) is credited in the footer and on every data view, together with the "data as of" date.
+- Cricsheet (ODC-By 1.0) is credited in the footer and on every data view, together with the "data as of" date.
 - Biodata links its Wikipedia article and licence (CC BY-SA 4.0) and gives the day it was read. A list of small photos ends with the credits of every photo in it; the search box, which has no room for them, points to each player's page.
 - A wide photo is shown whole, never cropped to the upright frame.
 - Team lists come from Cricsheet `teams`. The `country` metadata is secondary.

@@ -33,7 +33,7 @@ real ball-by-ball data.
     than invent it.
 - Show the sample size behind statistical claims, and hide findings below the
   sample threshold.
-- Credit Cricsheet (CC BY 4.0) wherever its data is shown.
+- Credit Cricsheet (ODC-By 1.0) wherever its data is shown.
 - Secrets live only in GitHub and Vercel secrets. Never commit `.env`.
 
 ## Layout

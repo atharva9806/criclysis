@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { Fmt } from "@/lib/contract/pipeline";
 import { plural } from "@/lib/format";
-import { possessive, shortName } from "@/lib/names";
+import { possessive } from "@/lib/names";
 import { qs } from "@/lib/params";
 import { signedPct } from "@/lib/plan";
 import type { WeakSpot } from "@/lib/teamplan";
@@ -40,7 +40,7 @@ function Spot({ s, w, f, max, team }: { s: WeakSpot; w: NonNullable<WeakSpot["we
         </p>
         {s.slug ? (
           <Link href={`/strategy${qs({ mode: "player", p: s.slug, f })}`} className="link inline-flex min-h-10 shrink-0 items-center text-sm">
-            {possessive(shortName(s.name))} plan
+            Full plan<span className="sr-only"> for {s.name}</span>
           </Link>
         ) : null}
       </div>

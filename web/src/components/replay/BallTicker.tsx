@@ -69,9 +69,9 @@ export default function BallTicker({ replay, timeline, cursor, overs = 3 }: { re
                   {gi === 0 ? "This over" : `Over ${g.over + 1}`}
                   {gi === 0 ? <span className="ml-1 text-muted">({g.over + 1})</span> : null}
                 </span>
-                <span className="truncate text-[11px] text-muted tabular-nums">
+                <span className="text-[11px] text-muted tabular-nums">
                   {g.runs} run{g.runs === 1 ? "" : "s"}
-                  {g.wickets ? `, ${g.wickets} wkt${g.wickets === 1 ? "" : "s"}` : ""} · {name(g.balls[0].ball[2])}
+                  {g.wickets ? `, ${g.wickets} wkt${g.wickets === 1 ? "" : "s"}` : ""} · <span className="inline-block">{name(g.balls[0].ball[2])}</span>
                 </span>
               </span>
               <ol className="flex flex-wrap gap-1.5">

@@ -7,7 +7,7 @@ import { fmtParam, genderParam, type SearchParams } from "@/lib/params";
 import { teamMark } from "@/lib/teams/flags";
 import { FormatTabs, GenderToggle, MatchGrid, NoGenderData, ReplayGrid, Section, genderHref } from "@/components/data";
 import { CardGridSkeleton, SectionSkeleton } from "@/components/Loading";
-import { PlayerPhoto } from "@/components/PlayerPhoto";
+import { PhotoCredits, PlayerPhoto } from "@/components/PlayerPhoto";
 import { Flag } from "@/components/broadcast/Flag";
 import { Ground } from "@/components/broadcast/Ground";
 import { PlayerCard } from "@/components/broadcast/PlayerCard";
@@ -68,9 +68,9 @@ function Leaders({ title, rows, unit, sampleUnit, fmt }: { title: string; rows: 
             return (
               <li key={r.slug} className="relative grid grid-cols-[1.5rem_2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 sm:px-5">
                 <span className={`score text-center text-2xl ${i === 0 ? "text-accent" : "text-muted"}`}>{i + 1}</span>
-                <PlayerPhoto photo={r.photo} name={r.name} team={team(r)} size="xs" credit="compact" avatar={{ background: mark.deep, color: mark.on }} />
+                <PlayerPhoto photo={r.photo} name={r.name} team={team(r)} size="xs" credit="list" avatar={{ background: mark.deep, color: mark.on }} />
                 <div className="min-w-0">
-                  <Link href={`/players/${r.slug}?f=${fmt}`} className="link-quiet block truncate font-semibold">
+                  <Link href={`/players/${r.slug}?f=${fmt}`} className="link-quiet block font-semibold leading-tight">
                     {r.name}
                   </Link>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
@@ -94,6 +94,7 @@ function Leaders({ title, rows, unit, sampleUnit, fmt }: { title: string; rows: 
       ) : (
         <p className="p-5 text-sm text-muted">No players in this format yet.</p>
       )}
+      <PhotoCredits people={rows} className="border-t border-line px-4 py-1.5 sm:px-5" />
     </div>
   );
 }

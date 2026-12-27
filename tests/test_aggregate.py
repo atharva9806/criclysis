@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from pipeline.aggregate import Aggregator, entry_phase
+from pipeline.aggregate import Aggregator, balls_faced_band, entry_phase
 from pipeline.sources.cricsheet import parse_match
 from tests.fixtures import HANDS, STYLES, maiden_over_match, simple_t20
 
@@ -131,6 +131,51 @@ class TestBoundaries(unittest.TestCase):
                         lambda a: a.players["p-rohit"].bat_by_phase["powerplay"]):
             self.assertEqual(figures(run).fours, figures(whole).fours - 1)
             self.assertEqual(figures(run).runs, figures(whole).runs)
+
+
+class TestMoments(unittest.TestCase):
+    """simple_t20: over 1 (Starc) to Rohit 4, 0, 1; to Kohli 6, a wide, 0, then
+    caught; over 2 (Zampa) to Rohit 2, 1; to Kohli 0, 4, 0, 1 as the fixture has them."""
+
+    def setUp(self):
+        self.raw = simple_t20()
+        self.agg = build(self.raw)
+
+    def test_every_ball_is_in_each_part_once(self):
+        for pid in ("p-rohit", "p-kohli"):
+            p = self.agg.players[pid]
+            for parts in (p.bat_by_ball_in_over, p.bat_by_balls_faced, p.bat_by_ball_before):
+                for what in ("balls", "runs", "fours", "sixes", "dots", "outs"):
+                    self.assertEqual(sum(getattr(s, what) for s in parts.values()),
+                                     getattr(p.bat_per_ball, what), (pid, what))
+
+    def test_the_ball_of_the_over_leaves_out_wides(self):
+        rohit = self.agg.players["p-rohit"].bat_by_ball_in_over
+        # 4 and then 2 off the first ball of each over, 0 and 1 off the second, 1 off the third.
+        self.assertEqual([rohit[n].runs for n in ("1", "2", "3")], [6, 1, 1])
+        kohli = self.agg.players["p-kohli"].bat_by_ball_in_over
+        # 6 off the fourth ball, a wide, a dot off the fifth, out to the sixth; the next over's fifth is a dot too.
+        self.assertEqual((kohli["4"].sixes, kohli["5"].dots, kohli["6"].outs), (1, 2, 1))
+
+    def test_what_the_batter_did_with_the_ball_before(self):
+        rohit = self.agg.players["p-rohit"].bat_by_ball_before
+        self.assertEqual((rohit["first"].runs, rohit["boundary"].dots, rohit["dot"].runs), (4, 1, 1))
+        kohli = self.agg.players["p-kohli"].bat_by_ball_before
+        self.assertEqual((kohli["first"].runs, kohli["dot"].outs), (6, 1))
+
+    def test_three_dots_in_a_row_are_pressure(self):
+        first = self.raw["innings"][0]["overs"][0]["deliveries"][0]
+        dot = {**first, "runs": {"batter": 0, "extras": 0, "total": 0}}
+        self.raw["innings"][0]["overs"][0]["deliveries"] = [dot, dot, dot, first, first]
+        rohit = build(self.raw).players["p-rohit"].bat_by_ball_before
+        self.assertEqual((rohit["dot"].balls, rohit["dots"].fours), (2, 1))
+
+    def test_bands_of_balls_faced(self):
+        self.assertEqual([balls_faced_band(n) for n in (0, 9, 10, 29, 30, 99, 100, 250)],
+                         ["1-10", "1-10", "11-20", "21-30", "31-50", "51-100", "101+", "101+"])
+
+    def test_how_out_to_pace_and_spin(self):
+        self.assertEqual(dict(self.agg.players["p-kohli"].dismissed_how), {"pace|caught": 1})
 
 
 class TestBowlingInningsOrder(unittest.TestCase):

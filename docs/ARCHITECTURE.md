@@ -190,6 +190,11 @@ type FormatPayload = {
     byHome: Rec<BatSplit>; byInningsNo: Rec<BatSplit>; byChase: Rec<BatSplit>; byPosition: Rec<BatSplit>;
     byYear: Rec<BatSplit>;
     dismissals: Rec<number>; dismissedByType: Rec<number>;
+    // When a ball came (NEW): only with 300 balls or more in the format, and then not gated, so each adds up to every ball.
+    byBallInOver?: Rec<BatSplit>;          // "1" to "6"; a wide or no-ball counts as the ball it was meant to be
+    byBallsFaced?: Rec<BatSplit>;          // "1-10" | "11-20" | "21-30" | "31-50" | "51-100" | "101+"
+    byBallBefore?: Rec<BatSplit>;          // the batter's ball before: "first" | "dot" | "dots" (3+ in a row) | "run" | "boundary"
+    dismissedHow?: Rec<number>;            // "<pace|spin>|<how>", dismissals while facing
     vsBowler: Record<PersonId, BatSplit & { name: string }>;   // CHANGED: keyed by id; gated; top 40 by balls; outs are that bowler's wickets
     innings: Array<{ m: MatchId; d: string; vs: string; g: string; c: string; r: number; b: number;
                      f4: number; f6: number; out: boolean; pos: number; inn: number; chase: boolean;
@@ -465,7 +470,7 @@ Examples (indexes illustrative):
   - Phases come from `config.PHASES`.
 - **Batting splits** come in two kinds.
   - About the match (`byOpposition`, `byCountry`, `byVenue`, `byGroundAssist`, `byGroundScoring`, `byHome`, `byInningsNo`, `byChase`, `byYear`, `byPosition`): every dismissal counts, as in `overall`.
-  - About the ball faced (`byType`, `byFamily`, `byPhase`, `byEntry`, `byTypePhase`, `vsBowler`): only dismissals while facing count. A run-out at the other end is in none of them, so their averages run slightly above the career average. Claims compare each kind with a career figure counted the same way. `vsBowler` is stricter: it counts only the wickets that bowler took.
+  - About the ball faced (`byType`, `byFamily`, `byPhase`, `byEntry`, `byTypePhase`, `byBallInOver`, `byBallsFaced`, `byBallBefore`, `vsBowler`): only dismissals while facing count. A run-out at the other end is in none of them, so their averages run slightly above the career average. Claims compare each kind with a career figure counted the same way. `vsBowler` is stricter: it counts only the wickets that bowler took.
 - **Face to face** (`Aggregator._add_meetings`, shown by `web/src/lib/duel.ts`).
   - A meeting is one batter against one bowler in one innings. Super overs are left out, as everywhere.
   - A ball faced is any ball but a wide; a no-ball counts. Runs are off the bat. A dot is a ball faced from which nobody scored, extras included.

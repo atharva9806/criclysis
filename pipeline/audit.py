@@ -5,8 +5,9 @@ the figures out again by another route than the one that produced them:
 
 * arithmetic checks, which must never fail: career totals against the innings
   they are made of, the yearly records, the averages and rates, the players
-  index, team records against the match list, and player innings against the
-  match totals. Nor may a career record shown from Wikipedia be lower than
+  index, team records against the match list, player innings against the
+  match totals, and who-faced-whom against the innings and against itself, seen
+  from the batter's side and the bowler's. Nor may a career record shown from Wikipedia be lower than
   what we have counted ourselves;
 * source checks, which compare Cricsheet with itself: innings totals against
   the result and the target Cricsheet states separately from the balls. A few
@@ -173,6 +174,53 @@ def check_player(player: dict, row: dict, matches: dict[str, dict], checks: dict
                     taken[(i["m"], i["vs"])] += i["w"]
 
 
+#: A duel's totals, in this order: innings, runs, balls, dots, fours, sixes, wickets.
+DUEL = ("innings", "runs", "balls", "dots", "fours", "sixes", "wickets")
+
+
+def check_duels(player: dict, check: Check, seen: dict) -> None:
+    """The bowlers a batter faced in an innings account for all of its balls and
+    runs, and only the bowler named in the scorecard has the wicket."""
+    where = {"slug": player["slug"], "name": player["name"]}
+    for fmt, payload in player["formats"].items():
+        at = {**where, "format": fmt}
+        duels = payload["duels"]
+        met: dict[tuple, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
+        outs: dict[tuple, list[tuple[str, str]]] = defaultdict(list)
+        for bowler, meetings in duels["faced"].items():
+            total = [len(meetings), *(sum(m[i] for m in meetings) for i in range(2, 7)),
+                     sum(1 for m in meetings if m[7])]
+            seen[(payload["formatKey"], player["id"], bowler)]["faced"] = total
+            for mid, no, runs, balls, _dots, fours, sixes, how in meetings:
+                met[(mid, no)] = [a + b for a, b in zip(met[(mid, no)], (runs, balls, fours, sixes))]
+                if how:
+                    outs[(mid, no)].append((bowler, how))
+        for batter, total in duels["bowledTo"].items():
+            seen[(payload["formatKey"], batter, player["id"])]["bowledTo"] = total
+        for i in payload.get("batting", {}).get("innings", ()):
+            key = (i["m"], i["inn"])
+            want, got = [i["r"], i["b"], i["f4"], i["f6"]], met.get(key, [0, 0, 0, 0])
+            check.expect(want == got, f"innings of {i['d']}: runs, balls, fours and sixes {want}, "
+                                      f"but {got} from the bowlers faced", **at)
+            dismissed = [(i["byId"], i["how"])] if i["byId"] else []
+            check.expect(outs.get(key, []) == dismissed, f"innings of {i['d']}: out to {dismissed}, "
+                                                         f"but {outs.get(key, [])} from the bowlers faced", **at)
+        if "bowling" in payload:
+            want_w = payload["bowling"]["overall"]["wickets"]
+            got_w = sum(t[6] for t in duels["bowledTo"].values())
+            check.expect(want_w == got_w, f"{want_w} wickets, but {got_w} from the batters bowled to", **at)
+
+
+def check_both_sides(seen: dict, exported: set, check: Check) -> None:
+    """A duel reads the same in the batter's file and the bowler's. ``exported``
+    holds (formatKey, person) for each player with a file in that format."""
+    for (fk, batter, bowler), sides in seen.items():
+        if (fk, batter) in exported and (fk, bowler) in exported:
+            a, b = sides.get("faced"), sides.get("bowledTo")
+            check.expect(a == b, f"{batter} v {bowler}: {dict(zip(DUEL, a or ()))} for the batter, "
+                                 f"{dict(zip(DUEL, b or ()))} for the bowler", format=fk)
+
+
 def check_record(player: dict, check: Check) -> None:
     for fmt, r in player.get("record", {}).get("formats", {}).items():
         due = []
@@ -321,6 +369,7 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
         Check("index", "Player lists show the same figures as the profiles"),
         Check("innings", "Every innings belongs to a match on that date against that team"),
         Check("sides", "Players' runs and wickets fit within their match totals"),
+        Check("duels", "Batter against bowler: the balls, runs and wickets add up to the innings"),
         Check("teams", "Team records equal a recount of the match list"),
         Check("floor", "No career record is lower than our own count"),
         Check("results", "Match totals agree with the stated result", kind="source", limit=SOURCE_LIMIT),
@@ -332,12 +381,17 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
     matches = {m["id"]: m for m in _read(root / "matches.json")["matches"]}
     scored: dict = defaultdict(int)
     taken: dict = defaultdict(int)
+    duels: dict = defaultdict(dict)
+    exported: set = set()
     for row in _read(root / "players.json")["players"]:
         player = _read(root / "players" / f"{row['slug']}.json")
         check_player(player, row, matches, checks, scored, taken)
+        check_duels(player, checks["duels"], duels)
+        exported.update((f["formatKey"], player["id"]) for f in player["formats"].values())
         check_record(player, checks["records"])
         check_floor(player, checks["floor"])
     check_sides(matches, scored, taken, checks["sides"])
+    check_both_sides(duels, exported, checks["duels"])
     by_team: dict[tuple, list[dict]] = defaultdict(list)
     for match in matches.values():
         for team in match["teams"]:

@@ -298,11 +298,19 @@ BOWLING = Obj({
     "vsBatter": Map(Obj({**BOWL_SPLIT_FIELDS, "name": Str()}), keys=PERSON_ID),
     "innings": Arr(BOWL_INNINGS),
 })
+# Who faced whom, by the opponent's person id: every innings for the batter,
+# totals for the bowler.
+DUELS = Obj({
+    # match id, innings, runs, balls, dots, fours, sixes, how out to this bowler or ""
+    "faced": Map(Arr(Tup(Str(), Int(1), Int(), Int(), Int(), Int(), Int(), Str())), keys=PERSON_ID),
+    # innings, runs, balls, dots, fours, sixes, wickets
+    "bowledTo": Map(Tup(Int(1), Int(), Int(), Int(), Int(), Int(), Int()), keys=PERSON_ID),
+})
 FORMAT_PAYLOAD = Obj({
     "format": FMT, "formatLabel": Str(), "formatKey": FK, "gender": GENDER, "matches": Int(),
     "strengths": Arr(CLAIM, max_len=12), "weaknesses": Arr(CLAIM, max_len=12),
     "profile": Map(PROFILE_AXIS),
-    "batting?": BATTING, "bowling?": BOWLING,
+    "duels": DUELS, "batting?": BATTING, "bowling?": BOWLING,
 })
 # Optional: a freely licensed image from Wikimedia Commons (pipeline/photos.py).
 PHOTO = Obj({
@@ -331,12 +339,13 @@ RECORD = Obj({
     }), allowed=("test", "odi", "t20i")),
 })
 PLAYER_FILE = Obj({
-    "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "gender": GENDER, "meta": PLAYER_META,
+    "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "scorecardName": Str(), "gender": GENDER,
+    "meta": PLAYER_META,
     "formats": Map(FORMAT_PAYLOAD, allowed=("test", "odi", "t20i")), "record?": RECORD,
 })
 PLAYERS_INDEX = Obj({"players": Arr(Obj({
-    "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "fullName": Str(), "gender": GENDER,
-    "teams": Arr(Str()), "teamIds": Arr(Str(TEAM_ID)), "country": Str(), "role": Str(),
+    "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "scorecardName": Str(), "fullName": Str(),
+    "gender": GENDER, "teams": Arr(Str()), "teamIds": Arr(Str(TEAM_ID)), "country": Str(), "role": Str(),
     "battingHand": Str(), "bowlingType": Str(), "bowlingLabel": Str(), "born": Str(),
     "debut": Str(f"({DATE})?"), "lastPlayed": Str(f"({DATE})?"), "cricinfoId": Str(),
     "sampleBalls": Int(), "photo?": PHOTO,

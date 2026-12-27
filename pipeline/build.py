@@ -28,6 +28,7 @@ from .enrich import resolve, split_maps
 from .export import export_players, write_json
 from .fingerprint import fingerprint, generated_at
 from .matches import build_match_row, sort_key
+from .names import display_name
 from .records import log_tally, records_for_build
 from .replay import featured_ranks
 from .sources.cricsheet import archive_path, iter_raw, load_register, parse_match
@@ -148,6 +149,18 @@ class Builder:
             log.warning("person %s is filed under both genders: %s. Only one record can be "
                         "exported: %s.", pid, "; and ".join(parts), outcome)
 
+    def _show_known_names(self, metadata: dict, records: dict[str, dict]) -> None:
+        """The name each player is shown by, the same in every format."""
+        latest: dict[str, tuple[str, str]] = {}
+        for agg in self.aggregators.values():
+            for pid, seen in agg.names.items():
+                latest[pid] = max(latest.get(pid, seen), seen)
+        known = {pid: display_name(name, full=metadata.get(pid, {}).get("fullName") or "",
+                                   title=records.get(pid, {}).get("title") or "")
+                 for pid, (_date, name) in latest.items()}
+        for agg in self.aggregators.values():
+            agg.known_as = known
+
     # ------------------------------------------------------------------
     def person_ids(self) -> set[str]:
         """The players export will write: a batting or bowling record in some format."""
@@ -170,6 +183,7 @@ class Builder:
         self.aggregators = {fk: self.aggregators[fk] for fk in FORMAT_KEYS
                             if fk in self.aggregators}
         ratings = self.venues.ratings()
+        self._show_known_names(metadata, records or {})
         for fk, agg in self.aggregators.items():
             agg.finalise()
             agg.add_ground_splits(ratings.get(fk, {}))

@@ -120,7 +120,8 @@ export function PlayerPhoto({
   if (!photo) return initialsBox(`${WIDTH[size]} shrink-0 ${className}`);
   // A wide photo is never cropped: the middle of an action shot can be the crowd instead of the player.
   const wide = isWide(photo.ratio);
-  const whole = wide && size === "xl" && credit === "full";
+  // It keeps its own shape where the frame is free to; in rows and cards it sits inside the upright frame.
+  const whole = wide && (size === "md" || size === "lg" || size === "xl");
   const img = (
     <PhotoImage
       src={small ? smallPhoto(photo.thumbUrl) : photo.thumbUrl}
@@ -160,7 +161,7 @@ export function PlayerPhoto({
 
   const linkCls = tone === "inherit" ? "font-normal underline underline-offset-2" : "link font-normal";
   return (
-    <figure className={`${whole ? "w-40 sm:w-64 lg:w-80" : WIDTH[size]} shrink-0 ${className}`}>
+    <figure className={`${whole && size === "xl" ? "w-40 sm:w-64 lg:w-80" : WIDTH[size]} shrink-0 ${className}`}>
       {img}
       <figcaption className={`mt-1.5 break-words text-[0.6875rem] leading-snug ${tone === "inherit" ? "" : "text-muted"}`}>
         Photo:{" "}

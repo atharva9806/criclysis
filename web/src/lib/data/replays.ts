@@ -13,7 +13,13 @@ import { fmtOfKey, toTraitRow } from "./rows";
 /** The stored replays/<matchId>.json.gz, gunzipped and parsed. */
 async function loadReplay(matchId: string): Promise<Replay | null> {
   const [r] = await db.select({ gz: matchReplays.gz }).from(matchReplays).where(eq(matchReplays.matchId, matchId)).limit(1);
-  return r ? (JSON.parse(gunzipSync(r.gz).toString("utf8")) as Replay) : null;
+  if (!r) return null;
+  const replay = JSON.parse(gunzipSync(r.gz).toString("utf8")) as Replay;
+  // The file has the scorecard names ("JE Root"); show the ones people know.
+  const ids = replay.people.map((p) => p.id);
+  const known = ids.length ? await db.select({ id: players.sourceId, name: players.name }).from(players).where(inArray(players.sourceId, ids)) : [];
+  const names = new Map(known.map((p) => [p.id, p.name]));
+  return { ...replay, people: replay.people.map((p) => ({ ...p, name: names.get(p.id) ?? p.name })) };
 }
 
 export const getReplay = cached("getReplay", loadReplay);

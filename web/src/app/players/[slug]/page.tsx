@@ -226,7 +226,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
   const lab = (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, ctx);
   const batEmpty = `Not enough balls: batting splits are shown from ${t?.minBallsSplit ?? 60} balls faced.`;
   const bowlEmpty = `Not enough balls: bowling splits are shown from ${t?.minBallsBowledSplit ?? 90} balls bowled.`;
-  const who = shortName(p.player.name);
+  const who = shortName(p.player.scorecardName);
   const batted = (career?.balls ?? 0) > 0;
   const bowled = (career?.bowlBalls ?? 0) > 0;
   const rows = (ds: DismissalRow[], name: (s: string) => string) => ds.map((d) => ({ key: d.subject, label: name(d.subject), count: d.count }));

@@ -186,6 +186,14 @@ export type BowlingInnings = {
   md: number;
 };
 
+/** One innings of a batter against one bowler: [match id, innings, runs, balls, dots, fours, sixes, how the bowler got them out or ""]. */
+export type Meeting = [matchId: string, inningsNo: number, runs: number, balls: number, dots: number, fours: number, sixes: number, out: string];
+/** A bowler against one batter, added up: [innings, runs, balls, dots, fours, sixes, wickets]. */
+export type BowledTo = [innings: number, runs: number, balls: number, dots: number, fours: number, sixes: number, wickets: number];
+
+/** Everyone the player faced or bowled to in one format, by person id, most balls first. Meetings are oldest first. */
+export type Duels = { faced: Record<PersonId, Meeting[]>; bowledTo: Record<PersonId, BowledTo> };
+
 export type FormatPayload = {
   format: Fmt;
   formatLabel: string;
@@ -195,6 +203,7 @@ export type FormatPayload = {
   strengths: Claim[];
   weaknesses: Claim[];
   profile: Record<string, ProfileAxis>;
+  duels?: Duels; // absent in builds from before the match-ups
   batting?: {
     overall: BatSplit;
     milestones: {
@@ -327,6 +336,47 @@ export type CareerRecord = {
   formats: Partial<Record<Fmt, RecordFigures>>;
 };
 
+/** The article a biodata block was read from (CC BY-SA 4.0). */
+export type BioSource = { title: string; url: string; revision: number; checked: string };
+type Appearance = { date: string; against: string };
+
+/** Who a player is, from their English Wikipedia article; awards are Wikidata's. Only what it says. */
+export type PlayerBio = {
+  source: BioSource;
+  fullName?: string;
+  born?: string;
+  birthPlace?: string;
+  died?: string;
+  heightCm?: number;
+  nicknames?: string[];
+  role?: string;
+  batting?: string;
+  bowling?: string;
+  /** "2008–present". */
+  span?: string;
+  debuts?: Partial<Record<Fmt, Appearance & { cap?: number }>>;
+  last?: Partial<Record<Fmt, Appearance>>;
+  clubs?: { name: string; years: string }[];
+  awards?: { name: string; years: number[] }[];
+};
+
+export type Tournament = "World Cup" | "T20 World Cup" | "World Test Championship";
+
+/** Who a national side is and its best at the world tournaments, from its article; titles are checked against our finals. */
+export type TeamBio = {
+  source: BioSource;
+  nicknames?: string[];
+  association?: string;
+  coach?: string;
+  /** `all` when the article names one captain for every format. */
+  captains?: Partial<Record<Fmt | "all", string>>;
+  iccStatus?: string;
+  iccSince?: number;
+  testSince?: number;
+  /** `years` are the titles when `result` is "won", the lost finals when it is "final". */
+  tournaments?: Partial<Record<Tournament, { entries: number; best: string; result?: "won" | "final"; years?: number[] }>>;
+};
+
 /** One of the checks of a finished build (pipeline/audit.py). */
 export type QualityCheck = {
   key: string;
@@ -376,7 +426,10 @@ export type Quality = {
 export type PlayerFile = {
   id: PersonId;
   slug: string;
+  /** The name to show ("Joe Root"). */
   name: string;
+  /** The name on Cricsheet's scorecards ("JE Root"); absent in builds from before the two were told apart. */
+  scorecardName?: string;
   gender?: Gender; // v2; v1 files are men's only
   meta: {
     bowlingType: string;
@@ -395,12 +448,14 @@ export type PlayerFile = {
   };
   formats: Partial<Record<Fmt, FormatPayload>>;
   record?: CareerRecord; // optional, absent when none was found
+  bio?: PlayerBio; // the same
 };
 
 export type PlayersIndexRow = {
   id: PersonId;
   slug: string;
   name: string;
+  scorecardName?: string;
   fullName: string;
   gender?: Gender;
   teams: string[];
@@ -686,6 +741,7 @@ export type TeamFile = {
   gender: Gender;
   label: string;
   formats: Partial<Record<Fmt, TeamFormat>>;
+  bio?: TeamBio;
 };
 
 // ---------------------------------------------------------- win probability

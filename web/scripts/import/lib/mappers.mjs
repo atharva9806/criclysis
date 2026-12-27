@@ -46,6 +46,7 @@ export function mapPlayer(file, indexRow) {
     source_id: file.id,
     slug: file.slug,
     name: file.name,
+    scorecard_name: file.scorecardName ?? file.name,
     full_name: orNull(meta.fullName ?? indexRow?.fullName),
     gender,
     country: orNull(meta.country ?? indexRow?.country),
@@ -62,6 +63,7 @@ export function mapPlayer(file, indexRow) {
     ...photoColumns(meta.photo ?? indexRow?.photo),
     // Like the photo: left out when there is none, so the hash stays as it was.
     ...(file.record ? { record: file.record } : {}),
+    ...(file.bio ? { bio: file.bio } : {}),
   });
 }
 
@@ -307,6 +309,7 @@ function profileRows(payload) {
  * Every row for one player x format. `statsHash` covers career_stats (minus
  * the claim counts), innings, yearly_stats, splits and dismissal_counts;
  * `analysisHash` covers traits, profile_dimensions and the claim counts.
+ * `duels` is a row of its own with its own hash, null in a build without them.
  */
 export function mapPlayerFormat(fmt, payload, gender, thresholds) {
   const formatKey = payload.formatKey ?? formatKeyOf(fmt, gender);
@@ -336,6 +339,7 @@ export function mapPlayerFormat(fmt, payload, gender, thresholds) {
     dismissals,
     traits: traitsR,
     profile,
+    duels: payload.duels ? hashed({ faced: payload.duels.faced, bowled_to: payload.duels.bowledTo }) : null,
     statsHash: sha1({ career, innings: inningsR, yearly, splits: splitsR, dismissals }),
     analysisHash: sha1({ claimCounts, traits: traitsR, profile }),
   };
@@ -406,6 +410,7 @@ export function mapTeam(t) {
     first_match: firsts[0] ?? null,
     last_match: lasts[lasts.length - 1] ?? null,
     matches: sum(spans, (s) => s.matches),
+    ...(t.bio ? { bio: t.bio } : {}),
   });
 }
 

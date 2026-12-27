@@ -97,7 +97,7 @@ export async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnTyp
         <input type="hidden" name="mode" value="player" />
         <label className="field col-span-2 min-w-56 flex-1">
           Player
-          <input name="p" defaultValue={dossier ? displayName(dossier.player.name, dossier.player.fullName) : (slug ?? "")} placeholder="Name, e.g. Virat Kohli" className="input" />
+          <input name="p" defaultValue={dossier ? dossier.player.name : (slug ?? "")} placeholder="Name, e.g. Virat Kohli" className="input" />
         </label>
         <Select name="f" label="Format" value={fmt} options={[["", "Main format"], ["test", "Test"], ["odi", "ODI"], ["t20i", "T20I"]]} />
         <button type="submit" className="btn-primary">Show the plan</button>
@@ -135,8 +135,8 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
   const header = await getPlayerHeader(player.slug);
   const phases = meta?.phases[fmtOfKey(dossier.formatKey)] ?? [];
   const labels: LabelContext = { bowlingTypes: meta?.bowlingTypes ?? {}, phases };
-  const name = shortName(player.name);
-  const title = displayName(player.name, player.fullName);
+  const name = shortName(player.scorecardName);
+  const title = player.name;
   const ctx: PlanContext = {
     name,
     label: (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, labels),

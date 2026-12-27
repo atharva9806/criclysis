@@ -13,6 +13,7 @@ import {
   date,
   index,
   integer,
+  json,
   jsonb,
   pgEnum,
   pgTable,
@@ -26,10 +27,13 @@ import {
 import type {
   CareerRecord,
   Cohorts,
+  Duels,
   GoldenState,
   Manifest,
   Match,
   MatchInnings,
+  PlayerBio,
+  TeamBio,
   TeamFormatDetail,
   Venues,
   WinModelJson,
@@ -52,6 +56,8 @@ export const players = pgTable(
     sourceId: text("source_id").notNull().unique(),
     slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
+    // The name on Cricsheet's scorecards ("JE Root"); `name` is the one shown ("Joe Root").
+    scorecardName: text("scorecard_name"),
     fullName: text("full_name"),
     gender: genderEnum("gender").notNull(),
     country: text("country"),
@@ -74,6 +80,8 @@ export const players = pgTable(
     photoLicenseUrl: text("photo_license_url"),
     // Optional career record from Wikipedia (§1.4 CareerRecord); null when there is none.
     record: jsonb("record").$type<CareerRecord>(),
+    // Optional biodata from the same article (§1.4 PlayerBio); null when there is none.
+    bio: jsonb("bio").$type<PlayerBio>(),
     // Reserved and unpopulated; never rendered.
     overallRating: real("overall_rating"),
     formIndex: real("form_index"),
@@ -129,6 +137,26 @@ export const careerStats = pgTable(
     index("career_stats_fk_runs_idx").on(t.formatKey, t.runs.desc().nullsLast()),
     index("career_stats_fk_wickets_idx").on(t.formatKey, t.wickets.desc().nullsLast()),
   ],
+);
+
+/**
+ * Who faced whom (§1.4 duels): every bowler a batter has faced, innings by
+ * innings, and the totals per batter for a bowler. Keyed by person id inside,
+ * `json` because it is only ever read whole. Its own content_hash keeps a new
+ * match from rewriting anything else.
+ */
+export const duels = pgTable(
+  "duels",
+  {
+    playerId: integer("player_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    formatKey: formatKeyEnum("format_key").notNull(),
+    faced: json("faced").$type<Duels["faced"]>().notNull(),
+    bowledTo: json("bowled_to").$type<Duels["bowledTo"]>().notNull(),
+    contentHash: text("content_hash").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.formatKey] })],
 );
 
 /** Batting and bowling innings; replaced per (player_id, format_key). */
@@ -287,6 +315,8 @@ export const teams = pgTable(
     firstMatch: date("first_match", { mode: "string" }),
     lastMatch: date("last_match", { mode: "string" }),
     matches: integer("matches").notNull(),
+    // Optional biodata from Wikipedia (§1.6 TeamBio); null when there is none.
+    bio: jsonb("bio").$type<TeamBio>(),
     contentHash: text("content_hash").notNull(),
   },
   (t) => [index("teams_gender_name_idx").on(t.gender, t.name)],

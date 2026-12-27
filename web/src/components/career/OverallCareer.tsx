@@ -396,7 +396,7 @@ export function OverallCareer({ player, careers: own }: { player: PlayerHeader; 
   const allRounder = isAllRounder(player.role);
   const matches = matchesTotal(careers);
   const formats: Fmt[] = careers.map((c) => c.format);
-  const who = shortName(player.name);
+  const who = shortName(player.scorecardName);
   const side = player.gender === "female" ? "women's" : "men's";
   const several = formats.length > 1;
   const total = disciplines.some((d) => careers.filter((c) => hasRecord(c, d)).length > 1);

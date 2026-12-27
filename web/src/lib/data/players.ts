@@ -7,8 +7,11 @@ import type {
   CareerYearRow,
   InningsRow,
   LeaderRow,
+  PlayerBreakdown,
   PlayerHeader,
+  PlayerHit,
   PlayerListRow,
+  PlayerMatchRow,
   PlayerProfile,
   PlayerSort,
   PlayerSummary,
@@ -19,7 +22,7 @@ import type {
 } from "@/lib/contract/db";
 import { FORMAT_KEYS, formatKey as toFormatKey, type Fmt, type FormatKey, type Gender, type PlayerPhoto } from "@/lib/contract/pipeline";
 import { batRates, bowlRates, toSplitRow } from "@/lib/metrics";
-import { orderTeams, type SideCount } from "@/lib/teams/order";
+import { isCompositeSide, orderTeams, type SideCount } from "@/lib/teams/order";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
 import { fmtOfKey, formatKeysFor, toTraitRow } from "./rows";
@@ -52,6 +55,7 @@ export function toPlayerHeader(p: PlayerDbRow): PlayerHeader {
     slug: p.slug,
     sourceId: p.sourceId,
     name: p.name,
+    scorecardName: p.scorecardName ?? p.name,
     fullName: p.fullName,
     gender: p.gender,
     country: p.country,
@@ -66,6 +70,7 @@ export function toPlayerHeader(p: PlayerDbRow): PlayerHeader {
     sampleBalls: p.sampleBalls,
     photo: toPlayerPhoto(p),
     record: p.record ?? null,
+    bio: p.bio ?? null,
   };
 }
 
@@ -308,6 +313,101 @@ async function loadPlayerSummary(slug: string, fmt?: Fmt): Promise<PlayerSummary
   return { player: toPlayerHeader(main), careers, formatKey: fk, profile: axes.map(toProfileAxis), ...splitTraits(traitRows) };
 }
 
+/** The latest matches the player batted or bowled in, whatever the format, newest first. */
+async function loadLatestMatches(slug: string, limit = 6): Promise<PlayerMatchRow[]> {
+  const rows = await db
+    .select({ i: innings, venue: matches.venue, result: matches.resultText })
+    .from(innings)
+    .innerJoin(players, eq(players.id, innings.playerId))
+    .leftJoin(matches, eq(matches.id, innings.matchId))
+    .where(eq(players.slug, slug))
+    .orderBy(desc(innings.playedOn), desc(innings.matchId), asc(innings.inningsNo))
+    // A match is at most two innings with the bat and two with the ball.
+    .limit(4 * limit);
+  const out = new Map<string, PlayerMatchRow>();
+  for (const { i, venue, result } of rows) {
+    const m = out.get(i.matchId) ?? { matchId: i.matchId, format: fmtOfKey(i.formatKey), playedOn: i.playedOn, opponent: i.opponent, venue, result: result || null, batting: [], bowling: [] };
+    if (i.discipline === "batting") m.batting.push({ runs: i.runs, balls: i.ballsFaced, out: i.out });
+    else m.bowling.push({ wickets: i.wickets, runs: i.runsConceded, balls: i.ballsBowled });
+    out.set(i.matchId, m);
+  }
+  return [...out.values()].slice(0, limit);
+}
+
+/** The splits, dismissals and player-of-the-match awards the Compare page adds up, in every format. */
+async function loadPlayerBreakdown(slug: string): Promise<PlayerBreakdown | null> {
+  const [player] = await db.select({ id: players.id, sourceId: players.sourceId }).from(players).where(eq(players.slug, slug)).limit(1);
+  if (!player) return null;
+  const [splitRows, outs, awards] = await Promise.all([
+    db.select().from(splits).where(and(eq(splits.playerId, player.id), inArray(splits.dimension, ["opposition", "home", "family", "chase", "hand"]))),
+    db.select().from(dismissalCounts).where(eq(dismissalCounts.playerId, player.id)),
+    db
+      .select({ fk: matches.formatKey, n: sql<number>`count(*)::int` })
+      .from(matches)
+      .where(sql`${matches.playerOfMatch} @> ${JSON.stringify([{ id: player.sourceId }])}::jsonb`)
+      .groupBy(matches.formatKey),
+  ]);
+  return {
+    splits: splitRows.map((s) => ({ ...toSplitRow(s), format: fmtOfKey(s.formatKey) })),
+    dismissals: outs.map((d) => ({ discipline: d.discipline, kind: d.kind, subject: d.subject, count: d.count, format: fmtOfKey(d.formatKey) })),
+    playerOfMatch: Object.fromEntries(awards.map((a) => [fmtOfKey(a.fk), a.n])),
+  };
+}
+
+// ----------------------------------------------------------------- search
+
+const like = (word: string) => word.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * Ways to read what someone typed, strictest first: every word somewhere in a
+ * name the player goes by; then the surname with the first letter of the first
+ * name, which finds "JE Root" for "Joe Root" (or a misheard "Joy Root"); then
+ * the surname alone.
+ */
+export function searchSteps(q: string): SQL[] {
+  const words = q.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).slice(0, 6);
+  if (!words.length) return [];
+  const names = sql`concat_ws(' ', p.name, p.full_name, p.scorecard_name, p.record->>'title')`;
+  const every = sql.join(words.map((w) => sql`${names} ILIKE ${`%${like(w)}%`}`), sql` AND `);
+  if (words.length < 2) return [every];
+  const last = like(words[words.length - 1]);
+  const surname = sql`(p.name ILIKE ${`% ${last}`} OR p.scorecard_name ILIKE ${`% ${last}`})`;
+  const initial = sql`(p.name ILIKE ${`${like(words[0][0])}%`} OR p.scorecard_name ILIKE ${`${like(words[0][0])}%`})`;
+  return [every, sql`${surname} AND ${initial}`, surname];
+}
+
+/** Players for a search box, the ones with the most cricket first. `loose` when only a near name was found. */
+async function loadPlayerSearch(q: string, limit = 8): Promise<{ hits: PlayerHit[]; loose: boolean }> {
+  for (const [step, where] of searchSteps(q).entries()) {
+    const res = await db.execute<Record<string, unknown>>(sql`
+      SELECT p.slug, p.name, p.gender, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url
+      FROM players p WHERE ${where}
+      ORDER BY (lower(p.name) = lower(${q.trim()})) DESC, p.sample_balls DESC, p.id ASC LIMIT ${Math.min(Math.max(limit, 1), 20)}`);
+    if (!res.rows.length) continue;
+    return {
+      loose: step > 0,
+      hits: res.rows.map((r) => ({
+        slug: r.slug as string,
+        name: r.name as string,
+        gender: r.gender as Gender,
+        team: ((r.teams as string[]) ?? []).find((t) => !isCompositeSide(t)) ?? (r.country as string | null) ?? null,
+        role: (r.role as string | null) ?? null,
+        photo: photoOf(r),
+      })),
+    };
+  }
+  return { hits: [], loose: false };
+}
+
+const photoOf = (r: Record<string, unknown>) =>
+  toPlayerPhoto({
+    photoThumbUrl: r.photo_thumb_url as string | null,
+    photoPageUrl: r.photo_page_url as string | null,
+    photoAuthor: r.photo_author as string | null,
+    photoLicense: r.photo_license as string | null,
+    photoLicenseUrl: r.photo_license_url as string | null,
+  });
+
 // ---------------------------------------------------------------- listing
 
 const ROLE_SQL: Record<RoleFilter, SQL> = {
@@ -335,6 +435,8 @@ type ListResult = {
   pageSize: number;
   /** For rate sorts: the minimum balls (faced or bowled) a player needs to be listed. */
   minBalls: number | null;
+  /** The search found no player of that name, and these have a similar one. */
+  loose: boolean;
 };
 
 /**
@@ -377,6 +479,15 @@ function fullCareers(fks: readonly FormatKey[]): SQL {
  * Rate sorts only list players with a cohort-sized sample.
  */
 async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
+  const steps = q.search?.trim() ? searchSteps(q.search) : [];
+  for (const [i, search] of steps.entries()) {
+    const found = await loadPlayerPage(q, search);
+    if (found.total || i === steps.length - 1) return { ...found, loose: i > 0 && found.total > 0 };
+  }
+  return { ...(await loadPlayerPage(q, q.search?.trim() ? sql`false` : null)), loose: false };
+}
+
+async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<ListResult, "loose">> {
   const pageSize = Math.min(Math.max(q.pageSize ?? 50, 1), 100);
   const page = Math.max(q.page ?? 1, 1);
   const sort = q.sort ?? "runs";
@@ -387,10 +498,7 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
 
   const where: SQL[] = [];
   if (q.gender) where.push(sql`p.gender = ${q.gender}`);
-  if (q.search?.trim()) {
-    const pat = `%${q.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    where.push(sql`(p.name ILIKE ${pat} OR p.full_name ILIKE ${pat})`);
-  }
+  if (search) where.push(sql`(${search})`);
   if (q.teamId) where.push(sql`${q.teamId} = ANY(p.team_ids)`);
   if (q.role) where.push(ROLE_SQL[q.role]);
   let minBalls: number | null = null;
@@ -458,13 +566,7 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
     teams: ordered[i].teams,
     role: (r.role as string | null) ?? null,
     lastPlayed: (r.last_played as string | null) ?? null,
-    photo: toPlayerPhoto({
-      photoThumbUrl: r.photo_thumb_url as string | null,
-      photoPageUrl: r.photo_page_url as string | null,
-      photoAuthor: r.photo_author as string | null,
-      photoLicense: r.photo_license as string | null,
-      photoLicenseUrl: r.photo_license_url as string | null,
-    }),
+    photo: photoOf(r),
     formatKeys: r.fks as FormatKey[],
     matches: r.matches as number | null,
     batInnings: r.bat_innings as number | null,
@@ -506,13 +608,7 @@ async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit:
     country: (r.country as string | null) ?? null,
     teams: ordered[i].teams,
     role: (r.role as string | null) ?? null,
-    photo: toPlayerPhoto({
-      photoThumbUrl: r.photo_thumb_url as string | null,
-      photoPageUrl: r.photo_page_url as string | null,
-      photoAuthor: r.photo_author as string | null,
-      photoLicense: r.photo_license as string | null,
-      photoLicenseUrl: r.photo_license_url as string | null,
-    }),
+    photo: photoOf(r),
     value: r.value as number,
     matches: r.matches as number | null,
     // Our innings count covers fewer matches than a total from the full record.
@@ -537,6 +633,9 @@ export const getPlayerProfile = cached("getPlayerProfile", loadPlayerProfile);
 export const getPlayerSummary = cached("getPlayerSummary", loadPlayerSummary);
 export const getPlayerHeader = cached("getPlayerHeader", loadPlayerHeader);
 export const getCareerYears = cached("getCareerYears", loadCareerYears);
+export const getLatestMatches = cached("getLatestMatches", loadLatestMatches);
+export const getPlayerBreakdown = cached("getPlayerBreakdown", loadPlayerBreakdown);
+export const searchPlayers = cached("searchPlayers", loadPlayerSearch);
 export const listPlayers = cached("listPlayers", loadPlayers);
 export const getLeaders = cached("getLeaders", loadLeaders);
 export const getLeaderCards = cached("getLeaderCards", loadLeaderCards);

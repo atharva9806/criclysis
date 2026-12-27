@@ -338,10 +338,31 @@ RECORD = Obj({
         "reasons?": Arr(Str()), "differs?": Arr(Str()), "theirs?": Map(NUM),
     }), allowed=("test", "odi", "t20i")),
 })
+# Optional: biodata from the same articles (pipeline/bio.py); every value but the source is optional.
+BIO_SOURCE = Obj({"title": Str(), "url": Str(r"https://en\.wikipedia\.org/wiki/\S+"),
+                  "revision": Int(), "checked": Str(DATE)})
+PLAYER_BIO = Obj({
+    "source": BIO_SOURCE, "fullName?": Str(), "born?": Str(DATE), "birthPlace?": Str(),
+    "died?": Str(DATE), "heightCm?": Int(), "nicknames?": Arr(Str()), "role?": Str(),
+    "batting?": Str(), "bowling?": Str(), "span?": Str(),
+    "debuts?": Map(Obj({"date": Str(DATE), "against": Str(), "cap?": Int()}), allowed=("test", "odi", "t20i")),
+    "last?": Map(Obj({"date": Str(DATE), "against": Str()}), allowed=("test", "odi", "t20i")),
+    "clubs?": Arr(Obj({"name": Str(), "years": Str()})),
+    "awards?": Arr(Obj({"name": Str(), "years": Arr(Int())})),
+})
+TEAM_BIO = Obj({
+    "source": BIO_SOURCE, "nicknames?": Arr(Str()), "association?": Str(), "coach?": Str(),
+    "captains?": Map(Str(), allowed=("test", "odi", "t20i", "all")),
+    "iccStatus?": Str(), "iccSince?": Int(), "testSince?": Int(),
+    "tournaments?": Map(Obj({"entries": Int(), "best": Str(), "result?": Lit("won", "final"),
+                             "years?": Arr(Int())}),
+                        allowed=("World Cup", "T20 World Cup", "World Test Championship")),
+})
 PLAYER_FILE = Obj({
     "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "scorecardName": Str(), "gender": GENDER,
     "meta": PLAYER_META,
     "formats": Map(FORMAT_PAYLOAD, allowed=("test", "odi", "t20i")), "record?": RECORD,
+    "bio?": PLAYER_BIO,
 })
 PLAYERS_INDEX = Obj({"players": Arr(Obj({
     "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "scorecardName": Str(), "fullName": Str(),
@@ -468,7 +489,8 @@ TEAMS_INDEX = Obj({"schemaVersion": Lit(2), "teams": Arr(Obj({
                    allowed=("test", "odi", "t20i")),
 }))})
 TEAM_FILE = Obj({"schemaVersion": Lit(2), "id": Str(TEAM_ID), "name": Str(), "gender": GENDER,
-                 "label": Str(), "formats": Map(TEAM_FORMAT, allowed=("test", "odi", "t20i"))})
+                 "label": Str(), "formats": Map(TEAM_FORMAT, allowed=("test", "odi", "t20i")),
+                 "bio?": TEAM_BIO})
 
 SCORE_SUMMARY = Obj({
     "states": Int(), "brier": NUM, "baselineBrier": NUM, "skill": NUM, "logLoss": NUM,

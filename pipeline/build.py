@@ -22,6 +22,7 @@ from pathlib import Path
 
 from . import corpus as corpus_mod
 from .aggregate import Aggregator
+from .bio import check_team_bio, finals_played
 from .config import (BOWLING_TYPES, FORMATS, GENDERS, PHASES, ROOT, SCHEMA_VERSION,
                      SOURCES, THRESHOLDS, format_key)
 from .enrich import resolve, split_maps
@@ -29,7 +30,7 @@ from .export import export_players, write_json
 from .fingerprint import fingerprint, generated_at
 from .matches import build_match_row, sort_key
 from .names import display_name
-from .records import log_tally, records_for_build
+from .records import NOTHING, Found, log_tally, records_for_build
 from .replay import featured_ranks
 from .sources.cricsheet import archive_path, iter_raw, load_register, parse_match
 from .teams import TeamBook
@@ -149,17 +150,20 @@ class Builder:
             log.warning("person %s is filed under both genders: %s. Only one record can be "
                         "exported: %s.", pid, "; and ".join(parts), outcome)
 
-    def _show_known_names(self, metadata: dict, records: dict[str, dict]) -> None:
+    def _show_known_names(self, metadata: dict, names: dict[str, str]) -> None:
         """The name each player is shown by, the same in every format."""
         latest: dict[str, tuple[str, str]] = {}
         for agg in self.aggregators.values():
             for pid, seen in agg.names.items():
                 latest[pid] = max(latest.get(pid, seen), seen)
         known = {pid: display_name(name, full=metadata.get(pid, {}).get("fullName") or "",
-                                   title=records.get(pid, {}).get("title") or "")
+                                   known=names.get(pid) or "")
                  for pid, (_date, name) in latest.items()}
         for agg in self.aggregators.values():
             agg.known_as = known
+        for row in self.matches:
+            row["playerOfMatch"] = [{**p, "name": known.get(p["id"], p["name"])}
+                                    for p in row["playerOfMatch"]]
 
     # ------------------------------------------------------------------
     def person_ids(self) -> set[str]:
@@ -175,21 +179,25 @@ class Builder:
                 out[pid] = max(out.get(pid, ""), r.career_span()[1])
         return {pid: out[pid] for pid in self.person_ids()}
 
+    def sides(self) -> dict[str, tuple[str, str]]:
+        """Team id -> name and gender, for every side that has played."""
+        return {t["id"]: (t["name"], row["gender"]) for row in self.matches for t in row["teams"]}
+
     def write(self, out_dir: Path, *, metadata: dict, provenance: dict, fingerprint_payload: dict,
               generated: str, build_id: str, pretty: bool = False,
               photos: dict[str, dict] | None = None,
-              records: dict[str, dict] | None = None) -> dict:
+              wikipedia: Found = NOTHING) -> dict:
         out_dir.mkdir(parents=True, exist_ok=True)
         self.aggregators = {fk: self.aggregators[fk] for fk in FORMAT_KEYS
                             if fk in self.aggregators}
         ratings = self.venues.ratings()
-        self._show_known_names(metadata, records or {})
+        self._show_known_names(metadata, wikipedia.names)
         for fk, agg in self.aggregators.items():
             agg.finalise()
             agg.add_ground_splits(ratings.get(fk, {}))
 
         players = export_players(self.aggregators, metadata, out_dir, pretty=pretty, photos=photos,
-                                 records=records)
+                                 records=wikipedia.records, bios=wikipedia.bios)
         self._warn_dual_gender(players["index"])
 
         ranks = featured_ranks((row["id"], row["startDate"], row["event"]) for row in self.matches)
@@ -207,14 +215,19 @@ class Builder:
             stale.unlink()
         index, files = self.teams.files(self.aggregators, players["slugs"], self.venues)
         write_json(teams_dir / "index.json", index, pretty=pretty)
+        finals = finals_played(self.matches)
         for tid, payload in files.items():
+            if tid in wikipedia.teams:
+                payload["bio"], wrong = check_team_bio(wikipedia.teams[tid], tid, payload["gender"], finals)
+                for text in wrong:
+                    log.info("biodata: %s, %s", tid, text)
             write_json(teams_dir / f"{tid}.json", payload, pretty=pretty)
 
         write_json(out_dir / "fingerprint.json", fingerprint_payload, pretty=True)
         manifest = self.manifest(player_count=len(players["index"]), provenance=provenance,
                                  fingerprint_payload=fingerprint_payload,
                                  generated=generated, build_id=build_id)
-        if records:
+        if wikipedia.records:
             # The rest of `quality` is added by the audit (audit.py).
             manifest["quality"] = {"records": players["tally"].to_json()}
             log_tally(players["tally"])
@@ -329,13 +342,14 @@ def build_dataset(out_dir: Path, *, formats=tuple(FORMATS), genders=tuple(GENDER
                     "only CC0, public domain, CC BY, CC BY-SA and GODL-India images, each credited with its "
                     "author and licence"}]
 
-    record_map: dict[str, dict] = {}
+    wikipedia = NOTHING
     if records:
-        record_map = records_for_build(builder.last_played(), register)
+        wikipedia = records_for_build(builder.last_played(), register, teams=builder.sides())
         photo_sources.append({
-            "id": "wikipedia", "used": bool(record_map),
-            "note": f"Career records of {len(record_map)} players from their English Wikipedia "
-                    "infoboxes (CC BY-SA 4.0), found through Wikidata's ESPNcricinfo player id "
+            "id": "wikipedia", "used": bool(wikipedia.records),
+            "note": f"Career records of {len(wikipedia.records)} players and biodata of "
+                    f"{len(wikipedia.bios)} players and {len(wikipedia.teams)} teams from their English "
+                    "Wikipedia infoboxes (CC BY-SA 4.0), found through Wikidata's ESPNcricinfo player id "
                     "(P2697) and compared with the ball-by-ball figures; shown only where they "
                     "cover more matches and contradict nothing"})
 
@@ -366,7 +380,7 @@ def build_dataset(out_dir: Path, *, formats=tuple(FORMATS), genders=tuple(GENDER
     summary = builder.write(out_dir, metadata=metadata, provenance=provenance,
                             fingerprint_payload=fp, generated=generated,
                             build_id=build_id, pretty=pretty, photos=photo_map,
-                            records=record_map)
+                            wikipedia=wikipedia)
     for agg in builder.aggregators.values():
         log.info("  %s", agg.summary())
     log.info("wrote %s to %s in %.1fs", summary, out_dir, time.time() - started)

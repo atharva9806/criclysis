@@ -3,7 +3,7 @@ name: Match-up try-out (temporary)
 # Temporary, on feat/face-to-face only: a full build with every batter v bowler
 # match-up, to see that it adds up and how big it is. Runs only when this file
 # changes. No secrets, no import, no database, nothing pushed.
-# Run: 1
+# Run: 2
 
 on:
   push:
@@ -59,7 +59,7 @@ jobs:
           restore-keys: player-photos-v
       - name: Build
         run: |
-          /usr/bin/time -v python -m pipeline build --records --photos 2>&1 | tee build.log | grep -E "records: (wiki|[0-9]+ players)|photos: [0-9]+|wrote|WARNING|ERROR|Elapsed|Maximum resident" | cut -c1-3000
+          /usr/bin/time -v python -m pipeline build --records --photos 2>&1 | tee build.log | grep -E "records: (wiki|biodata|[0-9]+ players)|biodata:|photos: [0-9]+|wrote|WARNING|ERROR|Elapsed|Maximum resident" | cut -c1-3000
       - name: Audit
         run: time python -m pipeline audit --max-errors 25 || echo "::warning::audit found failures"
       - name: Report

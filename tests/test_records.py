@@ -311,10 +311,21 @@ class WholeStep(unittest.TestCase):
                             redirects=[{"from": "A Batter", "to": "A Batter (cricketer)"}])}
 
     def test_matches_by_id_and_follows_redirects(self):
-        out, stats = self.run_step(self.ANSWERS)
+        found, stats = self.run_step(self.ANSWERS)
+        out = found.records
         self.assertEqual(list(out), ["p1"])
         self.assertEqual((out["p1"]["title"], out["p1"]["revision"]), ("A Batter (cricketer)", 42))
         self.assertEqual((stats["matched"], stats["calls"]), (2, 1))
+        self.assertEqual(found.names, {"p1": "A Batter", "p2": "Old Hand"})
+
+    def test_a_player_without_an_article_goes_by_the_wikidata_name(self):
+        rows = sparql([("Q1", "100", "A Batter (cricketer, born 1990)")])
+        rows["results"]["bindings"].append({"item": {"value": "http://www.wikidata.org/entity/Q3"},
+                                            "id": {"value": "300"}, "label": {"value": "Only Labelled"}})
+        found, stats = self.run_step({**self.ANSWERS, "sparql": rows})
+        self.assertEqual(found.names, {"p1": "A Batter", "p3": "Only Labelled"})
+        self.assertEqual((stats["matched"], stats["calls"]), (1, 1))
+        self.assertNotIn("p3", found.records)
 
     def test_active_players_are_asked_again_sooner(self):
         self.run_step(self.ANSWERS)
@@ -331,17 +342,17 @@ class WholeStep(unittest.TestCase):
         down = net.FetchError("down")
         with self.assertLogs("pipeline.records", "WARNING"):
             out, _ = self.run_step({"sparql": down, "api": down}, now=NOW + timedelta(days=30))
-        self.assertEqual(list(out), ["p1"])
+        self.assertEqual(list(out.records), ["p1"])
         with mock.patch.object(records, "resolve_records", side_effect=KeyError("x")), \
                 self.assertLogs("pipeline.records", "ERROR"):
-            self.assertEqual(records.records_for_build({}, {}), {})
+            self.assertEqual(records.records_for_build({}, {}), records.NOTHING)
 
     def test_wrong_property_or_shared_article_is_refused(self):
         with self.assertRaises(records.RecordSourceError):
             records.parse_articles(sparql([], formatter="https://example.org/$1"))
         both = {**self.ANSWERS, "sparql": sparql([("Q1", "100", "Twins"), ("Q3", "300", "Twins")])}
         out, stats = self.run_step(both)
-        self.assertEqual((out, stats["matched"], stats["calls"]), ({}, 0, 0))
+        self.assertEqual((out.records, stats["matched"], stats["calls"]), ({}, 0, 0))
 
     def test_api_error_is_a_failed_call(self):
         with self.assertRaises(records.RecordSourceError):

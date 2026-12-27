@@ -148,6 +148,29 @@ class TestCreditAndMaidens(unittest.TestCase):
         self.assertEqual(dict(kohli.dismissed_by_type), {})
 
 
+class TestMeetings(unittest.TestCase):
+    """Who faced whom, innings by innings, from both sides."""
+
+    def test_each_batter_against_each_bowler(self):
+        players = build(simple_t20()).players
+        faced = {(b, w): [m.to_list() for m in met]
+                 for b in ("p-rohit", "p-kohli") for w, met in players[b].faced.items()}
+        # [match, innings, runs, balls, dots, fours, sixes, how out]
+        self.assertEqual(faced[("p-rohit", "p-starc")], [["m1", 1, 5, 3, 1, 1, 0, ""]])
+        # Six, a wide (not faced), a dot and a wicket.
+        self.assertEqual(faced[("p-kohli", "p-starc")], [["m1", 1, 6, 3, 2, 0, 1, "caught"]])
+        self.assertEqual(faced[("p-kohli", "p-zampa")][0][2:4], [5, 4])
+        self.assertIs(players["p-starc"].bowled_to["p-kohli"][0], players["p-kohli"].faced["p-starc"][0])
+
+    def test_a_run_out_is_no_wicket_for_the_bowler(self):
+        players = build(maiden_over_match(), "odi").players
+        met = [m for p in players.values() for ms in p.faced.values() for m in ms]
+        self.assertTrue(met)
+        self.assertNotIn("run out", {m.out for m in met})
+        self.assertEqual(sum(1 for m in met if m.out),
+                         sum(p.bowl_overall.wickets for p in players.values()))
+
+
 class TestEntryPhase(unittest.TestCase):
     def test_boundaries(self):
         self.assertEqual(entry_phase(0), "new")

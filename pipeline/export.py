@@ -16,6 +16,7 @@ import logging
 from pathlib import Path
 
 from .analyze import Cohort, analyse_player, cohort_reference
+from .bio import check_player_bio
 from .config import ALL_FORMATS, BOWLING_TYPES, FORMATS, THRESHOLDS
 from .ids import slugify, team_id
 from .metrics.base import dict_of_splits
@@ -266,12 +267,14 @@ def cohorts_by_key(aggregators: dict) -> dict[str, Cohort]:
 
 def export_players(aggregators: dict, metadata: dict, out_dir: Path,
                    *, pretty: bool = False, photos: dict[str, dict] | None = None,
-                   records: dict[str, dict] | None = None) -> dict:
+                   records: dict[str, dict] | None = None,
+                   bios: dict[str, dict] | None = None) -> dict:
     """Write players/, players.json and cohorts.json.
 
     ``aggregators`` is keyed by formatKey. ``photos`` maps person ids to the
     optional photo (``photos.resolve_photos``), ``records`` to their career
-    figures from Wikipedia (``records.resolve_records``). Returns the index
+    figures from Wikipedia and ``bios`` to their biodata
+    (``records.resolve_records``). Returns the index
     rows, the slug of every exported player, keyed by person id, and the tally
     of the comparison with those records.
     """
@@ -347,6 +350,9 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
         if player_id in records_of:
             record_block["record"] = check_player(records_of[player_id], payloads)
             tally.add(player, record_block["record"], payloads)
+        if bio := (bios or {}).get(player_id):
+            record_block["bio"] = check_player_bio(bio, {
+                fmt: span for fmt, (_a, r) in per_fmt.items() if (span := r.career_span())[0]})
         total_bytes += write_json(players_dir / f"{slug}.json", {
             "id": player_id, "slug": slug, "name": name, "scorecardName": scorecard,
             "gender": gender, "meta": meta, "formats": payloads, **record_block,

@@ -1,10 +1,8 @@
 """Temporary: what a full build with match-ups and known names looks like."""
-import collections, json, re, sys, zlib, urllib.parse, urllib.request
+import json, re, sys, zlib
+from collections import Counter
 sys.path.insert(0, ".")
 from pathlib import Path
-from pipeline import records, net
-from pipeline.photos import USER_AGENT, WIKIDATA_SPARQL, cricinfo_ids
-from pipeline.sources.cricsheet import load_register
 out = Path(sys.argv[1])
 man = json.loads((out / "manifest.json").read_text())
 for c in man["quality"]["checks"]:
@@ -32,40 +30,26 @@ zampa = next(r["id"] for r in index if r["scorecardName"] == "A Zampa")
 for fmt, x in k["formats"].items():
     m = x["duels"]["faced"].get(zampa, [])
     print("KOHLI v ZAMPA", fmt, len(m), [sum(i[j] for i in m) for j in range(2, 7)], sum(1 for i in m if i[7]), x["batting"]["vsBowler"].get(zampa))
-def ask(url, accept="application/json"):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept}), timeout=100)
-# labels and facts Wikidata holds for the same ids
-def sparql(q):
-    return json.load(ask(WIKIDATA_SPARQL + "?" + urllib.parse.urlencode({"query": q, "format": "json"}), "application/sparql-results+json"))["results"]["bindings"]
-ids = cricinfo_ids(load_register()); mine = {r["id"] for r in index}
-want = {c: pid for pid, cs in ids.items() if pid in mine for c in cs}
-def cover(name, q):
-    try:
-        got = sparql(q); hit = collections.defaultdict(list)
-        for b in got:
-            if b["id"]["value"] in want: hit[want[b["id"]["value"]]].append(b.get("v", {}).get("value"))
-        print("WIKIDATA", name, "rows", len(got), "of our players", len(hit), {k: hit.get(k, [])[:12] for k in ("ba607b88", "a343262c", "462411b3")})
-        return hit
-    except Exception as e: print("WIKIDATA", name, "failed", e)
-labels = cover("labels", 'SELECT ?id ?v WHERE { ?i wdt:P2697 ?id ; rdfs:label ?v . FILTER(LANG(?v)="en") }')
-if labels:
-    left = [u for u in unres if u[0] not in labels]
-    print("LABELS left with initials", len(left), left[:40]); print("LABELS sample", [(u[1], u[2], labels[u[0]]) for u in unres if u[0] in labels][:80])
-cover("born", "SELECT ?id ?v WHERE { ?i wdt:P2697 ?id ; wdt:P569 ?v }")
-cover("birthplace", 'SELECT ?id ?v WHERE { ?i wdt:P2697 ?id ; wdt:P19 ?p . ?p rdfs:label ?v . FILTER(LANG(?v)="en") }')
-cover("height", "SELECT ?id ?v WHERE { ?i wdt:P2697 ?id ; wdt:P2048 ?v }")
-cover("awards", 'SELECT ?id ?v WHERE { ?i wdt:P2697 ?id ; wdt:P166 ?p . ?p rdfs:label ?v . FILTER(LANG(?v)="en") }')
-# the infoboxes themselves
-people = ["Sachin Tendulkar", "Virat Kohli", "Joe Root", "Ellyse Perry", "Adam Zampa", "Ravindra Jadeja", "Harmanpreet Kaur"]
-teams = ["India national cricket team", "Australia national cricket team", "England cricket team", "India women's national cricket team", "Australia women's national cricket team", "Nepal national cricket team", "West Indies cricket team"]
-for group in (people, teams):
-    pages = records.fetch_articles(group)
-    for t in group:
-        text = records._REF.sub("", records._COMMENT.sub("", pages.get(t, {}).get("text", "")))
-        i = text.lower().find("{{infobox"); print("INFOBOX", t, "->", pages.get(t, {}).get("title")); print(text[i:i + 6500].replace("\n", " ⏎ "))
-r = next(r for r in index if r["id"] == "a343262c"); print("ROOT", r["name"], r.get("photo"))
-for u in ("https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/England_captain_Joe_Root_2019.jpg/500px-England_captain_Joe_Root_2019.jpg",
-          "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Virat_Kohli_during_the_India_vs_Aus_4th_Test_match_at_Narendra_Modi_Stadium_on_09_March_2023.jpg/500px-Virat_Kohli_during_the_India_vs_Aus_4th_Test_match_at_Narendra_Modi_Stadium_on_09_March_2023.jpg"):
-    try:
-        x = ask(u, "image/*"); b = x.read(); print("PHOTO", x.status, x.headers.get("content-type"), len(b), u[-50:])
-    except Exception as e: print("PHOTO failed", e, u[-50:])
+
+# Biodata: how much there is, and a look at the least certain values.
+bios, awards, odd = Counter(), Counter(), []
+for path in (out / "players").glob("*.json"):
+    p = json.loads(path.read_text())
+    b = p.get("bio")
+    if not b:
+        continue
+    bios["players"] += 1
+    bios.update(k for k in b)
+    awards.update(a["name"] for a in b.get("awards", []))
+    for k in ("birthPlace", "role", "batting", "bowling", "span", "fullName"):
+        if k in b and (len(b[k]) > 60 or any(c in b[k] for c in "{}[]|<>=")):
+            odd.append(f"{p['name']} {k}: {b[k]}")
+print("BIO", dict(bios))
+print("BIO awards", awards.most_common(60))
+print("BIO odd", len(odd), odd[:40])
+print("BIO heights", Counter(json.loads(x.read_text()).get("bio", {}).get("heightCm") for x in (out / "players").glob("*.json")).most_common(8))
+sides = {x.stem: json.loads(x.read_text()) for x in (out / "teams").glob("*.json") if x.stem != "index"}
+print("BIO teams without", sorted(t for t, d in sides.items() if "bio" not in d))
+for t, d in sorted(sides.items()):
+    if d.get("bio", {}).get("tournaments"):
+        print("BIO team", t, json.dumps({k: v for k, v in d["bio"].items() if k != "source"}, ensure_ascii=False)[:700])

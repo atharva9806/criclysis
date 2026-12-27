@@ -278,12 +278,106 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
       : `${int(i.wickets)}/${int(i.runsConceded)} ${i.ballsBowled === null ? "" : `in ${overs(i.ballsBowled)} ${i.ballsBowled === 6 ? "over" : "overs"} `}v ${i.opponent}, ${date(i.playedOn)}`,
   }));
   const percentiles = byDiscipline(p.profile, batLead ? "batting" : "bowling");
-  const recentTable = (id: string, title: string, first: boolean, children: ReactNode) => (
-    <div id={id} tabIndex={-1} className={first ? "" : "mt-6"}>
+  const recentTable = (id: string, title: string, children: ReactNode) => (
+    <div key={id} id={id} tabIndex={-1}>
       <h3 className="mb-3 font-display text-lg font-bold uppercase tracking-[0.03em]">{title}</h3>
       <TableWrap caption={`Recent ${FORMAT_LABEL[fmt]} innings: ${title.toLowerCase()}`}>{children}</TableWrap>
     </div>
   );
+  const battingTable = p.recentBatting.length ? (
+    recentTable("recent-batting", "Batting", <>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Format</th>
+            <th scope="col" className="num">Runs</th>
+            <th scope="col">Opposition</th>
+            <ColHead abbr="BF" term="Balls faced" />
+            <ColHead abbr="SR" term="Strike rate" help="runs per 100 balls" />
+            <ColHead abbr="4s" term="Fours" />
+            <ColHead abbr="6s" term="Sixes" />
+            <ColHead abbr="Pos" term="Batting position" />
+            <th scope="col">Dismissal</th>
+            <th scope="col">Match</th>
+          </tr>
+        </thead>
+        <tbody>
+          {p.recentBatting.map((i) => (
+            <tr key={`${i.matchId}-${i.inningsNo}`}>
+              <th scope="row" className="whitespace-nowrap !font-normal">
+                <Link href={`/matches/${i.matchId}`} className="link-quiet">
+                  {date(i.playedOn)}
+                </Link>
+              </th>
+              <td>{FORMAT_LABEL[fmt]}</td>
+              <td className="num font-semibold">
+                {int(i.runs)}
+                {i.out === false ? "*" : ""}
+              </td>
+              <td>
+                <span className="inline-flex items-center gap-2">
+                  <Flag mark={teamMark(i.opponent)} size="xs" />
+                  {i.opponent}
+                </span>
+                {i.venue ? <span className="block text-xs text-muted">{i.venue}</span> : null}
+              </td>
+              <td className="num">{int(i.ballsFaced)}</td>
+              <td className="num">{num(inningsStrikeRate(i))}</td>
+              <td className="num">{int(i.fours)}</td>
+              <td className="num">{int(i.sixes)}</td>
+              <td className="num">{int(i.position)}</td>
+              <td className="whitespace-nowrap">{i.out === false ? "not out" : (i.dismissal ?? DASH)}</td>
+              <td>
+                <ScorecardLink i={i} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </>)
+  ) : null;
+  const bowlingTable = p.recentBowling.length ? (
+    recentTable("recent-bowling", "Bowling", <>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Format</th>
+            <ColHead abbr="Wkts" term="Wickets" />
+            <ColHead abbr="Runs" term="Runs conceded" />
+            <th scope="col">Opposition</th>
+            <th scope="col" className="num">Overs</th>
+            <ColHead abbr="Mdns" term="Maidens" />
+            <ColHead abbr="Econ" term="Economy rate" help="runs per over" />
+            <th scope="col">Match</th>
+          </tr>
+        </thead>
+        <tbody>
+          {p.recentBowling.map((i, k) => (
+            <tr key={`${i.matchId}-${k}`}>
+              <th scope="row" className="whitespace-nowrap !font-normal">
+                <Link href={`/matches/${i.matchId}`} className="link-quiet">
+                  {date(i.playedOn)}
+                </Link>
+              </th>
+              <td>{FORMAT_LABEL[fmt]}</td>
+              <td className="num font-semibold">{int(i.wickets)}</td>
+              <td className="num">{int(i.runsConceded)}</td>
+              <td>
+                <span className="inline-flex items-center gap-2">
+                  <Flag mark={teamMark(i.opponent)} size="xs" />
+                  {i.opponent}
+                </span>
+              </td>
+              <td className="num">{overs(i.ballsBowled)}</td>
+              <td className="num">{int(i.maidens)}</td>
+              <td className="num">{num(inningsEconomy(i))}</td>
+              <td>
+                <ScorecardLink i={i} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </>)
+  ) : null;
   const lastBowl = p.form.bowling;
   const bowlForm = lastBowl && bowlRates({ balls: lastBowl.balls, runs: lastBowl.runsConceded, wickets: lastBowl.wickets, dots: 0, fours: 0, sixes: 0 });
   const formTable = batLead ? "recent-batting" : "recent-bowling";
@@ -408,100 +502,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
         ) : null}
 
         <Section id="recent" title={`Recent ${FORMAT_LABEL[fmt]} innings`} sub="The date and the last column open the match.">
-          {p.recentBatting.length ? (
-            recentTable("recent-batting", "Batting", true, <>
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Format</th>
-                    <th scope="col">Opposition</th>
-                    <th scope="col" className="num">Runs</th>
-                    <ColHead abbr="BF" term="Balls faced" />
-                    <ColHead abbr="SR" term="Strike rate" help="runs per 100 balls" />
-                    <ColHead abbr="4s" term="Fours" />
-                    <ColHead abbr="6s" term="Sixes" />
-                    <ColHead abbr="Pos" term="Batting position" />
-                    <th scope="col">Dismissal</th>
-                    <th scope="col">Match</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {p.recentBatting.map((i) => (
-                    <tr key={`${i.matchId}-${i.inningsNo}`}>
-                      <th scope="row" className="whitespace-nowrap !font-normal">
-                        <Link href={`/matches/${i.matchId}`} className="link-quiet">
-                          {date(i.playedOn)}
-                        </Link>
-                      </th>
-                      <td>{FORMAT_LABEL[fmt]}</td>
-                      <td>
-                        <span className="inline-flex items-center gap-2">
-                          <Flag mark={teamMark(i.opponent)} size="xs" />
-                          {i.opponent}
-                        </span>
-                        {i.venue ? <span className="block text-xs text-muted">{i.venue}</span> : null}
-                      </td>
-                      <td className="num font-semibold">
-                        {int(i.runs)}
-                        {i.out ? "" : "*"}
-                      </td>
-                      <td className="num">{int(i.ballsFaced)}</td>
-                      <td className="num">{num(inningsStrikeRate(i))}</td>
-                      <td className="num">{int(i.fours)}</td>
-                      <td className="num">{int(i.sixes)}</td>
-                      <td className="num">{int(i.position)}</td>
-                      <td className="whitespace-nowrap">{i.out ? (i.dismissal ?? DASH) : "not out"}</td>
-                      <td>
-                        <ScorecardLink i={i} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </>)
-          ) : null}
-          {p.recentBowling.length ? (
-            recentTable("recent-bowling", "Bowling", !p.recentBatting.length, <>
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Format</th>
-                    <th scope="col">Opposition</th>
-                    <th scope="col" className="num">Overs</th>
-                    <ColHead abbr="Mdns" term="Maidens" />
-                    <ColHead abbr="Runs" term="Runs conceded" />
-                    <ColHead abbr="Wkts" term="Wickets" />
-                    <ColHead abbr="Econ" term="Economy rate" help="runs per over" />
-                    <th scope="col">Match</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {p.recentBowling.map((i, k) => (
-                    <tr key={`${i.matchId}-${k}`}>
-                      <th scope="row" className="whitespace-nowrap !font-normal">
-                        <Link href={`/matches/${i.matchId}`} className="link-quiet">
-                          {date(i.playedOn)}
-                        </Link>
-                      </th>
-                      <td>{FORMAT_LABEL[fmt]}</td>
-                      <td>
-                        <span className="inline-flex items-center gap-2">
-                          <Flag mark={teamMark(i.opponent)} size="xs" />
-                          {i.opponent}
-                        </span>
-                      </td>
-                      <td className="num">{overs(i.ballsBowled)}</td>
-                      <td className="num">{int(i.maidens)}</td>
-                      <td className="num">{int(i.runsConceded)}</td>
-                      <td className="num font-semibold">{int(i.wickets)}</td>
-                      <td className="num">{num(inningsEconomy(i))}</td>
-                      <td>
-                        <ScorecardLink i={i} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </>)
-          ) : null}
+          <div className="space-y-6">{batLead ? [battingTable, bowlingTable] : [bowlingTable, battingTable]}</div>
           {!p.recentBatting.length && !p.recentBowling.length ? <Muted>No recent innings in this format.</Muted> : null}
         </Section>
 

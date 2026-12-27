@@ -12,7 +12,7 @@ In short:
 | [Cricsheet](https://cricsheet.org) JSON archives | Every ball of every match: batter, bowler, runs, extras, wickets, plus match info | CC BY 4.0 |
 | Cricsheet people register (`register/people.csv`) | A link from ESPNcricinfo player ids to Cricsheet person ids, used to attach bowling styles, career records, names, biodata and photos | CC BY 4.0 |
 | `data/player_styles.csv` | Bowling style, batting hand, role and country | Not open data; see section 2 |
-| `data/styles.csv` | 72 hand-curated corrections | Part of this repository |
+| `data/styles.csv` | 74 hand-curated corrections | Part of this repository |
 | [Wikimedia Commons](https://commons.wikimedia.org) | Player photos, each with its author and licence; never a number | Per image: CC0, public domain, CC BY, CC BY-SA or GODL-India; see section 3 |
 | [Wikidata](https://www.wikidata.org) | The link from a player's ESPNcricinfo id to their article and image; awards; the name of players without an article | CC0; see sections 3 and 6 |
 | [English Wikipedia](https://en.wikipedia.org) articles | Career totals where Cricsheet lacks matches, and a check on every other career (section 4); the names players are shown by, and biodata of players and teams (section 6) | CC BY-SA 4.0 |
@@ -135,9 +135,15 @@ fetched for it.
 
 ### `data/styles.csv`
 
-72 hand-curated rows for frequently seen international bowlers, marked
-`source=curated`. It arrived in the same commit; who curated it, and from what
-reference, is not recorded. It is the place for corrections.
+74 hand-curated rows for frequently seen international bowlers. The 63 marked
+`source=curated` arrived in the same commit; who curated them, and from what
+reference, is not recorded. It is the place for corrections, and the 11 marked
+`source=corrected` were put right on 27 Dec 2026: nine rows of this file that
+`player_styles.csv` and the player's Wikipedia article (or, for three players
+without one read, `player_styles.csv` alone) contradicted, and two players
+whose article contradicted `player_styles.csv`. Every build logs the players
+whose article still differs from ours on left or right, or on pace or spin
+(`biodata: our playing style differs`).
 
 ### How a row finds its player
 
@@ -326,9 +332,10 @@ with them.
 
 - **Players.** Full name, birth date and birthplace, date of death, height,
   nicknames, role, batting and bowling style, the years of the international
-  career, first and last match in each format with cap number, and domestic
-  and league teams. Where the article has no full name, role or style, the
-  site shows the one from section 2.
+  career (one span over every country played for), first and last match in
+  each format with cap number, and domestic and league teams. Where the
+  article has no full name, role or style, the site shows the one from
+  section 2.
 - **Teams.** Nicknames, governing body, captains, coach, ICC status, the year
   of Test status, and entries and best result in the World Cup, the T20 World
   Cup and the World Test Championship.
@@ -338,19 +345,42 @@ with them.
   players, and 198 of the 199 national sides (all but Swaziland's men). The
   three composite sides, such as the ICC World XI, are not looked up. Not
   every article has every fact: 2,719 players have a birth date, 767 a height.
-- **Left out.** A value that cannot be read plainly. A debut dated after the
-  player's first innings here in that format, or a last match dated before
-  their latest one: the article is wrong or behind. A birth date that would
-  put the first match before the age of 10 or after 60, and a date of death
-  before the last match here. For teams, a world title that a final we hold
-  gives to another side; a final won that the article does not have yet is
-  added. An ICC status of "affiliate", which the ICC ended in 2017, and the
-  status of a women's side where it differs from the men's: the member is the
-  country's board, so one of the two articles is old.
+- **Left out.** A value that cannot be read plainly, has wiki markup left in
+  it, or says "none", "N/A" or "unknown". A birth date that would put the first
+  match before the age of 10 or after 60, and a date of death before the last
+  match here. An ICC status of "affiliate", which the ICC ended in 2017, and
+  the status of a women's side where it differs from the men's: the member is
+  the country's board, so one of the two articles is old.
+- **Checked against our matches.** A player took part in a match when they are
+  in Cricsheet's list of the side, also without batting or bowling.
+  - *A first or last match that we hold* gets our opponent and the match's
+    first day.
+  - *One that we do not hold* is left out when it cannot have been played: when
+    the player's side had a match that day without them; when Cricsheet's
+    official match numbers leave no gap around that day; when we hold as many
+    of the player's matches as the article counts, up to the article's own date
+    or last match; or when it is later than their first match here, or earlier
+    than their latest. A date from before our coverage stands. An opponent
+    that is the player's own side is not shown.
+  - *The span* is left out when it does not cover the years of our matches, or
+    when one of several countries has none.
+  - *Cap numbers* are given in the order of debut, for each country, gender and
+    format. One that two players of a country share is left out for both, and so
+    is one that breaks the order: the largest set in order stays, and where two
+    sets are as large, only what they have in common. For a player of two
+    countries a cap is shown only when all their matches in the format, from
+    the debut on, were for one of them.
+  - *Batting and bowling* are left to section 2 where the article says another
+    hand or arm, or pace instead of spin: the splits are worked out with the
+    styles there, and one page should not say two things.
+  - *World titles.* One that a final we hold gives to another side is left out,
+    and a final won that the article does not have yet is added. The number of
+    tournaments is left out when we hold matches from more than that.
 - **Limits.** Everything else is as the article says. Volunteers write it, it
   can be wrong or out of date, and our match data cannot check a height, a
   birthplace, a captain or a coach. World titles from before our coverage are
-  not checked either.
+  not checked either. Nor is a first or last match that we lack, beyond the
+  rules above: it can still be a day out.
 
 ### Awards
 

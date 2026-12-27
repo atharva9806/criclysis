@@ -22,11 +22,11 @@ from pathlib import Path
 
 from . import corpus as corpus_mod
 from .aggregate import Aggregator
-from .bio import check_team_bio, finals_played
+from .bio import Career, Played, check_player_bios, check_team_bio, editions_played, finals_played
 from .config import (BOWLING_TYPES, FORMATS, GENDERS, PHASES, ROOT, SCHEMA_VERSION,
                      SOURCES, THRESHOLDS, format_key)
 from .enrich import resolve, split_maps
-from .export import export_players, write_json
+from .export import _gender_of, export_players, write_json
 from .fingerprint import fingerprint, generated_at
 from .matches import build_match_row, sort_key
 from .names import display_name
@@ -73,6 +73,8 @@ class Builder:
         # side played is kept for the warning that says which.
         self.dual_gender = {pid for pid, genders in corpus.id_genders.items() if len(genders) > 1}
         self.appearances: dict[str, list[tuple[str, str, str, str, str]]] = defaultdict(list)
+        # (gender, person id) -> format -> their matches, for the biodata.
+        self.played: dict[tuple[str, str], dict[str, list[Played]]] = defaultdict(lambda: defaultdict(list))
 
     def aggregator(self, fmt: str, gender: str) -> Aggregator:
         fk = format_key(fmt, gender)
@@ -91,30 +93,31 @@ class Builder:
                                         country=venues.country(info.get("venue", ""),
                                                                info.get("city")))
         self.aggregator(fmt, gender).add_match(match, deliveries)
-        if self.dual_gender:
-            self._note_appearances(fmt, match, deliveries)
         row = build_match_row(raw, match_id, fmt, venue_key=key, country=match.country)
+        self._note_appearances(fmt, match, deliveries, row)
         self.matches.append(row)
         figures = self.teams.add(row, deliveries)
         self.venues.add(row, figures.bowling_totals())
 
-    def _note_appearances(self, fmt: str, match, deliveries) -> None:
-        """Where each person filed under both genders played: (gender, format,
-        match id, name, team), from the XIs and the deliveries."""
+    def _note_appearances(self, fmt: str, match, deliveries, row: dict) -> None:
+        """Who was in each side, from the XIs and the deliveries. For the persons
+        filed under both genders also as (gender, format, match id, name, team)."""
         seen: dict[str, tuple[str, str]] = {}
         for team, squad in match.players.items():
             for name in squad:
-                pid = match.registry.get(name)
-                if pid in self.dual_gender:
+                if pid := match.registry.get(name):
                     seen.setdefault(pid, (name, team))
         for d in deliveries:
             for pid, name, team in ((d.batter_id, d.batter, d.batting_team),
                                     (d.non_striker_id, d.non_striker, d.batting_team),
                                     (d.bowler_id, d.bowler, d.bowling_team)):
-                if pid in self.dual_gender:
-                    seen.setdefault(pid, (name, team))
+                if pid and pid not in seen:
+                    seen[pid] = (name, team)
         for pid, (name, team) in seen.items():
-            self.appearances[pid].append((match.gender, fmt, match.match_id, name, team))
+            against = next((t["name"] for t in row["teams"] if t["name"] != team), "")
+            self.played[match.gender, pid][fmt].append(Played(row["startDate"], row["endDate"], team, against))
+            if pid in self.dual_gender:
+                self.appearances[pid].append((match.gender, fmt, match.match_id, name, team))
 
     def _warn_dual_gender(self, index: list[dict]) -> None:
         """Name each person filed under both genders, with where each side
@@ -165,6 +168,16 @@ class Builder:
             row["playerOfMatch"] = [{**p, "name": known.get(p["id"], p["name"])}
                                     for p in row["playerOfMatch"]]
 
+    def careers(self, wikipedia: Found) -> dict[str, Career]:
+        """What we hold on each player with biodata, to check it with."""
+        out = {}
+        for pid in wikipedia.bios:
+            gender = _gender_of(pid, {fk: (agg, agg.players[pid]) for fk, agg in self.aggregators.items()
+                                      if pid in agg.players})
+            out[pid] = Career(gender, self.played[gender, pid], wikipedia.records.get(pid),
+                              self.hands.get(pid, ""), self.styles.get(pid, ""))
+        return out
+
     # ------------------------------------------------------------------
     def person_ids(self) -> set[str]:
         """The players export will write: a batting or bowling record in some format."""
@@ -196,8 +209,16 @@ class Builder:
             agg.finalise()
             agg.add_ground_splits(ratings.get(fk, {}))
 
+        bios, counts = check_player_bios(wikipedia.bios, self.careers(wikipedia), self.matches)
+        if bios:
+            log.info("biodata: of %d players, %s", len(bios),
+                     ", ".join(f"{n} {what}" for what, n in sorted(counts.items())) or "nothing left out")
+        for key, ours in (("batting", self.hands), ("bowling", self.styles)):
+            if odd := [f"{bio['source']['title']} ({bio[key]} / {ours.get(pid, '')})"
+                       for pid, bio in wikipedia.bios.items() if key in bio and key not in bios[pid]]:
+                log.info("biodata: our playing style differs from the article's, %s: %s", key, "; ".join(odd))
         players = export_players(self.aggregators, metadata, out_dir, pretty=pretty, photos=photos,
-                                 records=wikipedia.records, bios=wikipedia.bios)
+                                 records=wikipedia.records, bios=bios)
         self._warn_dual_gender(players["index"])
 
         ranks = featured_ranks((row["id"], row["startDate"], row["event"]) for row in self.matches)
@@ -215,10 +236,11 @@ class Builder:
             stale.unlink()
         index, files = self.teams.files(self.aggregators, players["slugs"], self.venues)
         write_json(teams_dir / "index.json", index, pretty=pretty)
-        finals = finals_played(self.matches)
+        finals, editions = finals_played(self.matches), editions_played(self.matches)
         for tid, payload in files.items():
             if tid in wikipedia.teams:
-                payload["bio"], wrong = check_team_bio(wikipedia.teams[tid], tid, payload["gender"], finals)
+                payload["bio"], wrong = check_team_bio(wikipedia.teams[tid], tid, payload["gender"],
+                                                       finals, editions)
                 for text in wrong:
                     log.info("biodata: %s, %s", tid, text)
             write_json(teams_dir / f"{tid}.json", payload, pretty=pretty)

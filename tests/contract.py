@@ -355,7 +355,7 @@ TEAM_BIO = Obj({
     "source": BIO_SOURCE, "nicknames?": Arr(Str()), "association?": Str(), "coach?": Str(),
     "captains?": Map(Str(), allowed=("test", "odi", "t20i", "all")),
     "iccStatus?": Str(), "iccSince?": Int(), "testSince?": Int(),
-    "tournaments?": Map(Obj({"entries": Int(), "best": Str(), "result?": Lit("won", "final"),
+    "tournaments?": Map(Obj({"entries?": Int(), "best": Str(), "result?": Lit("won", "final"),
                              "years?": Arr(Int())}),
                         allowed=("World Cup", "T20 World Cup", "World Test Championship")),
 })

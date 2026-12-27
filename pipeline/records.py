@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import net
-from .bio import agreed_status, player_bio, team_article, team_bio, team_name
+from .bio import agreed_status, player_bio, split_params, team_article, team_bio, team_name
 from .config import CACHE_DIR
 from .names import known_name
 from .photos import (CRICINFO_PROPERTY, FORMATTER_HOST, MAX_URL_LENGTH, USER_AGENT,
@@ -51,7 +51,7 @@ ARTICLE_BASE = "https://en.wikipedia.org/wiki/"
 
 CACHE_FILE = CACHE_DIR / "records" / "records.json"
 #: refresh.yml puts this in the actions/cache key.
-CACHE_VERSION = 5
+CACHE_VERSION = 6
 #: A record younger than this is reused. Active players' articles change after
 #: every match; the others hardly ever.
 MAX_AGE_ACTIVE = timedelta(hours=20)
@@ -118,37 +118,11 @@ def infobox(text: str, template: re.Pattern = _TEMPLATE) -> dict[str, str] | Non
     found = list(template.finditer(text))
     if len(found) != 1:
         return None
-    start = found[0].end()
-    params: list[str] = []
-    piece_start = i = start
-    braces, links = 0, 0
-    while i < len(text):
-        pair = text[i:i + 2]
-        if pair == "{{":
-            braces += 1
-            i += 2
-        elif pair == "}}":
-            if braces == 0:
-                params.append(text[piece_start:i])
-                break
-            braces -= 1
-            i += 2
-        elif pair == "[[":
-            links += 1
-            i += 2
-        elif pair == "]]":
-            links = max(0, links - 1)
-            i += 2
-        elif text[i] == "|" and not braces and not links:
-            params.append(text[piece_start:i])
-            i += 1
-            piece_start = i
-        else:
-            i += 1
-    else:
-        return None  # never closed
+    read = split_params(text, found[0].end())
+    if read is None:
+        return None
     out: dict[str, str] = {}
-    for param in params:
+    for param in read[0]:
         key, eq, value = param.partition("=")
         key, value = _key(key), value.strip()
         if eq and value:
@@ -176,7 +150,8 @@ def plain(value: str | None) -> str:
     """A parameter's visible text. Contains NUL when a template is not known."""
     text = value or ""
     for _ in range(5):
-        new = _INNER.sub(_template_text, text)
+        # Links first: a piped one in a template would be taken for two arguments.
+        new = _INNER.sub(_template_text, _LINK.sub(r"\1", text))
         if new == text:
             break
         text = new

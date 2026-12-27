@@ -342,9 +342,10 @@ export type CareerRecord = {
 
 /** The article a biodata block was read from (CC BY-SA 4.0). */
 export type BioSource = { title: string; url: string; revision: number; checked: string };
+/** `against` is "" when the article's opponent cannot be right. */
 type Appearance = { date: string; against: string };
 
-/** Who a player is, from their English Wikipedia article; awards are Wikidata's. Only what it says. */
+/** Who a player is, from their English Wikipedia article; awards are Wikidata's. Only what it says and our matches do not contradict. */
 export type PlayerBio = {
   source: BioSource;
   fullName?: string;
@@ -377,8 +378,8 @@ export type TeamBio = {
   iccStatus?: string;
   iccSince?: number;
   testSince?: number;
-  /** `years` are the titles when `result` is "won", the lost finals when it is "final". */
-  tournaments?: Partial<Record<Tournament, { entries: number; best: string; result?: "won" | "final"; years?: number[] }>>;
+  /** `years` are the titles when `result` is "won", the lost finals when it is "final"; no `entries` when the article's count is behind our matches. */
+  tournaments?: Partial<Record<Tournament, { entries?: number; best: string; result?: "won" | "final"; years?: number[] }>>;
 };
 
 /** One of the checks of a finished build (pipeline/audit.py). */

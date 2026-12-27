@@ -75,7 +75,7 @@ function WorldTitles({ tournaments }: { tournaments: NonNullable<TeamBio["tourna
               </span>
             )}
             {r.years?.length ? <span className="mt-1 font-semibold tabular-nums">{r.years.join(", ")}</span> : null}
-            <span className="mt-auto pt-2 text-sm text-muted">Played in {plural(r.entries, "tournament")}</span>
+            {r.entries ? <span className="mt-auto pt-2 text-sm text-muted">Played in {plural(r.entries, "tournament")}</span> : null}
           </li>
         );
       })}

@@ -65,6 +65,12 @@ describe("AboutTeam", () => {
     expect(html).toContain("World Test Championship Runners-up best finish 2021, 2023 Played in 3 tournaments");
   });
 
+  it("does not say in how many tournaments it played when that is not known", () => {
+    const html = text(render({ bio: bio({ tournaments: { "T20 World Cup": { best: "Champions", result: "won", years: [2021] }, "World Test Championship": { best: "8th place" } } }) }));
+    expect(html).toContain("T20 World Cup 1 title 2021 World Test Championship 8th place best finish");
+    expect(html).not.toContain("Played in");
+  });
+
   it("counts the finals won, says from when, and opens a best-of-three at its last match", () => {
     const html = render({ finals: [final("9", "won", ["8", "9"]), final("5", "lost"), final("3", "none")] });
     expect(text(html)).toContain("3 finals in our data, 1 won. Our data starts on 1 Jan 2002, so older finals are missing.");

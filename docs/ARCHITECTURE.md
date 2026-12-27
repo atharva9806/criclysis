@@ -153,13 +153,13 @@ type PlayerPhoto = {
 
 // `bio` on the player file (pipeline/bio.py), only with `build --records`: who the player is, from the infobox of
 // the same article, plus awards from Wikidata (DATA_SOURCES.md §6). Every key but `source` is optional: a value that
-// cannot be read plainly is left out, and so is a date our own innings contradict (check_player_bio).
+// cannot be read plainly is left out, and so is one that our own matches contradict (check_player_bios).
 type PlayerBio = {
   source: BioSource;
   fullName?: string; born?: string; birthPlace?: string; died?: string;      // dates are YYYY-MM-DD
   heightCm?: number; nicknames?: string[]; role?: string; batting?: string; bowling?: string;
-  span?: string;                                                             // "2008–present"
-  debuts?: Partial<Record<Fmt, { date: string; against: string; cap?: number }>>;
+  span?: string;                                                             // "2008–present", over every country played for
+  debuts?: Partial<Record<Fmt, { date: string; against: string; cap?: number }>>;   // the match's first day; `against` "" when unknown
   last?: Partial<Record<Fmt, { date: string; against: string }>>;
   clubs?: { name: string; years: string }[];                                 // at most 24
   awards?: { name: string; years: number[] }[];                              // Wikidata "award received" (P166)
@@ -313,7 +313,7 @@ type TeamBio = {
   iccStatus?: string; iccSince?: number;                      // the present status, and the year it was given
   testSince?: number;                                         // the year of Test status, not of the first Test
   tournaments?: Partial<Record<"World Cup" | "T20 World Cup" | "World Test Championship",
-    { entries: number; best: string; result?: "won" | "final"; years?: number[] }>>;   // years: titles won, or finals lost
+    { entries?: number; best: string; result?: "won" | "final"; years?: number[] }>>;   // years: titles won, or finals lost
 };
 type TeamFormat = {
   formatKey: FormatKey;
@@ -354,7 +354,7 @@ type PhaseRow = { phase: string; label: string; innings: number; balls: number; 
 
 `slug` is null when the player is below the export gates and has no page.
 
-World titles are checked against the finals in `matches.json` (`check_team_bio`): a title that a final we hold gives to another side is dropped, and a final won that the article does not have yet is added. Each correction is a `biodata:` line in the build log.
+World titles are checked against the finals in `matches.json` (`check_team_bio`): a title that a final we hold gives to another side is dropped, and a final won that the article does not have yet is added. `entries` is left out when our matches come from more editions than the article counts; an edition's matches start within 62 days (`editions_played`). Each correction is a `biodata:` line in the build log.
 
 ### 1.8 `winprob.json` (CHANGED)
 
@@ -667,8 +667,9 @@ The step numbers below are the ones the comments in `refresh.yml` cite. Steps 4 
        - `records: N players, M matched to a Wikipedia article, K with international figures in the infobox[; skipped: …]`
        - `records: wikidata <queried, n players | cached from <date> | unavailable, …>; C calls (F failed), A articles read, the rest cached`
        - `records: biodata of P players and S of T sides; awards of W players`
+       - `biodata: of P players, n cap left out, n date put right, …` (in the build log only): what the checks of §1.4 `bio` changed.
        - `records: N players compared; formats: fuller n, agrees n, …`, then one line for each of the first 40 disagreements.
-     - The cache versions are `CACHE_VERSION` in `pipeline/photos.py` (3) and `pipeline/records.py` (5). They are part of the cache keys, so raising one starts an empty cache and the next build asks for everything again.
+     - The cache versions are `CACHE_VERSION` in `pipeline/photos.py` (3) and `pipeline/records.py` (6). They are part of the cache keys, so raising one starts an empty cache and the next build asks for everything again.
    - `python -m pipeline winprob --genders male female`
    - `python -m pipeline replays --all --genders male female`
    - `python -m pipeline verify-replays --data data/out` checks every replay against the rest of the build (§1.9): innings totals, wickets, legal balls and penalty runs against `matches.json`, bowler figures against the player files, and team top bowlers against the replays summed. It lists the first mismatches and fails the run.

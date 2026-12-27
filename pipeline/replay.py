@@ -23,14 +23,16 @@ Player fields are indexes into ``people``; ``id`` is the Cricsheet person id,
 which is also the player id in the analytics dataset, so a replay links
 straight to player profiles.
 
-A ball has two optional trailing elements (docs/ARCHITECTURE.md §1.9),
+A ball has three optional trailing elements (docs/ARCHITECTURE.md §1.9),
 written only when the first nine cannot describe the delivery, so most balls
 stay nine long:
 
 * ``[9]`` extras by kind: Cricsheet's ``extras`` object, when it has more than
   one kind, any penalty, or a value other than ``runs.extras``
   (``{"noballs": 1, "byes": 4}``); ``null`` when only ``[10]`` is needed;
-* ``[10]`` every wicket after the first: ``[[kind, playerOut], ...]``.
+* ``[10]`` every wicket after the first: ``[[kind, playerOut], ...]``; ``null``
+  when only ``[11]`` is needed;
+* ``[11]`` ``1`` when four or six runs off the bat were not a boundary.
 
 :func:`ball_extras` and :func:`ball_wickets` read every ball, old or new.
 
@@ -86,8 +88,8 @@ def encode_ball(over: int, batter, bowler, non_striker, runs: dict, extras: dict
 
     ``runs`` and ``extras`` are the delivery's Cricsheet objects; ``wickets``
     holds a (kind, player-out index) pair for each of its wickets, in order.
-    The first nine elements mean what they always have; ``[9]`` and ``[10]``
-    are appended only when they are needed (see the module docstring).
+    The first nine elements mean what they always have; the others are
+    appended only when they are needed (see the module docstring).
     """
     runs_extras = runs.get("extras", 0)
     kinds = [k for k in EXTRA_KEYS if k in extras]
@@ -97,11 +99,12 @@ def encode_ball(over: int, batter, bowler, non_striker, runs: dict, extras: dict
     by_kind = None
     if len(kinds) > 1 or "penalty" in extras or (kinds and extras[kinds[0]] != runs_extras):
         by_kind = {k: int(extras[k]) for k in kinds}
-    if len(wickets) > 1:
-        ball += [by_kind, [list(w) for w in wickets[1:]]]
-    elif by_kind is not None:
-        ball.append(by_kind)
-    return ball
+    more = [list(w) for w in wickets[1:]] or None
+    all_run = 1 if runs.get("non_boundary") and ball[4] in (4, 6) else None
+    tail = [by_kind, more, all_run]
+    while tail and tail[-1] is None:
+        tail.pop()
+    return ball + tail
 
 
 def ball_extras(ball) -> dict[str, int]:
@@ -123,7 +126,7 @@ def ball_extras(ball) -> dict[str, int]:
 def ball_wickets(ball) -> list[tuple[str, int | None]]:
     """Every (kind, player-out index) on a replay ball, in Cricsheet's order."""
     out = [(ball[7], ball[8])] if ball[7] else []
-    if len(ball) > 10:
+    if len(ball) > 10 and ball[10]:
         out += [(kind, who) for kind, who in ball[10]]
     return out
 

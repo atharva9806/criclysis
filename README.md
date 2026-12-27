@@ -44,8 +44,9 @@ Men's and women's Tests, ODIs and T20Is, including associate nations.
   That is 4,810,633 deliveries in total. The full table is in
   [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md#coverage-read-this-before-trusting-a-career-total).
 - **Team pages:** results overall, at home, away and at neutral venues;
-  batting first and chasing; the toss; scoring by phase; venues; and
-  head-to-head pages for any two teams.
+  batting first and chasing; the toss; scoring by phase; venues; world
+  titles, finals and most player-of-the-match awards; and head-to-head pages
+  for any two teams.
 - Every match has a scorecard page.
 
 ### 2. Player analysis
@@ -66,7 +67,14 @@ balls or taken 5 wickets, in at least one format.
   by the batter's hand. Bowling styles are known for 5,650 players.
 - **Form:** the last 10 innings with the bat and with the ball, next to the
   career figures.
-- **Compare** puts two players side by side; **Strategy** turns a player's
+- **Face to face:** a batter's record against one bowler, meeting by meeting,
+  with each match linked, and who has had the better of it.
+- **Compare** puts two players side by side: their face to face, career
+  figures, formats, years, situations, percentiles and biodata.
+- **Profiles** also show the latest matches, the opponents met most, and
+  biodata and awards from Wikipedia and Wikidata. Search finds players by the
+  name people use or the scorecard name, and suggests near ones.
+- **Strategy** turns a player's
   claims into a scouting plan you can tap through: where to attack, a threat
   map of every phase and bowling type, and charts against the player's own
   overall figures.

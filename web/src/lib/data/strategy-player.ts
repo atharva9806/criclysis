@@ -62,5 +62,4 @@ async function loadPlayerDossier(slug: string, fmt?: Fmt): Promise<PlayerDossier
   };
 }
 
-// The key changes with the dossier's shape: hosted caches outlive a deployment.
-export const buildPlayerDossier = cached("buildPlayerDossier.3", loadPlayerDossier);
+export const buildPlayerDossier = cached("buildPlayerDossier", loadPlayerDossier);

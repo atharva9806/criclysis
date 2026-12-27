@@ -1,9 +1,11 @@
-import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { matches, teamSummaries, teams } from "@/db/schema";
-import type { H2HRow, MatchRow, TeamListRow, TeamPage } from "@/lib/contract/db";
+import { innings, matches, players, teamSummaries, teams } from "@/db/schema";
+import type { H2HRow, MatchRow, TeamAbout, TeamListRow, TeamPage } from "@/lib/contract/db";
 import { formatKey as toFormatKey, type Fmt, type FormatKey, type Gender, type Record5 } from "@/lib/contract/pipeline";
+import { groupFinals } from "@/lib/teams/finals";
 import { cached } from "./cache";
+import { toPlayerPhoto } from "./players";
 import { fmtOfKey, toMatchRow } from "./rows";
 
 type SummaryDbRow = typeof teamSummaries.$inferSelect;
@@ -76,6 +78,36 @@ async function loadTeam(teamId: string, fmt?: Fmt): Promise<TeamPage | null> {
   };
 }
 
+/** "Final", but also "Trophy Final" and "Super League Final", which decided two events. */
+const isFinal = sql`${matches.eventStage} ILIKE '%final' AND ${matches.eventStage} !~* '(semi|quarter|preliminary|qualifying|elimination)'`;
+
+/** Who the team is and what it has won, over every format. */
+async function loadTeamAbout(teamId: string): Promise<TeamAbout | null> {
+  const [team] = await db.select({ name: teams.name, bio: teams.bio }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  if (!team) return null;
+  const [finals, awards] = await Promise.all([
+    db.select().from(matches).where(and(involving(teamId), isFinal)).orderBy(desc(matches.endDate), asc(matches.id)),
+    db.execute<{ id: string; n: number }>(sql`
+      SELECT a->>'id' AS id, count(*)::int AS n
+      FROM ${matches} m, jsonb_array_elements(m.player_of_match) a
+      JOIN ${players} p ON p.source_id = a->>'id' AND ${teamId} = ANY(p.team_ids)
+      WHERE (m.team1_id = ${teamId} OR m.team2_id = ${teamId})
+        -- Eoin Morgan's awards for England against Ireland are not Ireland's.
+        AND NOT EXISTS (SELECT 1 FROM ${innings} i WHERE i.player_id = p.id AND i.match_id = m.id AND i.opponent = ${team.name})
+      GROUP BY 1 ORDER BY n DESC, 1 LIMIT 5`),
+  ]);
+  const ids = awards.rows.map((a) => a.id);
+  const who = ids.length ? await db.select().from(players).where(inArray(players.sourceId, ids)) : [];
+  return {
+    bio: team.bio ?? null,
+    finals: groupFinals(finals.map(toMatchRow), teamId),
+    playerOfMatch: awards.rows.flatMap((a) => {
+      const p = who.find((x) => x.sourceId === a.id);
+      return p ? [{ slug: p.slug, name: p.name, photo: toPlayerPhoto(p), count: a.n }] : [];
+    }),
+  };
+}
+
 /** Head-to-head record (from the team's summary) and every match between the two in one format. */
 async function loadHeadToHead(
   teamId: string,
@@ -125,4 +157,5 @@ async function loadTeamLabels(ids: string[]): Promise<Record<string, string>> {
 export const listTeams = cached("listTeams", loadTeams);
 export const getTeam = cached("getTeam", loadTeam);
 export const getHeadToHead = cached("getHeadToHead", loadHeadToHead);
+export const getTeamAbout = cached("getTeamAbout", loadTeamAbout);
 export const getTeamLabels = cached("getTeamLabels", loadTeamLabels);

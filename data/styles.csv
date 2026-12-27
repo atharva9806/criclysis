@@ -26,8 +26,8 @@ name,bowling_type,batting_hand,role,country,cricinfo_id,source
 JJ Bumrah,rf,right,Bowler,India,,curated
 R Ashwin,ob,right,Bowling all-rounder,India,,curated
 RA Jadeja,sla,left,Batting all-rounder,India,,curated
-Mohammed Shami,rfm,right,Bowler,India,,curated
-Mohammed Siraj,rfm,right,Bowler,India,,curated
+Mohammed Shami,rf,right,Bowler,India,,corrected
+Mohammed Siraj,rf,right,Bowler,India,,corrected
 YS Chahal,lb,right,Bowler,India,,curated
 Kuldeep Yadav,slc,left,Bowler,India,,curated
 B Kumar,rm,right,Bowler,India,,curated
@@ -39,7 +39,7 @@ Z Khan,lfm,right,Bowler,India,,curated
 I Sharma,rfm,right,Bowler,India,,curated
 PJ Cummins,rf,right,Bowler,Australia,,curated
 MA Starc,lf,left,Bowler,Australia,,curated
-JR Hazlewood,rfm,right,Bowler,Australia,,curated
+JR Hazlewood,rfm,left,Bowler,Australia,,corrected
 NM Lyon,ob,right,Bowler,Australia,,curated
 A Zampa,lb,right,Bowler,Australia,,curated
 MP Stoinis,rm,right,Batting all-rounder,Australia,,curated
@@ -59,12 +59,12 @@ BA Stokes,rfm,left,Batting all-rounder,England,,curated
 CR Woakes,rfm,right,Bowling all-rounder,England,,curated
 K Rabada,rf,left,Bowler,South Africa,,curated
 A Nortje,rf,right,Bowler,South Africa,,curated
-L Ngidi,rf,right,Bowler,South Africa,,curated
+L Ngidi,rfm,right,Bowler,South Africa,,corrected
 KA Maharaj,sla,right,Bowler,South Africa,,curated
-M Jansen,lfm,left,Bowling all-rounder,South Africa,,curated
+M Jansen,lf,right,Bowling all-rounder,South Africa,,corrected
 DW Steyn,rf,right,Bowler,South Africa,,curated
-M Morkel,rf,right,Bowler,South Africa,,curated
-TA Boult,lfm,left,Bowler,New Zealand,,curated
+M Morkel,rf,left,Bowler,South Africa,,corrected
+TA Boult,lfm,right,Bowler,New Zealand,,corrected
 TG Southee,rfm,right,Bowler,New Zealand,,curated
 MJ Henry,rfm,right,Bowler,New Zealand,,curated
 MJ Santner,sla,left,Bowling all-rounder,New Zealand,,curated
@@ -87,11 +87,13 @@ M Muralitharan,ob,right,Bowler,Sri Lanka,,curated
 BAW Mendis,lb,right,Bowler,Sri Lanka,,curated
 Shakib Al Hasan,sla,left,Batting all-rounder,Bangladesh,,curated
 Mehidy Hasan Miraz,ob,right,Bowling all-rounder,Bangladesh,,curated
-Taskin Ahmed,rf,right,Bowler,Bangladesh,,curated
+Taskin Ahmed,rf,left,Bowler,Bangladesh,,corrected
 Mustafizur Rahman,lfm,left,Bowler,Bangladesh,,curated
 JO Holder,rfm,right,Bowling all-rounder,West Indies,,curated
 AS Joseph,rf,right,Bowler,West Indies,,curated
 SP Narine,ob,left,Bowling all-rounder,West Indies,,curated
 A Hosein,sla,left,Bowler,West Indies,,curated
-CEL Ambrose,rf,right,Bowler,West Indies,,curated
+CEL Ambrose,rf,left,Bowler,West Indies,,corrected
 CA Walsh,rf,right,Bowler,West Indies,,curated
+LA Marsh,ob,right,,England,249934,corrected
+Saim Ayub,ob,left,,Pakistan,1161031,corrected

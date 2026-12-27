@@ -97,6 +97,11 @@ class ReadInfobox(unittest.TestCase):
                          (123, 9230, 254, True))
         self.assertEqual((test["wickets"], test["fiveWickets"], test["bestWickets"]), (0, None, None))
 
+    def test_no_bowling_average_without_a_wicket(self):
+        for written in ("0", "0.00", "–", ""):
+            article = ARTICLE.replace("| bowl avg1 = –", f"| bowl avg1 = {written}")
+            self.assertIsNone(records.parse_article(article)["formats"]["test"]["bowlAvg"], written)
+
     def test_womens_and_long_column_names(self):
         for name, fmt in [("[[Women's Test cricket|WTest]]", "test"), ("WODI", "odi"),
                           ("[[Women's One Day International|WODI]]", "odi"), ("WT20I", "t20i"),
@@ -116,6 +121,19 @@ class ReadInfobox(unittest.TestCase):
         self.assertIsNone(records.parse_article(ARTICLE + ARTICLE))
         self.assertIsNone(records.parse_article("{{Infobox cricketer\n| matches1 = 1"))
         self.assertIsNone(records.parse_article("{{Infobox cricketer season\n| matches1 = 1}}"))
+
+    def test_the_picture_of_the_infobox(self):
+        for value, want in {
+            "Joe Root 2023.jpg": "Joe Root 2023.jpg",
+            "File:Joe Root 2023.JPG": "Joe Root 2023.JPG",
+            "[[File:Joe Root (cropped).jpeg|thumb|Root in 2023]]": "Joe Root (cropped).jpeg",
+            "Joe_Root.png <!-- keep -->": "Joe_Root.png",
+            "{{CSS image crop|Image = Crowd.jpg|bSize = 500}}": None,  # part of a bigger picture
+            "": None, "none": None, "Joe Root.svg": None,
+        }.items():
+            self.assertEqual(records.image_file(value), want, value)
+        self.assertIsNone(records.parse_article(ARTICLE)["image"])
+        self.assertEqual(records.parse_article(ARTICLE.replace("A Batter at the {{nowrap|nets}}.jpg", "Batter.jpg"))["image"], "Batter.jpg")
 
     def test_the_same_format_twice_is_skipped(self):
         parsed = records.parse_article(ARTICLE.replace("[[First-class cricket|FC]]", "Test"))
@@ -311,10 +329,21 @@ class WholeStep(unittest.TestCase):
                             redirects=[{"from": "A Batter", "to": "A Batter (cricketer)"}])}
 
     def test_matches_by_id_and_follows_redirects(self):
-        out, stats = self.run_step(self.ANSWERS)
+        found, stats = self.run_step(self.ANSWERS)
+        out = found.records
         self.assertEqual(list(out), ["p1"])
         self.assertEqual((out["p1"]["title"], out["p1"]["revision"]), ("A Batter (cricketer)", 42))
         self.assertEqual((stats["matched"], stats["calls"]), (2, 1))
+        self.assertEqual(found.names, {"p1": "A Batter", "p2": "Old Hand"})
+
+    def test_a_player_without_an_article_goes_by_the_wikidata_name(self):
+        rows = sparql([("Q1", "100", "A Batter (cricketer, born 1990)")])
+        rows["results"]["bindings"].append({"item": {"value": "http://www.wikidata.org/entity/Q3"},
+                                            "id": {"value": "300"}, "label": {"value": "Only Labelled"}})
+        found, stats = self.run_step({**self.ANSWERS, "sparql": rows})
+        self.assertEqual(found.names, {"p1": "A Batter", "p3": "Only Labelled"})
+        self.assertEqual((stats["matched"], stats["calls"]), (1, 1))
+        self.assertNotIn("p3", found.records)
 
     def test_active_players_are_asked_again_sooner(self):
         self.run_step(self.ANSWERS)
@@ -331,17 +360,37 @@ class WholeStep(unittest.TestCase):
         down = net.FetchError("down")
         with self.assertLogs("pipeline.records", "WARNING"):
             out, _ = self.run_step({"sparql": down, "api": down}, now=NOW + timedelta(days=30))
-        self.assertEqual(list(out), ["p1"])
+        self.assertEqual(list(out.records), ["p1"])
         with mock.patch.object(records, "resolve_records", side_effect=KeyError("x")), \
                 self.assertLogs("pipeline.records", "ERROR"):
-            self.assertEqual(records.records_for_build({}, {}), {})
+            self.assertEqual(records.records_for_build({}, {}), records.NOTHING)
+
+    def test_a_failed_awards_query_is_tried_again_at_the_next_build(self):
+        given = {"Q1": [{"name": "Player of the Year", "years": [2018]}]}
+        real = records._sparql
+        down = [True]
+
+        def ask(query):
+            if query != records.AWARDS_QUERY:
+                return real(query)
+            self.asked.append("awards")
+            if down[0]:
+                raise net.FetchError("timed out")
+            return {}
+        with mock.patch.object(records, "_sparql", ask), mock.patch.object(records, "parse_awards", lambda _p: given):
+            self.run_step(self.ANSWERS)
+            down[0] = False
+            self.run_step(self.ANSWERS, now=NOW + timedelta(hours=6))
+            self.run_step(self.ANSWERS, now=NOW + timedelta(hours=12))
+        self.assertEqual(self.asked.count("awards"), 2)
+        self.assertEqual(records.load_cache(self.cache)["wikidata"]["awards"], given)
 
     def test_wrong_property_or_shared_article_is_refused(self):
         with self.assertRaises(records.RecordSourceError):
             records.parse_articles(sparql([], formatter="https://example.org/$1"))
         both = {**self.ANSWERS, "sparql": sparql([("Q1", "100", "Twins"), ("Q3", "300", "Twins")])}
         out, stats = self.run_step(both)
-        self.assertEqual((out, stats["matched"], stats["calls"]), ({}, 0, 0))
+        self.assertEqual((out.records, stats["matched"], stats["calls"]), ({}, 0, 0))
 
     def test_api_error_is_a_failed_call(self):
         with self.assertRaises(records.RecordSourceError):

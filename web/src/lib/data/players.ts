@@ -7,8 +7,11 @@ import type {
   CareerYearRow,
   InningsRow,
   LeaderRow,
+  PlayerBreakdown,
   PlayerHeader,
+  PlayerHit,
   PlayerListRow,
+  PlayerMatchRow,
   PlayerProfile,
   PlayerSort,
   PlayerSummary,
@@ -19,6 +22,7 @@ import type {
 } from "@/lib/contract/db";
 import { FORMAT_KEYS, formatKey as toFormatKey, type Fmt, type FormatKey, type Gender, type PlayerPhoto } from "@/lib/contract/pipeline";
 import { batRates, bowlRates, toSplitRow } from "@/lib/metrics";
+import { photoUrl } from "@/lib/photo";
 import { orderTeams, type SideCount } from "@/lib/teams/order";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
@@ -28,22 +32,26 @@ type PlayerDbRow = typeof players.$inferSelect;
 type CareerDbRow = typeof careerStats.$inferSelect;
 
 type PhotoColumns = {
+  slug: string;
   photoThumbUrl: string | null;
   photoPageUrl: string | null;
   photoAuthor: string | null;
   photoLicense: string | null;
   photoLicenseUrl: string | null;
+  photoRatio: number | null;
 };
 
 /** The photo_* columns as a PlayerPhoto, or null unless the image, its page and the credit are all there. */
 export function toPlayerPhoto(p: PhotoColumns): PlayerPhoto | null {
-  if (!p.photoThumbUrl || !p.photoPageUrl || !p.photoLicense) return null;
+  const thumbUrl = p.photoThumbUrl && photoUrl(p.slug, p.photoThumbUrl);
+  if (!thumbUrl || !p.photoPageUrl || !p.photoLicense) return null;
   return {
-    thumbUrl: p.photoThumbUrl,
+    thumbUrl,
     pageUrl: p.photoPageUrl,
     author: p.photoAuthor || "Unknown author",
     license: p.photoLicense,
     licenseUrl: p.photoLicenseUrl,
+    ratio: p.photoRatio,
   };
 }
 
@@ -52,6 +60,7 @@ export function toPlayerHeader(p: PlayerDbRow): PlayerHeader {
     slug: p.slug,
     sourceId: p.sourceId,
     name: p.name,
+    scorecardName: p.scorecardName ?? p.name,
     fullName: p.fullName,
     gender: p.gender,
     country: p.country,
@@ -66,6 +75,7 @@ export function toPlayerHeader(p: PlayerDbRow): PlayerHeader {
     sampleBalls: p.sampleBalls,
     photo: toPlayerPhoto(p),
     record: p.record ?? null,
+    bio: p.bio ?? null,
   };
 }
 
@@ -111,7 +121,7 @@ export function toCareerRow(c: CareerDbRow): CareerRow {
  * opponent, so the player's side is the other one in that match. Only players
  * with several sides cost a query.
  */
-async function withMainTeamFirst<T extends { id: number; teams: string[]; teamIds?: string[] }>(rows: T[], fks: readonly FormatKey[]): Promise<T[]> {
+export async function withMainTeamFirst<T extends { id: number; teams: string[]; teamIds?: string[] }>(rows: T[], fks: readonly FormatKey[]): Promise<T[]> {
   const several = rows.filter((r) => r.teams.length > 1).map((r) => r.id);
   if (!several.length) return rows;
   const side = sql<string | null>`CASE ${innings.opponent} WHEN ${matches.team1} THEN ${matches.team2} WHEN ${matches.team2} THEN ${matches.team1} END`;
@@ -308,6 +318,107 @@ async function loadPlayerSummary(slug: string, fmt?: Fmt): Promise<PlayerSummary
   return { player: toPlayerHeader(main), careers, formatKey: fk, profile: axes.map(toProfileAxis), ...splitTraits(traitRows) };
 }
 
+/** The latest matches the player batted or bowled in, whatever the format, newest first. */
+async function loadLatestMatches(slug: string, limit = 6): Promise<PlayerMatchRow[]> {
+  const rows = await db
+    .select({ i: innings, team1: matches.team1, team2: matches.team2, venue: matches.venue, result: matches.resultText })
+    .from(innings)
+    .innerJoin(players, eq(players.id, innings.playerId))
+    .leftJoin(matches, eq(matches.id, innings.matchId))
+    .where(eq(players.slug, slug))
+    .orderBy(desc(innings.playedOn), desc(innings.matchId), asc(innings.inningsNo))
+    // A match is at most two innings with the bat and two with the ball.
+    .limit(4 * limit);
+  const out = new Map<string, PlayerMatchRow>();
+  for (const { i, team1, team2, venue, result } of rows) {
+    // An innings names the opponent, so the player's side that day is the other one.
+    const side = i.opponent === team1 ? team2 : i.opponent === team2 ? team1 : null;
+    const m = out.get(i.matchId) ?? { matchId: i.matchId, format: fmtOfKey(i.formatKey), playedOn: i.playedOn, side, opponent: i.opponent, venue, result: result || null, batting: [], bowling: [] };
+    if (i.discipline === "batting") m.batting.push({ runs: i.runs, balls: i.ballsFaced, out: i.out });
+    else m.bowling.push({ wickets: i.wickets, runs: i.runsConceded, balls: i.ballsBowled });
+    out.set(i.matchId, m);
+  }
+  return [...out.values()].slice(0, limit);
+}
+
+/** The splits, dismissals and player-of-the-match awards the Compare page adds up, in every format. */
+async function loadPlayerBreakdown(slug: string): Promise<PlayerBreakdown | null> {
+  const [player] = await db.select({ id: players.id, sourceId: players.sourceId }).from(players).where(eq(players.slug, slug)).limit(1);
+  if (!player) return null;
+  const [splitRows, outs, awards] = await Promise.all([
+    db.select().from(splits).where(and(eq(splits.playerId, player.id), inArray(splits.dimension, ["opposition", "home", "family", "chase", "hand"]))),
+    db.select().from(dismissalCounts).where(eq(dismissalCounts.playerId, player.id)),
+    db
+      .select({ fk: matches.formatKey, n: sql<number>`count(*)::int` })
+      .from(matches)
+      .where(sql`${matches.playerOfMatch} @> ${JSON.stringify([{ id: player.sourceId }])}::jsonb`)
+      .groupBy(matches.formatKey),
+  ]);
+  return {
+    splits: splitRows.map((s) => ({ ...toSplitRow(s), format: fmtOfKey(s.formatKey) })),
+    dismissals: outs.map((d) => ({ discipline: d.discipline, kind: d.kind, subject: d.subject, count: d.count, format: fmtOfKey(d.formatKey) })),
+    playerOfMatch: Object.fromEntries(awards.map((a) => [fmtOfKey(a.fk), a.n])),
+  };
+}
+
+// ----------------------------------------------------------------- search
+
+const like = (word: string) => word.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * Ways to read what someone typed, strictest first: every word somewhere in a
+ * name the player goes by; then the surname with the first letter of the first
+ * name, which finds "JE Root" for "Joe Root" (or a misheard "Joy Root"); then
+ * the surname alone.
+ */
+export function searchSteps(q: string): SQL[] {
+  const words = q.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).slice(0, 6);
+  if (!words.length) return [];
+  const names = sql`concat_ws(' ', p.name, p.full_name, p.scorecard_name, p.record->>'title')`;
+  const every = sql.join(words.map((w) => sql`${names} ILIKE ${`%${like(w)}%`}`), sql` AND `);
+  if (words.length < 2) return [every];
+  const last = like(words[words.length - 1]);
+  const surname = sql`(p.name ILIKE ${`% ${last}`} OR p.scorecard_name ILIKE ${`% ${last}`})`;
+  const initial = sql`(p.name ILIKE ${`${like(words[0][0])}%`} OR p.scorecard_name ILIKE ${`${like(words[0][0])}%`})`;
+  return [every, sql`${surname} AND ${initial}`, surname];
+}
+
+/** Players for a search box, the ones with the most cricket first. `loose` when only a near name was found. */
+async function loadPlayerSearch(typed: string, limit = 8): Promise<{ hits: PlayerHit[]; loose: boolean }> {
+  const q = typed.replace(/\p{Cc}+/gu, " "); // Postgres refuses a null byte
+  for (const [step, where] of searchSteps(q).entries()) {
+    const res = await db.execute<Record<string, unknown>>(sql`
+      SELECT p.id, p.slug, p.name, p.gender, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio
+      FROM players p WHERE ${where}
+      ORDER BY (lower(p.name) = lower(${q.trim()})) DESC, p.sample_balls DESC, p.id ASC LIMIT ${Math.min(Math.max(limit, 1), 20)}`);
+    if (!res.rows.length) continue;
+    const found = await withMainTeamFirst(res.rows.map((r) => ({ ...r, id: r.id as number, teams: (r.teams as string[] | null) ?? [] })), FORMAT_KEYS);
+    return {
+      loose: step > 0,
+      hits: found.map((r: Record<string, unknown> & { teams: string[] }) => ({
+        slug: r.slug as string,
+        name: r.name as string,
+        gender: r.gender as Gender,
+        team: r.teams[0] ?? (r.country as string | null) ?? null,
+        role: (r.role as string | null) ?? null,
+        photo: photoOf(r),
+      })),
+    };
+  }
+  return { hits: [], loose: false };
+}
+
+const photoOf = (r: Record<string, unknown>) =>
+  toPlayerPhoto({
+    slug: r.slug as string,
+    photoThumbUrl: r.photo_thumb_url as string | null,
+    photoPageUrl: r.photo_page_url as string | null,
+    photoAuthor: r.photo_author as string | null,
+    photoLicense: r.photo_license as string | null,
+    photoLicenseUrl: r.photo_license_url as string | null,
+    photoRatio: r.photo_ratio as number | null,
+  });
+
 // ---------------------------------------------------------------- listing
 
 const ROLE_SQL: Record<RoleFilter, SQL> = {
@@ -335,6 +446,8 @@ type ListResult = {
   pageSize: number;
   /** For rate sorts: the minimum balls (faced or bowled) a player needs to be listed. */
   minBalls: number | null;
+  /** The search found no player of that name, and these have a similar one. */
+  loose: boolean;
 };
 
 /**
@@ -347,10 +460,11 @@ type ListResult = {
  */
 function fullCareers(fks: readonly FormatKey[]): SQL {
   const w = (key: string) => sql`(w->>${sql.raw(`'${key}'`)})::float8`;
-  const bat = sql`w->>'runs' IS NOT NULL`;
-  const bowl = sql`w->>'wickets' IS NOT NULL AND w->>'balls' IS NOT NULL`;
+  // Where the article agrees with ours (`same`), it only fills a discipline we keep no record of.
+  const bat = sql`(w->>'runs' IS NOT NULL AND NOT (same AND (cs.bat_innings IS NOT NULL OR cs.runs IS NOT NULL OR cs.balls IS NOT NULL)))`;
+  const bowl = sql`(w->>'wickets' IS NOT NULL AND w->>'balls' IS NOT NULL AND NOT (same AND (w->>'balls' = '0' OR cs.bowl_innings IS NOT NULL OR cs.bowl_balls IS NOT NULL OR cs.wickets IS NOT NULL)))`;
   return sql`
-    SELECT p.id AS player_id, k.fk AS format_key, (w IS NOT NULL) AS full_record,
+    SELECT p.id AS player_id, k.fk AS format_key, (w IS NOT NULL AND NOT same) AS full_record,
       CASE WHEN w IS NULL THEN cs.matches ELSE ${w("matches")}::int END AS matches,
       cs.bat_innings, cs.balls, cs.runs AS own_runs,
       CASE WHEN ${bat} THEN ${w("runs")}::int ELSE cs.runs END AS runs,
@@ -366,7 +480,9 @@ function fullCareers(fks: readonly FormatKey[]): SQL {
     CROSS JOIN (VALUES ${sql.join(fks.map((fk) => sql`(${fk}::text)`), sql`, `)}) AS k(fk)
     LEFT JOIN career_stats cs ON cs.player_id = p.id AND cs.format_key::text = k.fk
     LEFT JOIN LATERAL (
-      SELECT f AS w FROM (SELECT p.record->'formats'->split_part(k.fk, '-', 1) AS f) x WHERE f->>'status' IN ('fuller', 'only', 'mixed')
+      SELECT f AS w, f->>'status' = 'agrees' AS same
+      FROM (SELECT p.record->'formats'->split_part(k.fk, '-', 1) AS f) x
+      WHERE f->>'status' IN ('fuller', 'only', 'mixed') OR (f->>'status' = 'agrees' AND cs.player_id IS NOT NULL)
     ) r ON right(k.fk, 1) = CASE p.gender WHEN 'male' THEN 'm' ELSE 'w' END
     WHERE cs.player_id IS NOT NULL OR w IS NOT NULL`;
 }
@@ -377,6 +493,15 @@ function fullCareers(fks: readonly FormatKey[]): SQL {
  * Rate sorts only list players with a cohort-sized sample.
  */
 async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
+  const steps = q.search?.trim() ? searchSteps(q.search) : [];
+  for (const [i, search] of steps.entries()) {
+    const found = await loadPlayerPage(q, search);
+    if (found.total || i === steps.length - 1) return { ...found, loose: i > 0 && found.total > 0 };
+  }
+  return { ...(await loadPlayerPage(q, q.search?.trim() ? sql`false` : null)), loose: false };
+}
+
+async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<ListResult, "loose">> {
   const pageSize = Math.min(Math.max(q.pageSize ?? 50, 1), 100);
   const page = Math.max(q.page ?? 1, 1);
   const sort = q.sort ?? "runs";
@@ -387,10 +512,7 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
 
   const where: SQL[] = [];
   if (q.gender) where.push(sql`p.gender = ${q.gender}`);
-  if (q.search?.trim()) {
-    const pat = `%${q.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    where.push(sql`(p.name ILIKE ${pat} OR p.full_name ILIKE ${pat})`);
-  }
+  if (search) where.push(sql`(${search})`);
   if (q.teamId) where.push(sql`${q.teamId} = ANY(p.team_ids)`);
   if (q.role) where.push(ROLE_SQL[q.role]);
   let minBalls: number | null = null;
@@ -440,7 +562,7 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
     db.execute<Record<string, unknown>>(sql`
       ${filtered}
       SELECT p.slug, p.name, p.gender, p.country, p.teams, p.role, p.last_played,
-        p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, r.* ${from}
+        p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio, r.* ${from}
       ORDER BY ${order[sort]}, p.name ASC, p.id ASC
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`),
     db.execute<{ total: number }>(sql`${filtered} SELECT count(*)::int AS total ${from}`),
@@ -458,13 +580,7 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
     teams: ordered[i].teams,
     role: (r.role as string | null) ?? null,
     lastPlayed: (r.last_played as string | null) ?? null,
-    photo: toPlayerPhoto({
-      photoThumbUrl: r.photo_thumb_url as string | null,
-      photoPageUrl: r.photo_page_url as string | null,
-      photoAuthor: r.photo_author as string | null,
-      photoLicense: r.photo_license as string | null,
-      photoLicenseUrl: r.photo_license_url as string | null,
-    }),
+    photo: photoOf(r),
     formatKeys: r.fks as FormatKey[],
     matches: r.matches as number | null,
     batInnings: r.bat_innings as number | null,
@@ -492,7 +608,7 @@ async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit:
   const bat = metric === "runs";
   const col = bat ? sql`c.runs` : sql`c.wickets`;
   const res = await db.execute<Record<string, unknown>>(sql`
-    SELECT p.id, p.slug, p.name, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url,
+    SELECT p.id, p.slug, p.name, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio,
       ${col} AS value, c.matches, c.full_record,
       ${bat ? sql`c.bat_innings` : sql`c.bowl_innings`} AS innings, ${bat ? sql`c.balls` : sql`c.bowl_balls`} AS balls
     FROM (${fullCareers([fk])}) c JOIN players p ON p.id = c.player_id
@@ -506,13 +622,7 @@ async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit:
     country: (r.country as string | null) ?? null,
     teams: ordered[i].teams,
     role: (r.role as string | null) ?? null,
-    photo: toPlayerPhoto({
-      photoThumbUrl: r.photo_thumb_url as string | null,
-      photoPageUrl: r.photo_page_url as string | null,
-      photoAuthor: r.photo_author as string | null,
-      photoLicense: r.photo_license as string | null,
-      photoLicenseUrl: r.photo_license_url as string | null,
-    }),
+    photo: photoOf(r),
     value: r.value as number,
     matches: r.matches as number | null,
     // Our innings count covers fewer matches than a total from the full record.
@@ -536,7 +646,17 @@ async function loadPlayerNames(slugs: string[]): Promise<{ slug: string; name: s
 export const getPlayerProfile = cached("getPlayerProfile", loadPlayerProfile);
 export const getPlayerSummary = cached("getPlayerSummary", loadPlayerSummary);
 export const getPlayerHeader = cached("getPlayerHeader", loadPlayerHeader);
+async function loadPhotoFile(slug: string): Promise<string | null> {
+  const [row] = await db.select({ url: players.photoThumbUrl }).from(players).where(eq(players.slug, slug)).limit(1);
+  return row?.url ?? null;
+}
+
+/** The file on Wikimedia Commons behind a player's photo, for /api/photo. */
+export const getPhotoFile = cached("getPhotoFile", loadPhotoFile);
 export const getCareerYears = cached("getCareerYears", loadCareerYears);
+export const getLatestMatches = cached("getLatestMatches", loadLatestMatches);
+export const getPlayerBreakdown = cached("getPlayerBreakdown", loadPlayerBreakdown);
+export const searchPlayers = cached("searchPlayers", loadPlayerSearch);
 export const listPlayers = cached("listPlayers", loadPlayers);
 export const getLeaders = cached("getLeaders", loadLeaders);
 export const getLeaderCards = cached("getLeaderCards", loadLeaderCards);

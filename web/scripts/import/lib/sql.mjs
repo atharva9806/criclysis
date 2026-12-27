@@ -5,11 +5,11 @@
 export const TABLES = {
   players: {
     cols: [
-      "source_id", "slug", "name", "full_name", "gender", "country", "teams", "team_ids", "role", "batting_hand",
+      "source_id", "slug", "name", "scorecard_name", "full_name", "gender", "country", "teams", "team_ids", "role", "batting_hand",
       "bowling_type", "cricinfo_id", "born", "debut", "last_played", "sample_balls", "photo_thumb_url",
-      "photo_page_url", "photo_author", "photo_license", "photo_license_url", "record", "content_hash",
+      "photo_page_url", "photo_author", "photo_license", "photo_license_url", "photo_ratio", "record", "bio", "content_hash",
     ],
-    json: ["record"],
+    json: ["record", "bio"],
     key: ["source_id"],
   },
   career_stats: {
@@ -20,6 +20,11 @@ export const TABLES = {
       "best_runs", "bowl_avg", "bowl_econ", "bowl_sr", "strengths", "weaknesses", "stats_hash", "analysis_hash",
     ],
     json: [],
+    key: ["player_id", "format_key"],
+  },
+  duels: {
+    cols: ["player_id", "format_key", "faced", "bowled_to", "content_hash"],
+    json: ["faced", "bowled_to"],
     key: ["player_id", "format_key"],
   },
   innings: {
@@ -58,8 +63,8 @@ export const TABLES = {
     json: [],
   },
   teams: {
-    cols: ["id", "name", "gender", "label", "first_match", "last_match", "matches", "content_hash"],
-    json: [],
+    cols: ["id", "name", "gender", "label", "first_match", "last_match", "matches", "bio", "content_hash"],
+    json: ["bio"],
     key: ["id"],
   },
   team_summaries: {

@@ -81,7 +81,7 @@ function concededFrom(wickets: number, average: number): { runs: number; exact: 
   return low === high ? { runs: low, exact: true } : { runs: average * wickets, exact: false };
 }
 
-function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): FullCareerRow {
+function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow, lay: Record<Discipline, boolean> = { batting: true, bowling: true }): FullCareerRow {
   const row: FullCareerRow = { ...base, own, matches: r.matches };
   const partial = new Set<CareerField>();
   /** Wikipedia's figure, or ours marked as partial where the infobox has none. */
@@ -89,14 +89,17 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
     if (value === null) partial.add(key);
     else (row as CareerRow)[key] = value;
   };
-  if (r.runs !== null) {
+  if (!lay.batting) {
+    // Ours stands.
+  } else if (r.runs !== null) {
     put("runs", r.runs);
     put("hundreds", r.hundreds);
     put("fifties", r.fifties);
     if (r.highest === null) partial.add("highest");
     else [row.highest, row.highestNotOut] = [r.highest, r.highestNotOut];
     // Average and dismissals go together: both the career's, or neither. Rounded here, because some articles cut the average off.
-    row.batAvg = r.outs ? round2(r.runs / r.outs) : r.batAvg;
+    // An average of 0 can be a dismissal for 0 or an article's way to write none, so it is not shown.
+    row.batAvg = r.outs ? round2(r.runs / r.outs) : r.runs > 0 ? r.batAvg : null;
     row.outs = r.batAvg === null && r.runs === 0 ? base.outs : r.outs;
     for (const k of BAT_OWN) partial.add(k);
   } else if (hasRecord(base, "batting")) {
@@ -114,13 +117,15 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
       partial.delete("highest");
     }
   }
-  if (r.wickets !== null && r.balls !== null) {
+  if (!lay.bowling) {
+    // Ours stands.
+  } else if (r.wickets !== null && r.balls !== null) {
     row.wickets = r.wickets;
     row.bowlBalls = r.balls;
     put("fiveWkts", r.fiveWickets);
     if (r.bestWickets !== null && r.bestRuns !== null) row.best = { wickets: r.bestWickets, runs: r.bestRuns };
     else if (r.wickets > 0) partial.add("best");
-    row.bowlAvg = r.bowlAvg;
+    row.bowlAvg = r.wickets > 0 ? r.bowlAvg : null;
     row.bowlSr = r.wickets > 0 ? Math.round((10 * r.balls) / r.wickets) / 10 : null;
     for (const k of BOWL_OWN) partial.add(k);
     const conceded = r.bowlAvg !== null && r.wickets > 0 ? concededFrom(r.wickets, r.bowlAvg) : null;
@@ -147,6 +152,16 @@ function overlay(own: CareerRow | null, r: RecordFigures, base: CareerRow): Full
 }
 
 /**
+ * An article that agrees with ours can still know more: we keep no batting or
+ * bowling record of a format with only a few balls, so a career added up would
+ * lose those runs and wickets. Its figures fill that gap.
+ */
+function filled(own: CareerRow, r: RecordFigures): FullCareerRow {
+  const lay = { batting: !hasRecord(own, "batting") && r.runs !== null, bowling: !hasRecord(own, "bowling") && r.wickets !== null && Boolean(r.balls) };
+  return lay.batting || lay.bowling ? overlay(own, r, own, lay) : own;
+}
+
+/**
  * The career rows with the fuller record laid over them. A format we keep no
  * record of is added when Wikipedia has one, so a career is complete even
  * where the ball-by-ball data starts late.
@@ -158,7 +173,7 @@ export function withFullRecord(careers: CareerRow[], record: CareerRecord | null
     const own = careers.find((c) => c.format === format) ?? null;
     const r = record.formats[format];
     if (isShown(r)) out.push(overlay(own, r, own ?? EMPTY(formatKey(format, gender), format)));
-    else if (own) out.push(own);
+    else if (own) out.push(r?.status === "agrees" ? filled(own, r) : own);
   }
   return out;
 }

@@ -16,6 +16,7 @@ import logging
 from pathlib import Path
 
 from .analyze import Cohort, analyse_player, cohort_reference
+from .bio import check_player_bio
 from .config import ALL_FORMATS, BOWLING_TYPES, FORMATS, THRESHOLDS
 from .ids import slugify, team_id
 from .metrics.base import dict_of_splits
@@ -56,6 +57,24 @@ def _top_h2h(splits, person, min_balls: int, limit: int = H2H_MAX) -> dict:
         pid, name = person(key)
         out[pid] = {**split.to_dict(), "name": name}
     return out
+
+
+def _faced(meetings: dict) -> dict:
+    """Every bowler a batter has faced, most balls first, with each innings they
+    met in, oldest first: [match id, innings, runs, balls, dots, fours, sixes, how out]."""
+    ranked = sorted(meetings.items(), key=lambda kv: (-sum(m.balls for m in kv[1]), kv[0]))
+    return {pid: [m.to_list() for m in sorted(
+        met, key=lambda m: (m.date, m.match_id, m.innings_no))] for pid, met in ranked}
+
+
+def _bowled_to(meetings: dict) -> dict:
+    """The same duels from the bowler's side, added up per batter:
+    [innings, runs, balls, dots, fours, sixes, wickets]. The innings
+    themselves are in the batter's file."""
+    totals = {pid: [len(met), *(sum(getattr(m, k) for m in met)
+                                for k in ("runs", "balls", "dots", "fours", "sixes")),
+                    sum(1 for m in met if m.out)] for pid, met in meetings.items()}
+    return dict(sorted(totals.items(), key=lambda kv: (-kv[1][2], kv[0])))
 
 
 def _career_milestones(innings: list) -> dict:
@@ -113,7 +132,7 @@ def build_player_record(record, analysis: dict, agg, person) -> dict:
     bat = record.bat_overall
     bowl = record.bowl_overall
     innings = sorted(record.bat_innings, key=lambda i: (i.date, i.match_id, i.innings_no))
-    bowl_innings = sorted(record.bowl_innings, key=lambda i: (i.date, i.match_id))
+    bowl_innings = sorted(record.bowl_innings, key=lambda i: (i.date, i.match_id, i.innings_no))
 
     payload: dict = {
         "format": fmt,
@@ -124,6 +143,7 @@ def build_player_record(record, analysis: dict, agg, person) -> dict:
         "strengths": analysis["strengths"],
         "weaknesses": analysis["weaknesses"],
         "profile": analysis["profile"],
+        "duels": {"faced": _faced(record.faced), "bowledTo": _bowled_to(record.bowled_to)},
     }
 
     if record.has_batting():
@@ -206,6 +226,7 @@ def index_entry(player: dict, per_format: dict[str, dict]) -> dict:
         "id": player["id"],
         "slug": player["slug"],
         "name": player["name"],
+        "scorecardName": player["scorecardName"],
         "fullName": meta["fullName"],
         "gender": player["gender"],
         "teams": meta["teams"],
@@ -246,12 +267,14 @@ def cohorts_by_key(aggregators: dict) -> dict[str, Cohort]:
 
 def export_players(aggregators: dict, metadata: dict, out_dir: Path,
                    *, pretty: bool = False, photos: dict[str, dict] | None = None,
-                   records: dict[str, dict] | None = None) -> dict:
+                   records: dict[str, dict] | None = None,
+                   bios: dict[str, dict] | None = None) -> dict:
     """Write players/, players.json and cohorts.json.
 
     ``aggregators`` is keyed by formatKey. ``photos`` maps person ids to the
     optional photo (``photos.resolve_photos``), ``records`` to their career
-    figures from Wikipedia (``records.resolve_records``). Returns the index
+    figures from Wikipedia and ``bios`` to their biodata
+    (``records.resolve_records``). Returns the index
     rows, the slug of every exported player, keyed by person id, and the tally
     of the comparison with those records.
     """
@@ -290,9 +313,10 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
         if not payloads:
             continue
 
-        # The name in the player's latest match, in any format.
-        name = max(agg.names.get(player_id, ("", record.name))
-                   for agg, record in per_fmt.values())[1]
+        # The name in the player's latest match, in any format, and the one to show.
+        scorecard = max(agg.names.get(player_id, ("", record.name))
+                        for agg, record in per_fmt.values())[1]
+        name = next(iter(per_fmt.values()))[0].known_as.get(player_id, scorecard)
         spans = [r.career_span() for _a, r in per_fmt.values()]
         starts = [s for s, _e in spans if s]
         ends = [e for _s, e in spans if e]
@@ -304,7 +328,7 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
             "role": known.get("role", ""),
             "country": known.get("country", ""),
             "cricinfoId": known.get("cricinfoId", ""),
-            "fullName": known.get("fullName") or name,
+            "fullName": known.get("fullName") or scorecard,
             "born": known.get("born", ""),
             "teams": teams,
             "teamIds": [team_id(t, gender) for t in teams],
@@ -314,11 +338,11 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
         }
         if player_id in photos:
             meta["photo"] = photos[player_id]
-        slug = slugify(name, player_id)
+        slug = slugify(scorecard, player_id)      # a page keeps its address when the shown name changes
         slugs[player_id] = slug
         player = {
-            "id": player_id, "slug": slug, "name": name, "gender": gender,
-            "meta": meta,
+            "id": player_id, "slug": slug, "name": name, "scorecardName": scorecard,
+            "gender": gender, "meta": meta,
             "sampleBalls": sum(r.bat_overall.balls + r.bowl_overall.balls
                                for _a, r in per_fmt.values()),
         }
@@ -326,9 +350,12 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
         if player_id in records_of:
             record_block["record"] = check_player(records_of[player_id], payloads)
             tally.add(player, record_block["record"], payloads)
+        if bio := (bios or {}).get(player_id):
+            record_block["bio"] = check_player_bio(bio, {
+                fmt: span for fmt, (_a, r) in per_fmt.items() if (span := r.career_span())[0]})
         total_bytes += write_json(players_dir / f"{slug}.json", {
-            "id": player_id, "slug": slug, "name": name, "gender": gender,
-            "meta": meta, "formats": payloads, **record_block,
+            "id": player_id, "slug": slug, "name": name, "scorecardName": scorecard,
+            "gender": gender, "meta": meta, "formats": payloads, **record_block,
         }, pretty=pretty)
         index.append(index_entry(player, payloads))
 

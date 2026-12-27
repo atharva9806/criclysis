@@ -267,7 +267,7 @@ BAT_INNINGS = Obj({
 })
 BOWL_INNINGS = Obj({
     "m": Str(), "d": Str(DATE), "vs": Str(), "g": Str(), "c": Str(), "b": Int(), "r": Int(),
-    "w": Int(), "md": Int(),
+    "w": Int(), "md": Int(), "inn": Int(),
 })
 BATTING = Obj({
     "overall": BAT_SPLIT,
@@ -298,11 +298,19 @@ BOWLING = Obj({
     "vsBatter": Map(Obj({**BOWL_SPLIT_FIELDS, "name": Str()}), keys=PERSON_ID),
     "innings": Arr(BOWL_INNINGS),
 })
+# Who faced whom, by the opponent's person id: every innings for the batter,
+# totals for the bowler.
+DUELS = Obj({
+    # match id, innings, runs, balls, dots, fours, sixes, how out to this bowler or ""
+    "faced": Map(Arr(Tup(Str(), Int(1), Int(), Int(), Int(), Int(), Int(), Str())), keys=PERSON_ID),
+    # innings, runs, balls, dots, fours, sixes, wickets
+    "bowledTo": Map(Tup(Int(1), Int(), Int(), Int(), Int(), Int(), Int()), keys=PERSON_ID),
+})
 FORMAT_PAYLOAD = Obj({
     "format": FMT, "formatLabel": Str(), "formatKey": FK, "gender": GENDER, "matches": Int(),
     "strengths": Arr(CLAIM, max_len=12), "weaknesses": Arr(CLAIM, max_len=12),
     "profile": Map(PROFILE_AXIS),
-    "batting?": BATTING, "bowling?": BOWLING,
+    "duels": DUELS, "batting?": BATTING, "bowling?": BOWLING,
 })
 # Optional: a freely licensed image from Wikimedia Commons (pipeline/photos.py).
 PHOTO = Obj({
@@ -310,6 +318,7 @@ PHOTO = Obj({
     "pageUrl": Str(r"https://commons\.wikimedia\.org/\S+"),
     "author": Str(r".*\S.*"), "license": Str(r".*\S.*"),
     "licenseUrl": Null(Str(r"https?://\S+")),
+    "ratio?": Num(0.05),  # width over height
 })
 PLAYER_META = Obj({
     "bowlingType": Str(), "battingHand": Str(), "role": Str(), "country": Str(),
@@ -330,13 +339,35 @@ RECORD = Obj({
         "reasons?": Arr(Str()), "differs?": Arr(Str()), "theirs?": Map(NUM),
     }), allowed=("test", "odi", "t20i")),
 })
+# Optional: biodata from the same articles (pipeline/bio.py); every value but the source is optional.
+BIO_SOURCE = Obj({"title": Str(), "url": Str(r"https://en\.wikipedia\.org/wiki/\S+"),
+                  "revision": Int(), "checked": Str(DATE)})
+PLAYER_BIO = Obj({
+    "source": BIO_SOURCE, "fullName?": Str(), "born?": Str(DATE), "birthPlace?": Str(),
+    "died?": Str(DATE), "heightCm?": Int(), "nicknames?": Arr(Str()), "role?": Str(),
+    "batting?": Str(), "bowling?": Str(), "span?": Str(),
+    "debuts?": Map(Obj({"date": Str(DATE), "against": Str(), "cap?": Int()}), allowed=("test", "odi", "t20i")),
+    "last?": Map(Obj({"date": Str(DATE), "against": Str()}), allowed=("test", "odi", "t20i")),
+    "clubs?": Arr(Obj({"name": Str(), "years": Str()})),
+    "awards?": Arr(Obj({"name": Str(), "years": Arr(Int())})),
+})
+TEAM_BIO = Obj({
+    "source": BIO_SOURCE, "nicknames?": Arr(Str()), "association?": Str(), "coach?": Str(),
+    "captains?": Map(Str(), allowed=("test", "odi", "t20i", "all")),
+    "iccStatus?": Str(), "iccSince?": Int(), "testSince?": Int(),
+    "tournaments?": Map(Obj({"entries?": Int(), "best": Str(), "result?": Lit("won", "final"),
+                             "years?": Arr(Int())}),
+                        allowed=("World Cup", "T20 World Cup", "World Test Championship")),
+})
 PLAYER_FILE = Obj({
-    "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "gender": GENDER, "meta": PLAYER_META,
+    "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "scorecardName": Str(), "gender": GENDER,
+    "meta": PLAYER_META,
     "formats": Map(FORMAT_PAYLOAD, allowed=("test", "odi", "t20i")), "record?": RECORD,
+    "bio?": PLAYER_BIO,
 })
 PLAYERS_INDEX = Obj({"players": Arr(Obj({
-    "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "fullName": Str(), "gender": GENDER,
-    "teams": Arr(Str()), "teamIds": Arr(Str(TEAM_ID)), "country": Str(), "role": Str(),
+    "id": Str(PERSON_ID), "slug": Str(), "name": Str(), "scorecardName": Str(), "fullName": Str(),
+    "gender": GENDER, "teams": Arr(Str()), "teamIds": Arr(Str(TEAM_ID)), "country": Str(), "role": Str(),
     "battingHand": Str(), "bowlingType": Str(), "bowlingLabel": Str(), "born": Str(),
     "debut": Str(f"({DATE})?"), "lastPlayed": Str(f"({DATE})?"), "cricinfoId": Str(),
     "sampleBalls": Int(), "photo?": PHOTO,
@@ -459,7 +490,8 @@ TEAMS_INDEX = Obj({"schemaVersion": Lit(2), "teams": Arr(Obj({
                    allowed=("test", "odi", "t20i")),
 }))})
 TEAM_FILE = Obj({"schemaVersion": Lit(2), "id": Str(TEAM_ID), "name": Str(), "gender": GENDER,
-                 "label": Str(), "formats": Map(TEAM_FORMAT, allowed=("test", "odi", "t20i"))})
+                 "label": Str(), "formats": Map(TEAM_FORMAT, allowed=("test", "odi", "t20i")),
+                 "bio?": TEAM_BIO})
 
 SCORE_SUMMARY = Obj({
     "states": Int(), "brier": NUM, "baselineBrier": NUM, "skill": NUM, "logLoss": NUM,
@@ -496,16 +528,19 @@ MORE_WICKETS = Arr(Tup(Str(), Null(Int())))
 
 
 class Ball(Spec):
-    """§1.9: the nine-element ball, plus ``[9]`` extras by kind and ``[10]``
-    the wickets after the first, each written only when it is needed."""
+    """§1.9: the nine-element ball, plus ``[9]`` extras by kind, ``[10]`` the
+    wickets after the first and ``[11]`` the mark of runs that were not a
+    boundary, each written only when it is needed."""
 
     def check(self, value, path, errors):
-        if not isinstance(value, list) or len(value) not in (9, 10, 11):
-            errors.append(f"{path}: expected 9 to 11 items, got {value!r}")
+        if not isinstance(value, list) or len(value) not in (9, 10, 11, 12):
+            errors.append(f"{path}: expected 9 to 12 items, got {value!r}")
             return
         before = len(errors)
         BALL9.check(value[:9], path, errors)
-        if len(value) == 11:
+        if len(value) == 12 and (value[11] != 1 or value[4] not in (4, 6)):
+            errors.append(f"{path}[11]: {value[11]!r} on a ball of {value[4]} off the bat")
+        if len(value) == 11 or (len(value) == 12 and value[10] is not None):
             MORE_WICKETS.check(value[10], f"{path}[10]", errors)
             if not value[10] or not value[7]:
                 errors.append(f"{path}[10]: further wickets without a first one, or none")
@@ -562,7 +597,7 @@ def replay_totals(replay: dict) -> list[tuple[int, int, int]]:
         runs += inn["penaltyRuns"]["pre"] + inn["penaltyRuns"]["post"]
         # The first wicket is [7]; any others are [10]. Retirements never count.
         kinds = [kind for b in inn["balls"]
-                 for kind in ([b[7]] + [w[0] for w in (b[10] if len(b) > 10 else [])])]
+                 for kind in ([b[7]] + [w[0] for w in ((b[10] if len(b) > 10 else None) or [])])]
         wickets = sum(1 for k in kinds if k and k not in ("retired hurt", "retired not out"))
         legal = sum(1 for b in inn["balls"] if b[6] not in ("wides", "noballs"))
         out.append((runs, wickets, legal))

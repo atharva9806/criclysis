@@ -171,6 +171,12 @@ class StyleResolutionTests(unittest.TestCase):
         resolved, _ = self.resolve("MA Starc,,lf,left,Australia,player-meta\n",
                                    [("1", simple_t20())])
         self.assertEqual(resolved["p-starc"]["bowlingType"], "lfm")
+        # The hand and country it repeats stay, and what it leaves empty comes from below.
+        enrich.CURATED.write_text("name,bowling_type,batting_hand,country,source\n"
+                                  "MA Starc,lfm,,Australia,corrected\n")
+        resolved, _ = self.resolve("MA Starc,,lf,left,Australia,player-meta\n",
+                                   [("1", simple_t20())])
+        self.assertEqual([resolved["p-starc"][k] for k in ("bowlingType", "battingHand")], ["lfm", "left"])
 
 
 if __name__ == "__main__":

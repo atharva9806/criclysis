@@ -43,7 +43,8 @@ def sparql(claims: list[tuple[str, str, str | None]], formatter: str = FORMATTER
 
 def page(name: str, licence: str, artist: str = "Jane Doe",
          licence_url: str = "https://creativecommons.org/licenses/by-sa/4.0", *,
-         original: bool = True, thumb: str | None = None, description: str | None = None) -> dict:
+         original: bool = True, thumb: str | None = None, description: str | None = None,
+         size: tuple[int, int] | None = None) -> dict:
     slug = urllib.parse.quote(name.replace(" ", "_"))
     meta = {"Artist": {"value": artist}, "LicenseShortName": {"value": licence}}
     if licence_url:
@@ -54,6 +55,8 @@ def page(name: str, licence: str, artist: str = "Jane Doe",
         "url": f"https://upload.wikimedia.org/wikipedia/commons/a/ab/{slug}",
         "descriptionurl": description or f"https://commons.wikimedia.org/wiki/File:{slug}",
         "extmetadata": meta}
+    if size:
+        info |= {"width": size[0], "height": size[1]}
     if not original:
         del info["url"]
     return {"ns": 6, "title": f"File:{name}", "imageinfo": [info]}
@@ -171,9 +174,30 @@ class JoinTests(PhotoTestCase):
                           stats["accepted"], stats["rejected"]), (4, 3, 2, 2, 0))
         # ffff0000 is not in the build, so its id is not counted.
         self.assertIn("photos: 4 players with a cricinfo id, 3 matched on Wikidata, 2 with an "
-                      "image, 2 accepted (licences: CC BY 2.0 1, CC BY-SA 4.0 1), 0 rejected",
+                      "image, 2 accepted (licences: CC BY 2.0 1, CC BY-SA 4.0 1), 0 of them wide, 0 rejected",
                       self.logs)
         self.assertEqual((fake.count(photos.WIKIDATA_SPARQL), fake.count(photos.COMMONS_API)), (1, 1))
+
+    def test_a_portrait_goes_before_a_wide_shot(self):
+        fake = FakeWikimedia(
+            [("Q1", "1", "Wide.jpg"), ("Q2", "2", "Wide.jpg"), ("Q3", "3", "Upright.jpg"),
+             ("Q4", "4", None), ("Q5", "5", "Wide.jpg"), ("Q6", "6", "Upright.jpg")],
+            {"Wide.jpg": page("Wide.jpg", "CC0", size=(3000, 2000)),
+             "Wider.jpg": page("Wider.jpg", "CC0", size=(3000, 1000)),
+             "Upright.jpg": page("Upright.jpg", "CC0", size=(800, 1000)),
+             "Face.jpg": page("Face.jpg", "CC BY 4.0", size=(1000, 1000))})
+        people = {str(n): f"aaaa000{n}" for n in range(1, 7)}
+        got, stats = self.resolve(fake, set(people.values()), people, portraits={
+            "aaaa0001": "face.jpg",       # the infobox shows a portrait
+            "aaaa0003": "Face.jpg",       # both are upright: the infobox's
+            "aaaa0004": "Face.jpg",       # Wikidata has none
+            "aaaa0005": "Wider.jpg",      # both are wide: the less wide
+            "aaaa0006": "Not free.jpg"})  # only on Wikipedia, so not free
+        shown = {pid[-1]: (p["pageUrl"].rsplit(":", 1)[-1], p["ratio"]) for pid, p in got.items()}
+        self.assertEqual(shown, {"1": ("Face.jpg", 1.0), "2": ("Wide.jpg", 1.5), "3": ("Face.jpg", 1.0),
+                                 "4": ("Face.jpg", 1.0), "5": ("Wide.jpg", 1.5), "6": ("Upright.jpg", 0.8)})
+        self.assertEqual((stats["withImage"], stats["wide"], stats["rejected"]), (6, 2, 0))
+        self.assertEqual(check(PHOTO, got["aaaa0001"], "photo"), [])
 
     def test_ambiguous_ids_are_skipped_not_guessed(self):
         fake = FakeWikimedia(

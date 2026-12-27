@@ -17,9 +17,11 @@ import type {
   MatchInnings,
   MatchResult,
   PersonId,
+  PlayerBio,
   PlayerPhoto,
   Quality,
   Record5,
+  TeamBio,
   TeamFormat,
   TeamFormatDetail,
   TeamId,
@@ -201,7 +203,10 @@ export type LeaderRow = {
 export type PlayerHeader = {
   slug: string;
   sourceId: PersonId;
+  /** The name to show ("Joe Root"). */
   name: string;
+  /** The name on Cricsheet's scorecards ("JE Root"), which shortName (lib/names.ts) takes the surname from. */
+  scorecardName: string;
   fullName: string | null;
   gender: Gender;
   country: string | null;
@@ -218,6 +223,8 @@ export type PlayerHeader = {
   photo: PlayerPhoto | null;
   /** The career record on Wikipedia, and how ours compares; null when none was found. */
   record: CareerRecord | null;
+  /** Who the player is, from Wikipedia; null when the article gives none, or the build is from before biodata. */
+  bio: PlayerBio | null;
 };
 
 /** career_stats for one formatKey; rates come from the pipeline's overall split. */
@@ -309,6 +316,31 @@ export type InningsRow = {
   maidens: number | null;
 };
 
+/** One match a player batted or bowled in, for the list of their latest matches in any format. */
+export type PlayerMatchRow = {
+  matchId: string;
+  format: Fmt;
+  playedOn: string;
+  /** Who the player played for in this match, which can be a second country or an invited XI. */
+  side: string | null;
+  opponent: string;
+  venue: string | null;
+  result: string | null;
+  /** In innings order; a Test can have two of each. */
+  batting: { runs: number | null; balls: number | null; out: boolean | null }[];
+  bowling: { wickets: number | null; runs: number | null; balls: number | null }[];
+};
+
+/** A player in a search list: enough to tell two players of the same name apart. */
+export type PlayerHit = { slug: string; name: string; gender: Gender; team: string | null; role: string | null; photo: PlayerPhoto | null };
+
+/** What the Compare page adds up for one player: splits, dismissals and awards in every format. */
+export type PlayerBreakdown = {
+  splits: (SplitRow & { format: Fmt })[];
+  dismissals: (DismissalRow & { format: Fmt })[];
+  playerOfMatch: Partial<Record<Fmt, number>>;
+};
+
 export type DismissalRow = { discipline: "batting" | "bowling"; kind: string; subject: string; count: number };
 
 /** Runs and dismissals over the most recent innings, next to the career figures. */
@@ -368,6 +400,18 @@ export type TeamPage = {
   record: Record5;
   detail: TeamFormatDetail;
   recent: MatchRow[];
+};
+
+/** A tournament or series final in our data, best-of-three finals counted once. */
+export type FinalRow = { event: string; season: string; date: string; format: Fmt; opponent: string; outcome: "won" | "lost" | "none"; matchIds: string[] };
+
+/** Who a team is and what it has won, over every format. */
+export type TeamAbout = {
+  bio: TeamBio | null;
+  /** Newest first. */
+  finals: FinalRow[];
+  /** The players named player of the match most often in the team's matches. */
+  playerOfMatch: { slug: string; name: string; photo: PlayerPhoto | null; count: number }[];
 };
 
 export type H2HRow = TeamFormat["headToHead"][number];

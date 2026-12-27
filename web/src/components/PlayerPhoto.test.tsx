@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { PlayerPhoto as Photo } from "@/lib/contract/pipeline";
-import { PlayerPhoto, initials } from "./PlayerPhoto";
+import { PhotoCredits, PlayerPhoto, initials } from "./PlayerPhoto";
 
 const photo: Photo = {
   thumbUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Virat_Kohli.jpg/480px-Virat_Kohli.jpg",
@@ -68,6 +68,69 @@ describe("PlayerPhoto compact credit", () => {
     const html = renderToStaticMarkup(<PlayerPhoto name="V Kohli" credit="compact" avatar={{ background: "#1d4fa3", color: "#ffffff" }} />);
     expect(html).not.toContain("<img");
     expect(html).toContain("background:#1d4fa3");
+  });
+});
+
+describe("PlayerPhoto in a list", () => {
+  it("carries no credit of its own, and asks for the small photo", () => {
+    const html = renderToStaticMarkup(<PlayerPhoto photo={{ ...photo, thumbUrl: "/api/photo/v-kohli?v=abc" }} name="V Kohli" size="sm" credit="list" />);
+    expect(html).toContain('src="/api/photo/v-kohli?v=abc&amp;s=120"');
+    expect(html).not.toContain("<figcaption");
+    expect(html).not.toContain("<a ");
+    expect(text(html)).toBe("");
+  });
+
+  it("asks for the full photo in the larger sizes", () => {
+    expect(renderToStaticMarkup(<PlayerPhoto photo={{ ...photo, thumbUrl: "/api/photo/v-kohli?v=abc" }} name="V Kohli" size="lg" />)).toContain('src="/api/photo/v-kohli?v=abc"');
+  });
+});
+
+describe("PhotoCredits", () => {
+  const other: Photo = { ...photo, pageUrl: "https://commons.wikimedia.org/wiki/File:JE_Root.jpg", author: "John Roe", license: "Public domain", licenseUrl: null };
+
+  it("credits each photo once, with its author and licence, and no one without a photo", () => {
+    const html = renderToStaticMarkup(<PhotoCredits people={[{ name: "V Kohli", photo }, { name: "JE Root", photo: other }, { name: "V Kohli", photo }, { name: "KL Rahul", photo: null }]} />);
+    expect([...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, li]) => text(li))).toEqual(["V Kohli: Jane Doe, CC BY-SA 4.0", "JE Root: John Roe, Public domain"]);
+    expect([...html.matchAll(/href="([^"]*)"/g)].map(([, href]) => href)).toEqual([photo.pageUrl, photo.licenseUrl, other.pageUrl]);
+  });
+
+  it("is nothing when nobody has a photo", () => {
+    expect(renderToStaticMarkup(<PhotoCredits people={[]} />)).toBe("");
+    expect(renderToStaticMarkup(<PhotoCredits people={[{ name: "KL Rahul", photo: null }]} />)).toBe("");
+  });
+});
+
+describe("a photo's shape", () => {
+  const img = (ratio: number | null | undefined, props: Partial<Parameters<typeof PlayerPhoto>[0]>) =>
+    /<img[^>]*>/.exec(renderToStaticMarkup(<PlayerPhoto photo={{ ...photo, ratio }} name="V Kohli" {...props} />))![0];
+
+  it("never crops a wide photo", () => {
+    for (const size of ["xs", "sm", "md", "lg", "xl", "fill"] as const) {
+      for (const credit of ["full", "compact", "list"] as const) {
+        const html = img(1.5, { size, credit });
+        if (size === "md" || size === "lg" || size === "xl") {
+          // Its own shape, so filling the box cuts nothing away.
+          expect(html, `${size} ${credit}`).toContain("aspect-ratio:1.5");
+          expect(html, `${size} ${credit}`).not.toContain("aspect-[4/5]");
+        } else {
+          // Whole inside the upright frame, so a row or a grid of cards stays even.
+          expect(html, `${size} ${credit}`).toContain("aspect-[4/5]");
+          expect(html, `${size} ${credit}`).toContain("object-contain");
+          expect(html, `${size} ${credit}`).not.toContain("object-cover");
+        }
+      }
+    }
+  });
+
+  it("fills the frame with an upright photo, or one whose shape is unknown", () => {
+    for (const ratio of [0.8, 1, null, undefined]) {
+      for (const size of ["xs", "sm", "md", "lg", "xl", "fill"] as const) {
+        const html = img(ratio, { size });
+        expect(html, `${size} ${ratio}`).toContain("aspect-[4/5]");
+        expect(html, `${size} ${ratio}`).toContain("object-cover");
+        expect(html, `${size} ${ratio}`).not.toContain("object-contain");
+      }
+    }
   });
 });
 

@@ -6,7 +6,7 @@ batting   overall, vs bowling type, vs pace/spin, by phase, by opposition,
           by venue country, home/away, by innings number, chasing vs setting,
           by calendar year, by batting position, by dismissal kind, by ground
           and how the ground has played, and a head-to-head record against
-          individual bowlers
+          individual bowlers, innings by innings
 bowling   overall, vs batter hand (and hand by phase), by the position of the
           batter facing, by phase, by opposition, by venue country, by
           calendar year, by ground and how the ground has played, dismissal
@@ -82,12 +82,14 @@ class BowlingInnings:
     wickets: int = 0
     maidens: int = 0
     team: str = ""
+    innings_no: int = 1       # of the match: 1 to 4 in a Test
 
     def to_dict(self) -> dict:
         return {
             "m": self.match_id, "d": self.date, "vs": self.opposition,
             "g": self.venue, "c": self.country, "b": self.balls,
             "r": self.runs, "w": self.wickets, "md": self.maidens,
+            "inn": self.innings_no,
         }
 
 
@@ -97,6 +99,29 @@ MATCH_SPLITS = frozenset({
     "bat_by_opposition", "bat_by_country", "bat_by_venue", "bat_by_home", "bat_by_innings_no",
     "bat_by_chase", "bat_by_year", "bat_by_position", "bat_by_ground_assist",
     "bat_by_ground_scoring"})
+
+
+@dataclass(slots=True)
+class Meeting:
+    """One batter against one bowler in one innings."""
+    date: str
+    match_id: str
+    innings_no: int
+    runs: int = 0             # off the bat
+    balls: int = 0            # faced
+    dots: int = 0
+    fours: int = 0
+    sixes: int = 0
+    out: str = ""             # how this bowler got the batter out, or ""
+
+    def to_list(self) -> list:
+        """[match id, innings, runs, balls, dots, fours, sixes, how out]"""
+        return [self.match_id, self.innings_no, self.runs, self.balls, self.dots,
+                self.fours, self.sixes, self.out]
+
+
+def _meetings() -> defaultdict[str, list[Meeting]]:
+    return defaultdict(list)
 
 
 @dataclass
@@ -140,8 +165,13 @@ class PlayerFormat:
     bat_by_type_phase: defaultdict[str, BatSplit] = field(default_factory=_bat)
     dismissals: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
     dismissed_by_type: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
-    # Head-to-heads are keyed by the opponent's person id.
+    # Head-to-heads are keyed by the opponent's person id. The "outs" of
+    # vs_bowler are the wickets that bowler took: a run-out is not theirs.
     vs_bowler: defaultdict[str, BatSplit] = field(default_factory=_bat)
+    # The same duels innings by innings: every bowler faced, and every batter
+    # bowled to. Both players of a duel hold the same Meeting objects.
+    faced: defaultdict[str, list[Meeting]] = field(default_factory=_meetings)
+    bowled_to: defaultdict[str, list[Meeting]] = field(default_factory=_meetings)
     bat_innings: list[BattingInnings] = field(default_factory=list)
 
     # --- bowling ---------------------------------------------------------
@@ -167,11 +197,12 @@ class PlayerFormat:
     # Batting
     # ------------------------------------------------------------------
     def add_batting_ball(self, d, *, bowler_type: str, bowler_family: str,
-                         home: str, position: int, year: str, out: bool) -> None:
+                         home: str, position: int, year: str, out: bool,
+                         out_to_bowler: bool) -> None:
         faced = d.is_batter_ball
         dot = d.is_dot
         runs = d.runs_batter
-        args = (runs, faced, out, dot)
+        args = (runs, faced, out, dot, d.all_run)
 
         self.bat_overall.add(*args)
         self.bat_per_ball.add(*args)
@@ -186,7 +217,7 @@ class PlayerFormat:
         # bat_by_entry is filled by add_entry_phase(), which needs the ball
         # index within the batter's own innings rather than the team's.
         if d.bowler_id:
-            self.vs_bowler[d.bowler_id].add(*args)
+            self.vs_bowler[d.bowler_id].add(runs, faced, out_to_bowler, dot, d.all_run)
 
     def match_splits(self, d, *, home: str, position: int, year: str) -> list[BatSplit]:
         """The splits that describe the match or the innings, not the ball."""
@@ -244,8 +275,7 @@ class PlayerFormat:
         conceded = d.runs_batter + d.wides + d.noballs
         legal = d.is_legal
         dot = legal and d.runs_total == 0
-        four = d.runs_batter == 4
-        six = d.runs_batter == 6
+        four, six = d.is_boundary_four, d.is_boundary_six
         args = (conceded, legal, wicket, dot, four, six, d.wides, d.noballs)
 
         self.bowl_overall.add(*args)

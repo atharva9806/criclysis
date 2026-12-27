@@ -22,12 +22,15 @@ const V1 = join(WEB, "../fixtures/data-out-v1");
 const IMPORTER = join(WEB, "scripts/import/index.mjs");
 const CHECK = join(WEB, "scripts/import/check-fingerprint.mjs");
 const TABLES = [
-  "players", "career_stats", "innings", "yearly_stats", "splits", "traits", "profile_dimensions", "dismissal_counts",
+  "players", "career_stats", "innings", "yearly_stats", "splits", "traits", "profile_dimensions", "dismissal_counts", "duels",
   "teams", "team_summaries", "venues", "matches", "match_replays", "win_models",
 ];
 
 const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 const writeJson = (p, o) => writeFileSync(p, JSON.stringify(o));
+
+const DUELS = { faced: { "14f96089": [["1384439", 1, 12, 10, 4, 1, 0, "bowled"]] }, bowledTo: {} };
+const BIO = { source: { title: "Virat Kohli", url: "https://en.wikipedia.org/wiki/Virat_Kohli", revision: 1, checked: "2026-12-27" }, born: "1988-11-05" };
 
 /** A synthetic v2 build. `clones` adds that many copies of a v1 player under new ids. */
 function makeBuild(dir, { buildId, fingerprint, clones = 0, badClone = -1 }) {
@@ -184,6 +187,54 @@ describe.skipIf(!DB_URL)("importer, check-fingerprint and data layer against Pos
     const second = importBuild(a);
     expect(second.code).toBe(0);
     expect(second.out).toMatch(/changes: none/);
+  });
+
+  it("stores match-ups, known names and biodata, and rewrites only what changed", async () => {
+    const a = join(tmp, "a");
+    const d = makeBuild(join(tmp, "duels"), { buildId: "build-d", fingerprint: "sha256:dddd" });
+    const path = join(d, "players", "v-kohli-ba607b88.json");
+    const team = join(d, "teams", "india-m.json");
+    const kohli = readJson(path);
+    Object.assign(kohli, { name: "Virat Kohli", scorecardName: "V Kohli", bio: BIO });
+    kohli.formats.odi.duels = DUELS;
+    writeJson(path, kohli);
+    writeJson(team, { ...readJson(team), bio: { source: BIO.source, testSince: 1932 } });
+    expect(importBuild(d).code).toBe(0);
+    const stored = () => q(`SELECT p.name, p.scorecard_name, p.bio, d.faced, d.bowled_to FROM players p JOIN duels d ON d.player_id = p.id`);
+    expect(await stored()).toEqual([{ name: "Virat Kohli", scorecard_name: "V Kohli", bio: BIO, faced: DUELS.faced, bowled_to: {} }]);
+    expect(await q(`SELECT id, bio->>'testSince' AS since FROM teams WHERE bio IS NOT NULL`)).toEqual([{ id: "india-m", since: "1932" }]);
+
+    // The batter's row gives every innings. Without one, the bowler's still gives the totals.
+    const meet = () => data.getFaceToFace("v-kohli-ba607b88", "a-zampa-14f96089");
+    expect(await meet()).toMatchObject({ ready: true, aBatting: { formats: [{ format: "odi", tally: { innings: 1, runs: 12, outs: 1 } }], meetings: [{ matchId: "1384439", out: "bowled" }] }, bBatting: null });
+    // One more run against Zampa: only that row is written.
+    kohli.formats.odi.duels = { ...DUELS, faced: { "14f96089": [["1384439", 1, 13, 10, 4, 1, 0, "bowled"]] } };
+    writeJson(path, kohli);
+    expect(importBuild(d).code).toBe(0);
+    expect((await latestRun()).changes).toEqual({ duels: { inserted: 0, updated: 1, deleted: 0 } });
+    expect((await stored())[0].faced["14f96089"][0][2]).toBe(13);
+    expect(importBuild(d).out).toMatch(/changes: none/);
+
+    // A build from before the match-ups keeps the stored ones; a player no longer in it loses theirs.
+    expect(importBuild(a).code).toBe(0);
+    expect(await stored()).toMatchObject([{ name: "V Kohli", scorecard_name: "V Kohli", bio: null }]);
+  });
+
+  it("takes a face to face from the bowler's totals when the batter has none of their own", async () => {
+    const d = join(tmp, "duels");
+    const kohliPath = join(d, "players", "v-kohli-ba607b88.json");
+    const zampaPath = join(d, "players", "a-zampa-14f96089.json");
+    const [kohli, zampa] = [readJson(kohliPath), readJson(zampaPath)];
+    delete kohli.formats.odi.duels;
+    zampa.formats.odi.duels = { faced: {}, bowledTo: { ba607b88: [2, 40, 30, 10, 4, 1, 1] } };
+    writeJson(kohliPath, kohli);
+    writeJson(zampaPath, zampa);
+    expect(importBuild(d).code).toBe(0);
+    await client.query("DELETE FROM duels d USING players p WHERE p.id = d.player_id AND p.slug = 'v-kohli-ba607b88'");
+    expect(await data.getFaceToFace("v-kohli-ba607b88", "a-zampa-14f96089")).toMatchObject({
+      ready: true, aBatting: { formats: [{ format: "odi", tally: { innings: 2, runs: 40, balls: 30, dots: 10, fours: 4, sixes: 1, outs: 1 } }], meetings: [] }, bBatting: null,
+    });
+    expect(importBuild(join(tmp, "a")).code).toBe(0); // restore
   });
 
   it("refuses builds that would empty teams, team summaries, venues, models or replays", async () => {

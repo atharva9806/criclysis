@@ -18,7 +18,10 @@ used only when they agree with each other (:func:`problems`) and with ours
 case the site keeps its own figures, and disagreements are listed on the site's
 fact-check page.
 
-Network: one SPARQL query and one MediaWiki API call per 50 articles, serial,
+The same articles give each player's biodata, and the articles of the national
+sides theirs (``bio.py``). Awards are Wikidata's.
+
+Network: two SPARQL queries and one MediaWiki API call per 50 articles, serial,
 two seconds apart, with a budget. An outage means cached records or none, never
 a failed build.
 """
@@ -32,9 +35,12 @@ import urllib.parse
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 from . import net
+from .bio import agreed_status, player_bio, split_params, team_article, team_bio, team_name
 from .config import CACHE_DIR
+from .names import known_name
 from .photos import (CRICINFO_PROPERTY, FORMATTER_HOST, MAX_URL_LENGTH, USER_AGENT,
                      WIKIDATA_SPARQL, _brief, _counts, cricinfo_ids, match_people)
 
@@ -45,7 +51,7 @@ ARTICLE_BASE = "https://en.wikipedia.org/wiki/"
 
 CACHE_FILE = CACHE_DIR / "records" / "records.json"
 #: refresh.yml puts this in the actions/cache key.
-CACHE_VERSION = 2
+CACHE_VERSION = 6
 #: A record younger than this is reused. Active players' articles change after
 #: every match; the others hardly ever.
 MAX_AGE_ACTIVE = timedelta(hours=20)
@@ -61,8 +67,16 @@ RETRIES = 3
 QUERY = f"""SELECT ?item ?id ?article ?formatter WHERE {{
   {{ wd:{CRICINFO_PROPERTY} wdt:P1630 ?formatter . }}
   UNION
-  {{ ?item wdt:{CRICINFO_PROPERTY} ?id . ?article schema:about ?item ;
-     schema:isPartOf <{ARTICLE_BASE.removesuffix("wiki/")}> . }}
+  {{ ?item wdt:{CRICINFO_PROPERTY} ?id .
+     OPTIONAL {{ ?article schema:about ?item ;
+                schema:isPartOf <{ARTICLE_BASE.removesuffix("wiki/")}> . }}
+     OPTIONAL {{ ?item rdfs:label ?label . FILTER(LANG(?label) = "en") }} }}
+}}"""
+
+AWARDS_QUERY = f"""SELECT ?item ?award ?when WHERE {{
+  ?item wdt:{CRICINFO_PROPERTY} ?id ; p:P166 ?given .
+  ?given ps:P166 [ rdfs:label ?award ] . FILTER(LANG(?award) = "en")
+  OPTIONAL {{ ?given pq:P585 ?when }}
 }}"""
 
 
@@ -75,6 +89,7 @@ class RecordSourceError(RuntimeError):
 # ---------------------------------------------------------------------------
 _TEMPLATE = re.compile(r"\{\{\s*infobox[ _]+(?:historic[ _]+)?cricketer(?:[ _]+biography)?\s*(?=[|}\n])",
                        re.IGNORECASE)
+_TEAM_TEMPLATE = re.compile(r"\{\{\s*infobox[ _]+(?:national[ _]+)?cricket[ _]+team\s*(?=[|}\n])", re.IGNORECASE)
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _REF = re.compile(r"<ref\b[^>/]*/>|<ref\b[^>]*>.*?</ref\s*>", re.DOTALL | re.IGNORECASE)
 _TAG = re.compile(r"</?[a-zA-Z][^>]*>")
@@ -93,47 +108,21 @@ def _key(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-def infobox(text: str) -> dict[str, str] | None:
-    """The parameters of the article's cricketer infobox, by :func:`_key`.
+def infobox(text: str, template: re.Pattern = _TEMPLATE) -> dict[str, str] | None:
+    """The parameters of the article's one infobox of a kind, by :func:`_key`.
 
     None when there is none, or more than one: then nothing says which holds
     the career figures.
     """
     text = _REF.sub("", _COMMENT.sub("", text))
-    found = list(_TEMPLATE.finditer(text))
+    found = list(template.finditer(text))
     if len(found) != 1:
         return None
-    start = found[0].end()
-    params: list[str] = []
-    piece_start = i = start
-    braces, links = 0, 0
-    while i < len(text):
-        pair = text[i:i + 2]
-        if pair == "{{":
-            braces += 1
-            i += 2
-        elif pair == "}}":
-            if braces == 0:
-                params.append(text[piece_start:i])
-                break
-            braces -= 1
-            i += 2
-        elif pair == "[[":
-            links += 1
-            i += 2
-        elif pair == "]]":
-            links = max(0, links - 1)
-            i += 2
-        elif text[i] == "|" and not braces and not links:
-            params.append(text[piece_start:i])
-            i += 1
-            piece_start = i
-        else:
-            i += 1
-    else:
-        return None  # never closed
+    read = split_params(text, found[0].end())
+    if read is None:
+        return None
     out: dict[str, str] = {}
-    for param in params:
+    for param in read[0]:
         key, eq, value = param.partition("=")
         key, value = _key(key), value.strip()
         if eq and value:
@@ -161,7 +150,8 @@ def plain(value: str | None) -> str:
     """A parameter's visible text. Contains NUL when a template is not known."""
     text = value or ""
     for _ in range(5):
-        new = _INNER.sub(_template_text, text)
+        # Links first: a piped one in a template would be taken for two arguments.
+        new = _INNER.sub(_template_text, _LINK.sub(r"\1", text))
         if new == text:
             break
         text = new
@@ -229,9 +219,20 @@ def _date(value: str) -> str | None:
         return None
 
 
+def image_file(value: str) -> str | None:
+    """The file an infobox shows ("Joe Root 2023.jpg"). None for a template that
+    crops a bigger picture: the site could not show the same part of it."""
+    if "{{" in value:
+        return None
+    found = re.search(r"(?:^|\[\[|:)\s*(?:file|image)?\s*:?\s*([^\[\]|:<>{}\n]+?\.(?:jpe?g|png|webp))\s*(?:$|[|\]<])",
+                      value.strip(), re.IGNORECASE)
+    return found.group(1).strip() if found else None
+
+
 def parse_article(text: str) -> dict | None:
-    """{"asOf": date or None, "formats": {format: figures}} from an article's
-    lead section; None when it has no single cricketer infobox."""
+    """{"asOf": date or None, "formats": {format: figures}, "bio": biodata, "image": file}
+    from an article's lead section; None when it has no single cricketer
+    infobox."""
     box = infobox(text)
     if box is None:
         return None
@@ -252,6 +253,7 @@ def parse_article(text: str) -> dict | None:
         catches, stumpings = _pair(get("catches/stumpings"))
         top = get("top score").replace(" ", "")
         best = re.fullmatch(r"(\d{1,2})/(\d{1,3})", get("best bowling").replace(" ", ""))
+        wickets = _int(get("wickets"))
         formats[fmt] = {
             "matches": _int(get("matches")),
             "runs": _int(get("runs")),
@@ -261,8 +263,9 @@ def parse_article(text: str) -> dict | None:
             "highest": _int(top.rstrip("*")),
             "highestNotOut": top.endswith("*"),
             "balls": _int(get("deliveries", "balls")),
-            "wickets": _int(get("wickets")),
-            "bowlAvg": _decimal(get("bowl avg")),
+            "wickets": wickets,
+            # Some articles write 0 for a bowler without a wicket, who has no average.
+            "bowlAvg": _decimal(get("bowl avg")) if wickets != 0 else None,
             "fiveWickets": _int(get("fivefor")),
             "bestWickets": int(best.group(1)) if best else None,
             "bestRuns": int(best.group(2)) if best else None,
@@ -271,7 +274,18 @@ def parse_article(text: str) -> dict | None:
         }
     for fmt in repeated:
         del formats[fmt]
-    return {"asOf": _date(box.get("date", "")), "formats": formats}
+    return {"asOf": _date(box.get("date", "")), "formats": formats,
+            "bio": player_bio(box, plain, _date), "image": image_file(box.get("image", ""))}
+
+
+def parse_team_article(title: str, text: str, name: str, gender: str) -> dict | None:
+    """A national side's biodata, if this is its article (followed redirects
+    can end somewhere else)."""
+    if (name.lower() not in title.lower() or "cricket team" not in title.lower()
+            or ("women" in title.lower()) != (gender == "female")):
+        return None
+    box = infobox(text, _TEAM_TEMPLATE)
+    return box and team_bio(box, gender, plain, _date)
 
 
 # ---------------------------------------------------------------------------
@@ -556,7 +570,8 @@ def article_url(title: str) -> str:
 
 
 def parse_articles(payload: dict) -> dict[str, dict[str, str | None]]:
-    """SPARQL JSON -> {cricinfo id: {Wikidata item: article title}}."""
+    """SPARQL JSON -> {cricinfo id: {Wikidata item: article title, or None
+    for an item without an article}}."""
     rows = payload.get("results", {}).get("bindings", [])
     formatters = [r["formatter"]["value"] for r in rows if "formatter" in r]
     if not any(FORMATTER_HOST in f.lower() for f in formatters):
@@ -564,14 +579,35 @@ def parse_articles(payload: dict) -> dict[str, dict[str, str | None]]:
                                 f"{FORMATTER_HOST}: refusing to join on it")
     out: dict[str, dict[str, str | None]] = defaultdict(dict)
     for r in rows:
-        if "item" not in r or "id" not in r or "article" not in r:
+        if "item" not in r or "id" not in r:
             continue
-        url = r["article"]["value"]
-        if not url.startswith(ARTICLE_BASE):
-            continue
-        title = urllib.parse.unquote(url[len(ARTICLE_BASE):]).replace("_", " ")
+        url = r.get("article", {}).get("value", "")
+        title = (urllib.parse.unquote(url[len(ARTICLE_BASE):]).replace("_", " ")
+                 if url.startswith(ARTICLE_BASE) else None)
         out[r["id"]["value"].strip()][r["item"]["value"].rsplit("/", 1)[-1]] = title
     return dict(out)
+
+
+def parse_labels(payload: dict) -> dict[str, str]:
+    """{Wikidata item: its English name}, for the items without an article."""
+    return {r["item"]["value"].rsplit("/", 1)[-1]: r["label"]["value"].strip()
+            for r in payload.get("results", {}).get("bindings", [])
+            if "item" in r and "label" in r and "article" not in r}
+
+
+def parse_awards(payload: dict) -> dict[str, list[dict]]:
+    """{Wikidata item: [{"name", "years"}]}, in the order they were first given."""
+    found: dict[str, dict[str, set[int]]] = {}
+    for r in payload.get("results", {}).get("bindings", []):
+        if "item" not in r or "award" not in r:
+            continue
+        qid = r["item"]["value"].rsplit("/", 1)[-1]
+        years = found.setdefault(qid, {}).setdefault(r["award"]["value"].strip(), set())
+        if m := re.match(r"\d{4}", r.get("when", {}).get("value", "")):
+            years.add(int(m.group()))
+    return {qid: sorted(({"name": n, "years": sorted(y)} for n, y in given.items()),
+                        key=lambda a: (min(a["years"], default=9999), a["name"]))
+            for qid, given in found.items()}
 
 
 def _get_json(url: str, timeout: float, accept: str) -> dict:
@@ -583,9 +619,14 @@ def _get_json(url: str, timeout: float, accept: str) -> dict:
         raise RecordSourceError(f"answered with something other than JSON ({exc})") from exc
 
 
-def fetch_titles() -> dict[str, dict[str, str | None]]:
-    url = WIKIDATA_SPARQL + "?" + urllib.parse.urlencode({"query": QUERY, "format": "json"})
-    return parse_articles(_get_json(url, SPARQL_TIMEOUT, "application/sparql-results+json"))
+def _sparql(query: str) -> dict:
+    url = WIKIDATA_SPARQL + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
+    return _get_json(url, SPARQL_TIMEOUT, "application/sparql-results+json")
+
+
+def fetch_titles() -> dict[str, dict]:
+    payload = _sparql(QUERY)
+    return {"titles": parse_articles(payload), "labels": parse_labels(payload)}
 
 
 def api_url(titles: list[str]) -> str:
@@ -652,11 +693,30 @@ def _age(entry: dict | None, now: datetime) -> timedelta:
         return timedelta.max
 
 
+class Found(NamedTuple):
+    """What Wikipedia and Wikidata know, by person id and by team id."""
+
+    records: dict[str, dict]   # career figures (parse_article)
+    names: dict[str, str]      # the name each matched player is known by (names.py)
+    bios: dict[str, dict]      # biodata (bio.py), with its source
+    teams: dict[str, dict]
+    images: dict[str, str]     # the picture in the infobox, for photos.py
+
+
+NOTHING = Found({}, {}, {}, {}, {})
+
+
+def _source(page: dict, fetched: str) -> dict:
+    return {"title": page["title"], "url": article_url(page["title"]),
+            "revision": page["revision"], "checked": fetched[:10]}
+
+
 def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
+                    teams: dict[str, tuple[str, str]] | None = None,
                     cache_file: Path | None = None, now: datetime | None = None,
-                    budget: float = BUDGET_SECONDS) -> tuple[dict[str, dict], dict]:
-    """{person id: parsed record} and counts, for the players in
-    ``last_played`` (person id -> date of their latest match)."""
+                    budget: float = BUDGET_SECONDS) -> tuple[Found, dict]:
+    """What is known of the players in ``last_played`` (person id -> date of
+    their latest match) and of ``teams`` (team id -> name and gender), and counts."""
     now = now or datetime.now(timezone.utc)
     cache_file = cache_file or CACHE_FILE
     deadline = time.monotonic() + budget
@@ -666,7 +726,7 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
     if not ids:
         log.warning("records: no people register, so no player can be matched; "
                     "building without career records")
-        return {}, stats
+        return NOTHING, stats
 
     cache = load_cache(cache_file)
     wikidata = cache.get("wikidata")
@@ -674,18 +734,33 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
         stats["wikidata"] = f"cached from {wikidata['fetched'][:10]}"
     else:
         try:
-            wikidata = {"fetched": now.isoformat(timespec="seconds"), "titles": fetch_titles()}
-            stats["wikidata"] = f"queried, {len(wikidata['titles'])} articles"
+            old = wikidata or {}
+            wikidata = {**{k: old[k] for k in ("awards", "awardsFetched") if k in old},
+                        "fetched": now.isoformat(timespec="seconds"), **fetch_titles()}
+            stats["wikidata"] = f"queried, {len(wikidata['titles'])} players"
         except (net.Blocked, net.FetchError, RecordSourceError, OSError) as exc:
             stats["wikidata"] = (f"unavailable, using the list from {wikidata['fetched'][:10]}"
                                  if wikidata else "unavailable, and nothing cached")
             log.warning("records: Wikidata query failed (%s); %s", _brief(exc), stats["wikidata"])
+    # Timed apart from the titles, so that a failed query is tried again at the next build.
+    if _age(wikidata, now) <= MAX_AGE < _age({"fetched": wikidata.get("awardsFetched")}, now):
+        try:
+            wikidata["awards"] = parse_awards(_sparql(AWARDS_QUERY))
+            wikidata["awardsFetched"] = now.isoformat(timespec="seconds")
+        except (net.Blocked, net.FetchError, RecordSourceError, OSError) as exc:
+            log.warning("records: the awards query failed (%s); using the last list", _brief(exc))
     matched, skipped = match_people(ids, (wikidata or {}).get("titles", {}))
     titles = {pid: title for pid, (_qid, title) in matched.items() if title}
     # One article for two players (a pair of brothers, say) is nobody's record.
     shared = {t for t, n in Counter(titles.values()).items() if n > 1}
     titles = {pid: t for pid, t in titles.items() if t not in shared}
     stats["matched"] = len(titles)
+    labels = (wikidata or {}).get("labels", {})
+    names = {pid: known_name(titles.get(pid) or labels[qid])
+             for pid, (qid, _title) in matched.items() if pid in titles or qid in labels}
+    sides = {tid: (article, name, gender) for tid, (name, gender) in (teams or {}).items()
+             if (article := team_article(name, gender))}
+    side_of = {article: (name, gender) for article, name, gender in sides.values()}
 
     newest = max((d for d in last_played.values() if d), default="")
     active_from = ((datetime.fromisoformat(newest) - ACTIVE_WINDOW).date().isoformat()
@@ -693,6 +768,7 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
     articles: dict[str, dict] = cache.get("articles", {})
     limits = {title: MAX_AGE_ACTIVE if last_played[pid] >= active_from else MAX_AGE
               for pid, title in titles.items()}
+    limits |= dict.fromkeys(side_of, MAX_AGE_ACTIVE)
     stale = sorted((t for t in limits if _age(articles.get(t), now) > limits[t]),
                    key=lambda t: (limits[t], str(articles.get(t, {}).get("fetched", "")), t))
     failures = 0
@@ -716,7 +792,13 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
         stamp = now.isoformat(timespec="seconds")
         for title in batch:
             page = pages.get(title)
-            parsed = parse_article(page["text"]) if page else None
+            parsed = None
+            if page and title in side_of:
+                name, gender = side_of[title]
+                side = parse_team_article(page["title"], page["text"], team_name(name), gender)
+                parsed = side and {"bio": side}
+            elif page:
+                parsed = parse_article(page["text"])
             articles[title] = {"fetched": stamp, "record": parsed and {
                 "title": page["title"], "revision": page["revision"], **parsed}}
             stats["fetched"] += 1
@@ -731,29 +813,43 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
         except OSError as exc:
             log.warning("records: could not write the cache %s (%s)", cache_file, exc)
 
-    out = {}
+    def biodata(title: str) -> dict | None:
+        entry = articles.get(title) or {}
+        page = entry.get("record")
+        return {**page["bio"], "source": _source(page, entry["fetched"])} if page and page["bio"] else None
+
+    out, bios, images = {}, {}, {}
+    awards = (wikidata or {}).get("awards", {})
     for pid, title in titles.items():
         entry = articles.get(title)
         if entry and entry.get("record") and entry["record"]["formats"]:
             out[pid] = {**entry["record"], "fetched": entry["fetched"]}
+        if entry and entry.get("record") and entry["record"].get("image"):
+            images[pid] = entry["record"]["image"]
+        if bio := biodata(title):
+            given = awards.get(matched[pid][0])
+            bios[pid] = {**bio, "awards": given} if given else bio
+    team_bios = agreed_status({tid: bio for tid, (article, _n, _g) in sides.items() if (bio := biodata(article))})
     stats["withInfobox"] = len(out)
     log.info("records: %d players, %d matched to a Wikipedia article, %d with international "
              "figures in the infobox%s", stats["players"], stats["matched"], len(out),
              f"; skipped: {_counts(skipped)}" if skipped else "")
     log.info("records: wikidata %s; %d calls (%d failed), %d articles read, the rest cached",
              stats["wikidata"], stats["calls"], stats["failedCalls"], stats["fetched"])
-    return out, stats
+    log.info("records: biodata of %d players and %d of %d sides; awards of %d players",
+             len(bios), len(team_bios), len(sides), sum("awards" in b for b in bios.values()))
+    return Found(out, names, bios, team_bios, images), stats
 
 
 def records_for_build(last_played: dict[str, str], register: dict[str, str],
-                      **kwargs) -> dict[str, dict]:
-    """:func:`resolve_records`, but an unexpected error means no records,
+                      **kwargs) -> Found:
+    """:func:`resolve_records`, but an unexpected error means nothing found,
     never a failed build."""
     try:
         return resolve_records(last_played, register, **kwargs)[0]
     except Exception:  # noqa: BLE001 - optional; the build must go on
         log.exception("records: failed unexpectedly; building without career records")
-        return {}
+        return NOTHING
 
 
 def log_tally(tally: Tally) -> None:

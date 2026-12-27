@@ -28,6 +28,7 @@ export function photoColumns(photo) {
     photo_author: photo.author || "Unknown author",
     photo_license: photo.license,
     photo_license_url: photo.licenseUrl || null,
+    ...(photo.ratio ? { photo_ratio: photo.ratio } : {}),
   };
 }
 
@@ -46,6 +47,7 @@ export function mapPlayer(file, indexRow) {
     source_id: file.id,
     slug: file.slug,
     name: file.name,
+    scorecard_name: file.scorecardName ?? file.name,
     full_name: orNull(meta.fullName ?? indexRow?.fullName),
     gender,
     country: orNull(meta.country ?? indexRow?.country),
@@ -62,6 +64,7 @@ export function mapPlayer(file, indexRow) {
     ...photoColumns(meta.photo ?? indexRow?.photo),
     // Like the photo: left out when there is none, so the hash stays as it was.
     ...(file.record ? { record: file.record } : {}),
+    ...(file.bio ? { bio: file.bio } : {}),
   });
 }
 
@@ -162,8 +165,9 @@ function yearlyRows(batting, bowling) {
   const bowlInns = countBy(bowling?.innings);
   const years = [...new Set([...Object.keys(batYear), ...Object.keys(bowlYear), ...batInns.keys(), ...bowlInns.keys()])].sort();
   return years.map((year) => {
-    const b = batYear[year];
     const w = bowlYear[year];
+    // A year in which the batter went in but never faced a ball has no split: that is 0 runs, not unknown.
+    const b = batYear[year] ?? (batInns.has(year) ? { runs: 0, balls: 0, outs: 0, fours: 0, sixes: 0 } : undefined);
     return {
       year: Number(year),
       bat_innings: batInns.get(year) ?? (b ? 0 : null),
@@ -210,7 +214,7 @@ function inningsRows(batting, bowling) {
       match_id: i.m,
       played_on: i.d,
       opponent: i.vs,
-      innings_no: null,
+      innings_no: i.inn ?? null,
       runs: null,
       balls_faced: null,
       fours: null,
@@ -307,6 +311,7 @@ function profileRows(payload) {
  * Every row for one player x format. `statsHash` covers career_stats (minus
  * the claim counts), innings, yearly_stats, splits and dismissal_counts;
  * `analysisHash` covers traits, profile_dimensions and the claim counts.
+ * `duels` is a row of its own with its own hash, null in a build without them.
  */
 export function mapPlayerFormat(fmt, payload, gender, thresholds) {
   const formatKey = payload.formatKey ?? formatKeyOf(fmt, gender);
@@ -336,6 +341,7 @@ export function mapPlayerFormat(fmt, payload, gender, thresholds) {
     dismissals,
     traits: traitsR,
     profile,
+    duels: payload.duels ? hashed({ faced: payload.duels.faced, bowled_to: payload.duels.bowledTo }) : null,
     statsHash: sha1({ career, innings: inningsR, yearly, splits: splitsR, dismissals }),
     analysisHash: sha1({ claimCounts, traits: traitsR, profile }),
   };
@@ -406,6 +412,7 @@ export function mapTeam(t) {
     first_match: firsts[0] ?? null,
     last_match: lasts[lasts.length - 1] ?? null,
     matches: sum(spans, (s) => s.matches),
+    ...(t.bio ? { bio: t.bio } : {}),
   });
 }
 

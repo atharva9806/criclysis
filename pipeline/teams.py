@@ -119,16 +119,16 @@ class MatchFigures:
                 row[1] += 1
                 if d.runs_total == 0:
                     row[4] += 1
-            if d.runs_batter == 4:
+            if d.is_boundary_four:
                 row[5] += 1
-            elif d.runs_batter == 6:
+            elif d.is_boundary_six:
                 row[6] += 1
 
     def _add_type(self, d, bowling_type: str, seen: set) -> None:
         """The batter's figures for the batting side, the bowler's for the
         bowling side (§1.10 'Bowling-type rows')."""
         wicket = 1 if d.wickets and d.credited_wicket is not None else 0
-        four, six = d.runs_batter == 4, d.runs_batter == 6
+        four, six = d.is_boundary_four, d.is_boundary_six
         bat = self._row(self.types, "batting", d.batting_team, bowling_type, d.innings, seen)
         bowl = self._row(self.types, "bowling", d.bowling_team, bowling_type, d.innings, seen)
         if d.is_batter_ball:

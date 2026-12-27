@@ -11,7 +11,7 @@ import logging
 from collections import defaultdict
 
 from .config import ALL_FORMATS, format_key
-from .metrics.player import BattingInnings, BowlingInnings, PlayerFormat
+from .metrics.player import BattingInnings, BowlingInnings, Meeting, PlayerFormat
 from .sources.cricsheet import NOT_DISMISSALS
 from .styles import family as style_family
 from .venues import TEAM_HOME
@@ -48,6 +48,8 @@ class Aggregator:
         self.players: dict[str, PlayerFormat] = {}
         # person id -> (date, name) of their latest match, for display
         self.names: dict[str, tuple[str, str]] = {}
+        # person id -> the name to show instead (names.py)
+        self.known_as: dict[str, str] = {}
         self.team_of: dict[str, set[str]] = defaultdict(set)
         self.matches = 0
         self.deliveries = 0
@@ -65,7 +67,7 @@ class Aggregator:
         return record
 
     def name_of(self, person_id: str) -> str:
-        return self.names.get(person_id, ("", person_id))[1]
+        return self.known_as.get(person_id) or self.names.get(person_id, ("", person_id))[1]
 
     def _home_flag(self, team: str, country: str) -> str:
         if not country:
@@ -111,6 +113,7 @@ class Aggregator:
             self._add_delivery(d, match, year, order, next_position,
                                bat_innings, bowl_innings, balls_faced,
                                over_runs, over_balls)
+        self._add_meetings(deliveries)
 
         # --- close out innings -------------------------------------------
         maidens: dict[tuple[int, str], int] = defaultdict(int)
@@ -128,6 +131,36 @@ class Aggregator:
         for name, pid in match.registry.items():
             if pid in self.players and match.date >= self.names.get(pid, ("",))[0]:
                 self.names[pid] = (match.date, name)
+
+    # ------------------------------------------------------------------
+    def _add_meetings(self, deliveries: list) -> None:
+        """Who faced whom in this match: one Meeting per batter, bowler and
+        innings, kept with both players."""
+        meetings: dict[tuple[str, str, int], Meeting] = {}
+
+        def between(d, batter_id: str) -> Meeting:
+            key = (batter_id, d.bowler_id, d.innings)
+            if key not in meetings:
+                meetings[key] = Meeting(d.date, d.match_id, d.innings)
+            return meetings[key]
+
+        for d in deliveries:
+            if not d.bowler_id:
+                continue
+            if d.is_batter_ball:
+                m = between(d, d.batter_id)
+                m.balls += 1
+                m.runs += d.runs_batter
+                m.dots += d.is_dot
+                m.fours += d.is_boundary_four
+                m.sixes += d.is_boundary_six
+            wicket = d.credited_wicket
+            if wicket is not None and wicket.player_out_id:
+                between(d, wicket.player_out_id).out = wicket.kind   # even off a wide (stumped)
+
+        for (batter_id, bowler_id, _innings), m in meetings.items():
+            self.player(batter_id).faced[bowler_id].append(m)
+            self.player(bowler_id).bowled_to[batter_id].append(m)
 
     # ------------------------------------------------------------------
     def _batting_innings(self, d, person_id: str, name: str, order, next_position,
@@ -186,7 +219,8 @@ class Aggregator:
         batter = self.player(d.batter_id, d.batter)
         batter.add_batting_ball(
             d, bowler_type=bowler_type, bowler_family=bowler_family,
-            home=bat_home, position=position, year=year, out=out_here)
+            home=bat_home, position=position, year=year, out=out_here,
+            out_to_bowler=striker_out is not None and striker_out.bowler_credited)
         batter.add_entry_phase(entry_phase(balls_faced[bat_key]),
                                d.runs_batter, d.is_batter_ball, out_here, d.is_dot)
         if d.is_batter_ball:
@@ -197,9 +231,9 @@ class Aggregator:
         inn.runs += d.runs_batter
         if d.is_batter_ball:
             inn.balls += 1
-        if d.runs_batter == 4:
+        if d.is_boundary_four:
             inn.fours += 1
-        elif d.runs_batter == 6:
+        elif d.is_boundary_six:
             inn.sixes += 1
 
         # --- every wicket on the ball ------------------------------------
@@ -236,7 +270,8 @@ class Aggregator:
             if binn is None:
                 binn = BowlingInnings(
                     match_id=d.match_id, date=d.date, opposition=d.batting_team,
-                    venue=d.venue, country=d.country, team=d.bowling_team)
+                    venue=d.venue, country=d.country, team=d.bowling_team,
+                    innings_no=d.innings)
                 bowl_innings[bowl_key] = binn
             conceded = d.runs_batter + d.wides + d.noballs
             binn.runs += conceded

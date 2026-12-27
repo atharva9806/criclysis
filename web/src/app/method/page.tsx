@@ -7,11 +7,13 @@ import { date, formatKeyLabel, identityNote, int, num, pct } from "@/lib/format"
 import { PageHeader, Section, TableWrap } from "@/components/data";
 import CalibrationChart, { type CalibrationPoint } from "@/components/charts/Calibration";
 import { ChartFrame } from "@/components/charts/Charts";
+import { Term } from "@/components/Term";
 import { EmptyState, Stat } from "@/components/ui";
+import { MIN_BALLS } from "@/lib/duel";
 
 export const metadata: Metadata = {
   title: "Method and data · Criclysis",
-  description: "Where Criclysis's numbers come from: Cricsheet data and licence, the refresh every 6 hours, how strengths, weaknesses and grounds are rated, and how the win-probability model is validated.",
+  description: "Where Criclysis's numbers come from: Cricsheet data and licence, names, biodata and photos, the refresh every 6 hours, how strengths, weaknesses and grounds are rated, who has had the better of a face to face, and how the win-probability model is validated.",
 };
 
 // Rendered per request (data cached under the dataset tag), so the build never needs the database.
@@ -19,8 +21,11 @@ export const dynamic = "force-dynamic";
 
 const TOC: [string, string][] = [
   ["data", "Data and licence"],
+  ["people", "Names, biodata and photos"],
   ["live", "Refresh and “live”"],
   ["traits", "Strengths and weaknesses"],
+  ["percentiles", "Percentiles"],
+  ["face-to-face", "Face to face"],
   ["grounds", "Grounds"],
   ["winprob", "Win probability"],
 ];
@@ -185,7 +190,7 @@ export default async function MethodPage() {
       <PageHeader
         eyebrow="Method"
         title="How the numbers are made"
-        sub="Figures on Criclysis are computed from Cricsheet's ball-by-ball records, except career totals where Cricsheet lacks matches: those come from Wikipedia and are marked. This page explains where the data comes from, how often it changes, how strengths and weaknesses are found, how grounds are rated, and how well the win-probability model does on matches it never saw. Every number below is read from the current build, except the check on ground ratings, which carries its own date."
+        sub="Figures on Criclysis are computed from Cricsheet's ball-by-ball records, except career totals where Cricsheet lacks matches: those come from Wikipedia and are marked. This page explains where the data comes from, how often it changes, how strengths and weaknesses are found, how a batter and a bowler are compared, how grounds are rated, and how well the win-probability model does on matches it never saw. Every result below is read from the current build, except the check on ground ratings, which carries its own date."
       />
 
       <nav aria-label="On this page" className="mb-10">
@@ -241,19 +246,6 @@ export default async function MethodPage() {
           <p>
             Players are keyed by Cricsheet&apos;s person id, never by name, so two cricketers with the same name stay separate.
             {identity ? <> {identityNote(identity)}</> : null}
-          </p>
-          <p>
-            <strong>Photo credits.</strong> Player photos are not Cricsheet data. They come from{" "}
-            <a href="https://commons.wikimedia.org" className="link">
-              Wikimedia Commons
-            </a>
-            , matched by id: Cricsheet&apos;s people register gives each player&apos;s ESPNcricinfo id, and{" "}
-            <a href="https://www.wikidata.org" className="link">
-              Wikidata
-            </a>{" "}
-            links that id to the player&apos;s image. Only images released under CC0, into the public domain, or under CC BY, CC BY-SA or the Government Open Data Licence – India are used, and each
-            is shown with its author and licence, linked to the file&apos;s page on Commons. An id that leads to more than one Wikidata entry gets no photo
-            rather than a guessed one, and a player without a usable image is shown with their initials.
           </p>
           <p>
             <strong>Flags and team colours.</strong> Flags are from{" "}
@@ -332,6 +324,54 @@ export default async function MethodPage() {
             )}
           </div>
         </div>
+      </Section>
+
+      <Section
+        id="people"
+        title="Names, biodata and photos"
+        sub="These are not Cricsheet data. They come from Wikipedia, Wikidata and Wikimedia Commons, and no batting, bowling or match figure is worked out from them."
+      >
+        <Prose>
+          <p>
+            <strong>How a player is found.</strong> By id, never by name. Cricsheet&apos;s people register gives each player&apos;s ESPNcricinfo id, and{" "}
+            <a href="https://www.wikidata.org" className="link">
+              Wikidata
+            </a>{" "}
+            links that id to the player&apos;s Wikipedia article and image. An id that leads to more than one Wikidata entry is left out rather than guessed.
+          </p>
+          <p>
+            <strong>Names.</strong> Cricsheet names most players as a scorecard does, such as &ldquo;JE Root&rdquo;. The site shows the name people use,
+            &ldquo;Joe Root&rdquo;. It is the title of the player&apos;s English Wikipedia article or, without an article, the name on their Wikidata entry. For
+            anyone else we use the full name we have, if it is short enough to show. Where we have only initials, they stay. Search accepts either name, and
+            suggests players with the same surname when it finds no exact match.
+          </p>
+          <p>
+            <strong>Biodata.</strong> Dates and places of birth, heights, nicknames, debuts, last matches and domestic teams are read from the fact box in the
+            player&apos;s English Wikipedia article (
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" className="link">
+              CC BY-SA 4.0
+            </a>
+            ). So are a team&apos;s captains, coach, ICC status and best results at world tournaments. A value that cannot be read plainly is left out, and so is a
+            date that our own matches show to be wrong, such as a debut after a match the player had already played. A team&apos;s world titles are compared with
+            the finals we have. The rest cannot be checked against match data, and Wikipedia can be wrong or out of date. Each page links the article and says
+            when it was read.
+          </p>
+          <p>
+            <strong>Awards.</strong> Awards such as Wisden Cricketer of the Year come from Wikidata, which does not list every award. Player-of-the-match awards
+            are counted from Cricsheet, so they cover only the matches we have.
+          </p>
+          <p>
+            <strong>Photos.</strong> They come from{" "}
+            <a href="https://commons.wikimedia.org" className="link">
+              Wikimedia Commons
+            </a>
+            . The picture in the player&apos;s Wikipedia article is tried first, then the one on Wikidata. We take the first that is not a wide shot, because the
+            middle of a wide action photo can be the crowd instead of the player. If there are only wide ones, the photo is shown whole. Only images released
+            under CC0, into the public domain, or under CC BY, CC BY-SA or the Government Open Data Licence – India are used, each credited with its author and
+            licence and linked to the file&apos;s page on Commons. The site fetches a photo once and keeps a copy for up to 30 days, because Commons turns some
+            browsers away. A player without a usable photo is shown with their initials.
+          </p>
+        </Prose>
       </Section>
 
       <Section id="live" title="The refresh and what &ldquo;live&rdquo; means">
@@ -465,6 +505,83 @@ export default async function MethodPage() {
             </p>
           </div>
         ) : null}
+      </Section>
+
+      <Section id="percentiles" title="Percentiles on profiles and the Compare page">
+        <Prose>
+          <p>
+            A <Term id="percentile">percentile</Term> says where a player&apos;s figure in one format, over all the balls we have, ranks among the cohort
+            described above. 50 is the middle. Higher is always better, also for measures where a low figure is good, such as <Term id="economy">economy rate</Term>.
+          </p>
+          <p>
+            <strong>Batting and bowling are ranked apart,</strong> because the comparison is with different players: batters who have faced enough balls, and
+            bowlers who have bowled enough. The two are never added together.
+          </p>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>Batting:</strong> batting average, strike rate, average against pace and against spin, balls per dismissal, boundary % and dot-ball %.
+            </li>
+            <li>
+              <strong>Bowling:</strong> bowling average, economy rate, bowling strike rate, average against right-handers and against left-handers, and dot-ball %.
+            </li>
+          </ul>
+          <p>
+            {t ? `A player is ranked from ${int(t.minBallsClaim)} balls faced or ${int(t.minBallsBowledClaim)} bowled in the format. ` : ""}
+            Compare shows only the measures that both players have, in one format. A man and a woman are each ranked among their own cohort, so their
+            percentiles do not compare directly.
+          </p>
+        </Prose>
+      </Section>
+
+      <Section
+        id="face-to-face"
+        title="Face to face: who has had the better of it"
+        sub="Every batter's record against every bowler comes from the balls that one bowled to the other. The verdict asks one question: for the runs scored, has the bowler got the batter out more or less often than both records suggest?"
+      >
+        {/* The rules are lib/duel.ts (MIN_BALLS, STEADY, EDGE, RARE) and the counting is pipeline/aggregate.py (_add_meetings). */}
+        <ol className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <Step n={1} title="Count the balls between them">
+            A <Term id="ballFaced">ball faced</Term> is any ball except a wide; a no-ball counts. Runs are those off the bat, so byes, leg byes and wides are left
+            out. A dismissal counts only when the bowler gets the wicket. A run-out never does; a stumping does, even off a wide. Super Overs are left out.
+          </Step>
+          <Step n={2} title="Look up what is usual for each">
+            We take the batter&apos;s average against all bowlers in that format, and the bowler&apos;s average against all batters. Each is pulled towards the
+            average of the whole format, as if the player had ten more dismissals or wickets at that average. A short career then cannot decide the answer.
+          </Step>
+          <Step n={3} title="Work out the expected dismissals">
+            The average to expect from the pair is the batter&apos;s times the bowler&apos;s, divided by the format&apos;s. The runs scored, divided by that, are the{" "}
+            <Term id="expectedDismissals">expected dismissals</Term>. This is done for each format and added up.
+          </Step>
+          <Step n={4} title="Compare with what happened">
+            Fewer dismissals than expected is good for the batter, more is good for the bowler. A side is on top when chance alone would open such a gap less than 1
+            time in 10. It has a slight edge when one number is at least a quarter bigger than the other, after half a dismissal is added to both so that a pair without
+            one can be compared. Anything closer is honours even. Below {int(MIN_BALLS)} balls it is too early to say.
+          </Step>
+        </ol>
+        <div className="mt-6">
+          <Prose>
+            <h3 className="sub-title text-fg">What this cannot tell you</h3>
+            <ul className="list-disc space-y-2 pl-5">
+              <li>
+                <strong>It does not say who is the better player.</strong> It says who has done better in this match-up than their own record suggests.
+              </li>
+              <li>
+                <strong>It is no forecast.</strong> We split the meetings of about 4,800 pairs in two. Whoever had been ahead in the first half did hardly any better in the
+                second than the players&apos; own records suggest.
+              </li>
+              <li>
+                <strong>It does not look at the speed of scoring.</strong> The strike rate is shown beside the verdict, but plays no part in it.
+              </li>
+              <li>
+                <strong>Some meetings are missing.</strong> Matches without ball-by-ball data are not there. In a format where the batter has no record on this
+                site, which takes 60 balls faced, 240 balls bowled or 5 wickets, you see only the totals. If the bowler has none there either, the meetings are not shown.
+              </li>
+              <li>
+                <strong>We know the result of each ball, not the ball itself.</strong> The data does not record where it pitched, how fast it was or what it did.
+              </li>
+            </ul>
+          </Prose>
+        </div>
       </Section>
 
       <Section

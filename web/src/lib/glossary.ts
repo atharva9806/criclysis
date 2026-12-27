@@ -38,6 +38,10 @@ export const GLOSSARY = {
   lowScoring: { term: "Low-scoring ground", meaning: "Runs have been harder to get there than is usual in the format." },
   toss: { term: "Toss", meaning: "The captain who wins the coin toss chooses to bat or field first." },
   chasing: { term: "Chasing", meaning: "Batting second, with a target to reach." },
+  faceToFace: { term: "Face to face", meaning: "One batter against one bowler: only the balls that bowler bowled to that batter. Runs are off the bat, and run-outs are not counted." },
+  ballFaced: { term: "Ball faced", meaning: "Any ball bowled to the batter except a wide. A no-ball counts." },
+  expectedDismissals: { term: "Expected dismissals", meaning: "How often the bowler should have got the batter out for the runs scored, going by both players' records in the format." },
+  percentile: { term: "Percentile", meaning: "Where a player ranks among comparable players, from 0 to 100. 50 is the middle, and higher is always better." },
 } as const satisfies Record<string, { term: string; meaning: string }>;
 
 export type TermKey = keyof typeof GLOSSARY;

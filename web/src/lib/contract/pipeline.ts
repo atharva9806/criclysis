@@ -184,7 +184,17 @@ export type BowlingInnings = {
   r: number;
   w: number;
   md: number;
+  /** The innings of the match, 1 to 4. */
+  inn: number;
 };
+
+/** One innings of a batter against one bowler: [match id, innings, runs, balls, dots, fours, sixes, how the bowler got them out or ""]. */
+export type Meeting = [matchId: string, inningsNo: number, runs: number, balls: number, dots: number, fours: number, sixes: number, out: string];
+/** A bowler against one batter, added up: [innings, runs, balls, dots, fours, sixes, wickets]. */
+export type BowledTo = [innings: number, runs: number, balls: number, dots: number, fours: number, sixes: number, wickets: number];
+
+/** Everyone the player faced or bowled to in one format, by person id, most balls first. Meetings are oldest first. */
+export type Duels = { faced: Record<PersonId, Meeting[]>; bowledTo: Record<PersonId, BowledTo> };
 
 export type FormatPayload = {
   format: Fmt;
@@ -195,6 +205,7 @@ export type FormatPayload = {
   strengths: Claim[];
   weaknesses: Claim[];
   profile: Record<string, ProfileAxis>;
+  duels?: Duels; // absent in builds from before the match-ups
   batting?: {
     overall: BatSplit;
     milestones: {
@@ -270,6 +281,8 @@ export type PlayerPhoto = {
   license: string;
   /** null when Commons gives no licence page (public domain, usually). */
   licenseUrl: string | null;
+  /** Width over height of the image; missing when Commons did not say. */
+  ratio?: number | null;
 };
 
 /**
@@ -327,6 +340,48 @@ export type CareerRecord = {
   formats: Partial<Record<Fmt, RecordFigures>>;
 };
 
+/** The article a biodata block was read from (CC BY-SA 4.0). */
+export type BioSource = { title: string; url: string; revision: number; checked: string };
+/** `against` is "" when the article's opponent cannot be right. */
+type Appearance = { date: string; against: string };
+
+/** Who a player is, from their English Wikipedia article; awards are Wikidata's. Only what it says and our matches do not contradict. */
+export type PlayerBio = {
+  source: BioSource;
+  fullName?: string;
+  born?: string;
+  birthPlace?: string;
+  died?: string;
+  heightCm?: number;
+  nicknames?: string[];
+  role?: string;
+  batting?: string;
+  bowling?: string;
+  /** "2008–present". */
+  span?: string;
+  debuts?: Partial<Record<Fmt, Appearance & { cap?: number }>>;
+  last?: Partial<Record<Fmt, Appearance>>;
+  clubs?: { name: string; years: string }[];
+  awards?: { name: string; years: number[] }[];
+};
+
+export type Tournament = "World Cup" | "T20 World Cup" | "World Test Championship";
+
+/** Who a national side is and its best at the world tournaments, from its article; titles are checked against our finals. */
+export type TeamBio = {
+  source: BioSource;
+  nicknames?: string[];
+  association?: string;
+  coach?: string;
+  /** `all` when the article names one captain for every format. */
+  captains?: Partial<Record<Fmt | "all", string>>;
+  iccStatus?: string;
+  iccSince?: number;
+  testSince?: number;
+  /** `years` are the titles when `result` is "won", the lost finals when it is "final"; no `entries` when the article's count is behind our matches. */
+  tournaments?: Partial<Record<Tournament, { entries?: number; best: string; result?: "won" | "final"; years?: number[] }>>;
+};
+
 /** One of the checks of a finished build (pipeline/audit.py). */
 export type QualityCheck = {
   key: string;
@@ -376,7 +431,10 @@ export type Quality = {
 export type PlayerFile = {
   id: PersonId;
   slug: string;
+  /** The name to show ("Joe Root"). */
   name: string;
+  /** The name on Cricsheet's scorecards ("JE Root"); absent in builds from before the two were told apart. */
+  scorecardName?: string;
   gender?: Gender; // v2; v1 files are men's only
   meta: {
     bowlingType: string;
@@ -395,12 +453,14 @@ export type PlayerFile = {
   };
   formats: Partial<Record<Fmt, FormatPayload>>;
   record?: CareerRecord; // optional, absent when none was found
+  bio?: PlayerBio; // the same
 };
 
 export type PlayersIndexRow = {
   id: PersonId;
   slug: string;
   name: string;
+  scorecardName?: string;
   fullName: string;
   gender?: Gender;
   teams: string[];
@@ -686,6 +746,7 @@ export type TeamFile = {
   gender: Gender;
   label: string;
   formats: Partial<Record<Fmt, TeamFormat>>;
+  bio?: TeamBio;
 };
 
 // ---------------------------------------------------------- win probability
@@ -765,7 +826,8 @@ export type MoreWicket = [kind: string, playerOut: number | null];
  * unchanged:
  * - [9] the extras by kind when there are two kinds, any penalty, or a value
  *   other than `extras`, e.g. `{ noballs: 1, byes: 4 }`; null if only [10] is needed;
- * - [10] every wicket after the first, e.g. `[["timed out", 9]]`.
+ * - [10] every wicket after the first, e.g. `[["timed out", 9]]`; null if only [11] is needed;
+ * - [11] 1 when four or six runs off the bat were run, or came with overthrows.
  * Read them with ballExtras and ballWickets rather than by position.
  */
 export type Ball = [
@@ -779,7 +841,9 @@ export type Ball = [
   wicketKind: string | null,
   playerOut: number | null,
   extrasByKind?: ExtrasByKind | null,
-  moreWickets?: MoreWicket[],
+  moreWickets?: MoreWicket[] | null,
+  /** 1 when four or six runs off the bat were not a boundary. */
+  allRun?: 1,
 ];
 
 /** Runs of each extra kind on one ball. */
@@ -808,9 +872,9 @@ export function ballWickets(b: Ball): BallWicket[] {
 const isInt = (x: unknown): x is number => Number.isInteger(x);
 const isIndex = (x: unknown) => x === null || isInt(x);
 
-/** Whether a value is a well-formed Ball, nine to eleven elements long. */
+/** Whether a value is a well-formed Ball, nine to twelve elements long. */
 export function isBall(x: unknown): x is Ball {
-  if (!Array.isArray(x) || x.length < 9 || x.length > 11) return false;
+  if (!Array.isArray(x) || x.length < 9 || x.length > 12) return false;
   if (![0, 1, 2, 3, 4, 5].every((i) => isInt(x[i]))) return false;
   if (x[6] !== null && !(EXTRA_KINDS as readonly unknown[]).includes(x[6])) return false;
   if (x[7] !== null && typeof x[7] !== "string") return false;
@@ -822,7 +886,8 @@ export function isBall(x: unknown): x is Ball {
       if (!(EXTRA_KINDS as readonly string[]).includes(k) || !isInt(v)) return false;
     }
   }
-  if (x.length === 11) {
+  if (x.length === 12 && (x[11] !== 1 || (x[4] !== 4 && x[4] !== 6))) return false;
+  if (x.length === 11 || (x.length === 12 && x[10] !== null)) {
     const more: unknown = x[10];
     if (!Array.isArray(more) || !more.every((w) => Array.isArray(w) && w.length === 2 && typeof w[0] === "string" && isIndex(w[1]))) return false;
   }

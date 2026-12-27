@@ -4,10 +4,12 @@ import { Suspense } from "react";
 import type { PlayerSort, RoleFilter } from "@/lib/contract/db";
 import { formatKey, type Fmt, type Gender } from "@/lib/contract/pipeline";
 import { getDatasetMeta, listPlayers, listTeams } from "@/lib/data";
-import { formatKeyLabel, int, num } from "@/lib/format";
+import { formatKeyLabel, int, num, plural } from "@/lib/format";
 import { fmtParam, genderParam, intParam, qs, roleParam, sortParam, str, type SearchParams } from "@/lib/params";
 import { FilterForm, GenderToggle, Muted, NoGenderData, PageHeader, Pagination, Select, TableWrap, genderHref } from "@/components/data";
 import { TableSkeleton } from "@/components/Loading";
+import { PhotoCredits, PlayerPhoto } from "@/components/PlayerPhoto";
+import { PlayerSearch } from "@/components/PlayerSearch";
 import { TeamFlag } from "@/components/broadcast/TeamMark";
 
 export const metadata: Metadata = { title: "Players · Criclysis" };
@@ -32,16 +34,23 @@ async function Results({ q }: { q: Query }) {
   const result = await listPlayers(q);
   const scope = q.format ? formatKeyLabel(formatKey(q.format, q.gender)) : `${q.gender === "female" ? "Women's" : "Men's"} Tests, ODIs and T20Is combined`;
   const filtered = Boolean(q.search || q.teamId || q.role || q.format);
+  const narrowed = Boolean(q.teamId || q.role || q.format || result.minBalls);
 
   if (!result.total && !filtered) return <NoGenderData gender={q.gender} what="players" menHref="/players" />;
   return (
     <>
       <p className="mb-3 text-sm text-muted" role="status">
-        {int(result.total)} players · {scope}
+        {plural(result.total, "player")} · {scope}
         {result.minBalls ? ` · ranked by ${SORT_LABEL[q.sort].toLowerCase()} among players with at least ${int(result.minBalls)} balls` : ""}
       </p>
+      {result.loose && result.rows.length ? (
+        // The player asked for may be on the other gender's list, or left out by a filter.
+        <p className="mb-3 text-sm font-semibold">
+          No {q.gender === "female" ? "women's" : "men's"} player{narrowed ? " with these filters" : ""} is called “{q.search}”. Showing the closest names:
+        </p>
+      ) : null}
       {result.rows.length ? (
-        <TableWrap caption={`Players, ${scope}, sorted by ${SORT_LABEL[q.sort].toLowerCase()}`}>
+        <TableWrap caption={`Players, ${scope}, sorted by ${SORT_LABEL[q.sort].toLowerCase()}`} className="[&_td]:align-middle">
           <thead>
             <tr>
               <th scope="col">Player</th>
@@ -61,13 +70,21 @@ async function Results({ q }: { q: Query }) {
             {result.rows.map((r) => (
               <tr key={r.slug}>
                 <th scope="row">
-                  <Link href={`/players/${r.slug}${qs({ f: q.format })}`} className="link-quiet font-semibold">
-                    {r.name}
-                  </Link>
-                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted">
-                    {r.teams[0] ?? r.country ? <TeamFlag name={(r.teams[0] ?? r.country)!} size="xs" /> : null}
-                    <span className="truncate">{[r.teams.join(", ") || r.country, r.role].filter(Boolean).join(" · ")}</span>
-                  </span>
+                  <div className="flex items-center gap-2.5 sm:gap-3">
+                    <PlayerPhoto photo={r.photo} name={r.name} team={r.teams[0] ?? r.country} size="xs" credit="list" />
+                    <div className="min-w-0">
+                      <Link href={`/players/${r.slug}${qs({ f: q.format })}`} className="link-quiet font-semibold leading-tight">
+                        {r.name}
+                      </Link>
+                      <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted">
+                        {r.teams[0] ?? r.country ? <TeamFlag name={(r.teams[0] ?? r.country)!} size="xs" /> : null}
+                        <span className="truncate">
+                          {r.teams.join(", ") || r.country}
+                          {r.role ? <span className="max-sm:hidden">{` · ${r.role}`}</span> : null}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
                 </th>
                 <td className="num">
                   {int(r.matches)}
@@ -89,6 +106,7 @@ async function Results({ q }: { q: Query }) {
       ) : (
         <Muted>{result.total ? `Page ${result.page} is past the end of this list; the link below goes back.` : "No players match these filters."}</Muted>
       )}
+      <PhotoCredits people={result.rows} className="mt-3" />
       <Pagination page={result.page} pageSize={result.pageSize} total={result.total} href={(p) => `/players${qs({ ...urlParams(q), page: p })}`} />
     </>
   );
@@ -122,7 +140,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
         {q.gender === "female" ? <input type="hidden" name="gender" value="women" /> : null}
         <label className="field col-span-2 md:min-w-56 md:flex-1">
           Name
-          <input name="q" type="search" defaultValue={q.search ?? ""} placeholder="e.g. Kohli" className="input" autoComplete="off" />
+          <PlayerSearch key={q.search ?? ""} name="q" defaultValue={q.search ?? ""} href={`/players/{slug}${qs({ f: q.format })}`} />
         </label>
         <Select name="format" label="Format" value={q.format} options={[["", "All formats"], ["test", "Test"], ["odi", "ODI"], ["t20i", "T20I"]]} />
         <Select

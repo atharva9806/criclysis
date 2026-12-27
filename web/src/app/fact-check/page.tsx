@@ -326,14 +326,15 @@ export default async function FactCheckPage() {
         <ul className="max-w-prose list-disc space-y-2 pl-5 leading-relaxed text-muted">
           <li>No source is perfect. Wikipedia is written by volunteers and can lag a few days behind, and Cricsheet corrects its files from time to time.</li>
           <li>Wikipedia&apos;s career table gives matches, runs, wickets, averages, hundreds and best performances. Strike rates, innings and boundaries come only from the ball-by-ball data.</li>
-          <li>Strengths, weaknesses and strategy use only matches with ball-by-ball data, because nothing else says who bowled what to whom.</li>
+          <li>Strengths, weaknesses, the face to face and strategy use only matches with ball-by-ball data, because nothing else says who bowled to whom.</li>
+          <li>Biodata is only partly checked. Debuts, last matches and dates of birth and death that our matches rule out are left out, and a team&apos;s world titles are compared with the finals we have. A height, a birthplace or a captain is as Wikipedia gives it.</li>
         </ul>
         <p className="mt-5 text-sm text-muted">
-          Career figures from Wikipedia are used under{" "}
+          Career figures and biodata from Wikipedia are used under{" "}
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" className="link">
             CC BY-SA 4.0
           </a>
-          ; each profile links the article they came from.{" "}
+          ; each profile and team page links the article they came from.{" "}
           <Link href="/method" className="link">
             How everything else is worked out
           </Link>

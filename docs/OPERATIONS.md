@@ -73,9 +73,8 @@ with many short visits.
 skipped, because `SITE_URL` is not set yet. The run summary
 starts with a **Refresh plan** table saying which steps ran and why. The
 import step's log ends with `import complete in …s` and lists each table's
-size and the total database size. The full-import database size has not been
-written down yet; it will be measured on the first import, so record it from
-that log.
+size and the total database size. On 26 Dec 2026 (run 51992672241) that was
+170.8 MB, before the batter v bowler match-ups were added.
 
 ### Step 4: Deploy the website on Vercel
 
@@ -143,11 +142,11 @@ Then:
 | 3 | Fetch the Cricsheet archives | `python -m pipeline fetch --refresh --no-mirror --formats test odi t20i`: three zips plus the people register, from cricsheet.org only | never |
 | 4 | Fingerprint the archives | `python -m pipeline fingerprint`: a checksum of the downloaded files | never |
 | 5 | Compare with the last import | `npm run check-fingerprint`: prints `changed` or `unchanged` against the last complete import | import is off, force is on, or no `DATABASE_URL` |
-| 6 | Build men's and women's data | `python -m pipeline build --genders male female --photos --records`, between restoring and saving the weekly player-photo cache (`.cache/photos`) and the daily career-record cache (`.cache/records`). Counts and any Wikidata, Commons or Wikipedia failure go to the run summary; an outage never fails the step | the files are unchanged |
+| 6 | Build men's and women's data | `python -m pipeline build --genders male female --photos --records`, between restoring and saving the weekly player-photo cache (`.cache/photos`) and the daily cache of Wikipedia articles (`.cache/records`: career records, names, biodata, awards). Counts and any Wikidata, Commons or Wikipedia failure go to the run summary; an outage never fails the step | the files are unchanged |
 | 7 | Fit the win-probability models | `python -m pipeline winprob --genders male female` | unchanged |
 | 8 | Export replays | `python -m pipeline replays --all --genders male female` | unchanged |
 | 9 | **Check the replays against the build** | `python -m pipeline verify-replays --data data/out` | unchanged |
-| 10 | **Fact-check the build** | `python -m pipeline audit --data data/out`: every total worked out again, and the career records from Wikipedia complete. One wrong sum fails the step | unchanged |
+| 10 | **Fact-check the build** | `python -m pipeline audit --data data/out`: every total worked out again, every batter v bowler match-up checked against the innings and from both sides, and the career records from Wikipedia complete. One wrong sum fails the step | unchanged |
 | 11 | Summarise the build volume | writes a size table to the run summary | unchanged |
 | 12 | Check the TypeScript win-probability port | `npm run test:golden` on the new `winprob.json` | unchanged |
 | 13 | **Check the TypeScript replay engine against the build** | `npm run test:replays` on the new build | unchanged |
@@ -180,6 +179,37 @@ TypeScript check.
 **Schema changes.** A separate job in the same workflow runs
 `npm run db:migrate` whenever a push to `main` changes `web/drizzle/`. It
 shares the refresh's queue, so a migration never runs during an import.
+**Merge a migration on its own, before the code that needs it.** Vercel puts a
+merge live within minutes, and does not wait for the migrate job. The old site
+ignores a new table or column, but the new site fails without it.
+
+**The first refresh after merging the face to face.** This release adds a
+table and new columns, and reads more from Wikipedia. Expect the following,
+once:
+
+1. **The migration goes first.** Migration 0003 has its own pull request.
+   Merge that one, and wait until the run **Migrate the database** is green (if
+   a refresh is running, the job waits for it to end). Then merge the rest.
+   Until the new columns exist, pages of the new site that read players or
+   teams fail.
+2. **Start the refresh by hand, with force.** Until an import has run, the
+   face to face says that the meetings arrive with the next data refresh, and
+   there is no biodata. A scheduled run skips the build if Cricsheet's files
+   are unchanged.
+3. **It reads every article again.** Both caches have a new version (career
+   records 5, photos 3), so nothing cached before is used. In the full build
+   of 27 Dec 2026, which also started empty, that took 62 Wikipedia calls for
+   3,066 articles, and the build step 5 minutes 18 seconds.
+4. **Nothing is cached to fall back on.** If Wikidata or Wikipedia is down
+   during this run, the fact check stops it with "only N of M players have a
+   career record", and the site keeps its data. Run it again later.
+5. **The import is a big one.** Every `players` row changes, and every player
+   gets one `duels` row per format (7,711 in that build). For comparison, the
+   import of 26 Dec 2026 rewrote 7,074 player-formats in 192 seconds.
+6. **The database grows.** The match-ups are 29.4 MB of JSON before Postgres
+   compresses them; a rough test packed them into 15.5 MB. Added to the 170.8
+   MB of 26 Dec 2026, that stays well under the importer's 400 MB budget. The
+   size table at the end of the import log has the real figure (`duels`).
 
 **Inactivity.** GitHub turns off scheduled workflows in a public repository
 after 60 days without activity in the repository. The site keeps serving its
@@ -339,13 +369,15 @@ is urgent unless `/api/health` returns `ok: false`.
 one is wrong. The site keeps its last good data. The step's summary names the
 check and gives examples:
 
-- **A total, rate, team or index check:** a bug in the pipeline. Reproduce it
+- **A total, rate, team, index or "Batter against bowler" check:** a bug in
+  the pipeline. Reproduce it
   with `python -m pipeline build --records` and `python -m pipeline audit`.
 - **"Career tables on Wikipedia were read in full":** more than 1 table in 10
   lacks a figure it should have. Wikipedia's infobox has probably changed its
   parameter names; see `parse_article` in `pipeline/records.py`.
 - **"only N of M players have a career record":** Wikidata or Wikipedia was
-  down and nothing was cached. The next refresh tries again.
+  down and nothing was cached, as after a change of the cache version. The
+  next refresh tries again.
 
 ### The replay check failed
 
@@ -365,6 +397,20 @@ dismissal. To investigate:
 4. Open the named match on [cricsheet.org](https://cricsheet.org) and compare.
    Fix the counting on a branch, with a test, and merge. The next run picks
    it up.
+
+### Player photos do not load
+
+A photo that fails to load is replaced by the player's initials. Open
+`<your site>/api/photo/<slug>`, with the last part of the player's page
+address as the slug:
+
+- **The photo appears:** it works. The CDN keeps each photo for 30 days, so
+  most views never reach Wikimedia Commons.
+- **You land on a wikimedia.org address:** Commons refused our server, or was
+  too slow, and the site passed the browser on. This is not cached, so it
+  clears up by itself.
+- **404:** no photo is stored for this player. The `photos:` lines in the
+  refresh's run summary say how many were found and why others were rejected.
 
 ### The database is near Neon's 0.5 GB cap
 
@@ -463,7 +509,8 @@ npm run test:replays  # replay engine vs the fixture's matches and player files
 python -m pipeline --help
 python -m pipeline fetch --formats test odi t20i
 python -m pipeline build --genders male female   # add --photos for Wikimedia photos (needs query.wikidata.org and commons.wikimedia.org)
-                                               # add --records for career records (needs query.wikidata.org and en.wikipedia.org)
+                                               # add --records for career records, names, biodata and awards (needs query.wikidata.org and en.wikipedia.org)
+                                               # with both, the pictures in Wikipedia's infoboxes are tried first
 python -m pipeline audit                          # the fact check
 python -m pipeline winprob --genders male female
 python -m pipeline replays --all --genders male female

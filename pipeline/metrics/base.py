@@ -29,7 +29,8 @@ class BatSplit:
     # Attacking / defensive shape
     scoring_balls: int = 0
 
-    def add(self, runs_batter: int, faced: bool, out: bool, dot: bool) -> None:
+    def add(self, runs_batter: int, faced: bool, out: bool, dot: bool,
+            all_run: bool = False) -> None:
         if faced:
             self.balls += 1
             if dot:
@@ -37,9 +38,9 @@ class BatSplit:
             else:
                 self.scoring_balls += 1
         self.runs += runs_batter
-        if runs_batter == 4:
+        if runs_batter == 4 and not all_run:
             self.fours += 1
-        elif runs_batter == 6:
+        elif runs_batter == 6 and not all_run:
             self.sixes += 1
         elif runs_batter == 1:
             self.singles += 1

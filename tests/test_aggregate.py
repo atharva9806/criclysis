@@ -119,6 +119,25 @@ class TestBowling(unittest.TestCase):
         self.assertEqual(starc.dots, 3)   # balls 2, 6, 7 of the over
 
 
+class TestBoundaries(unittest.TestCase):
+    def test_four_runs_without_a_boundary_are_no_four(self):
+        raw = simple_t20()
+        whole = build(raw)
+        raw["innings"][0]["overs"][0]["deliveries"][0]["runs"]["non_boundary"] = True
+        run = build(raw)
+        for figures in (lambda a: a.players["p-rohit"].bat_overall, lambda a: a.players["p-starc"].bowl_overall,
+                        lambda a: a.players["p-rohit"].bat_innings[0],
+                        lambda a: a.players["p-rohit"].faced["p-starc"][0],
+                        lambda a: a.players["p-rohit"].bat_by_phase["powerplay"]):
+            self.assertEqual(figures(run).fours, figures(whole).fours - 1)
+            self.assertEqual(figures(run).runs, figures(whole).runs)
+
+
+class TestBowlingInningsOrder(unittest.TestCase):
+    def test_says_which_innings_of_the_match(self):
+        self.assertEqual([i.to_dict()["inn"] for i in build(simple_t20()).players["p-starc"].bowl_innings], [1])
+
+
 class TestCreditAndMaidens(unittest.TestCase):
     def setUp(self):
         self.agg = build(maiden_over_match())
@@ -146,6 +165,29 @@ class TestCreditAndMaidens(unittest.TestCase):
         kohli = self.agg.players["p-kohli"]
         self.assertEqual(kohli.bat_by_type["lf"].outs, 0)
         self.assertEqual(dict(kohli.dismissed_by_type), {})
+
+
+class TestMeetings(unittest.TestCase):
+    """Who faced whom, innings by innings, from both sides."""
+
+    def test_each_batter_against_each_bowler(self):
+        players = build(simple_t20()).players
+        faced = {(b, w): [m.to_list() for m in met]
+                 for b in ("p-rohit", "p-kohli") for w, met in players[b].faced.items()}
+        # [match, innings, runs, balls, dots, fours, sixes, how out]
+        self.assertEqual(faced[("p-rohit", "p-starc")], [["m1", 1, 5, 3, 1, 1, 0, ""]])
+        # Six, a wide (not faced), a dot and a wicket.
+        self.assertEqual(faced[("p-kohli", "p-starc")], [["m1", 1, 6, 3, 2, 0, 1, "caught"]])
+        self.assertEqual(faced[("p-kohli", "p-zampa")][0][2:4], [5, 4])
+        self.assertIs(players["p-starc"].bowled_to["p-kohli"][0], players["p-kohli"].faced["p-starc"][0])
+
+    def test_a_run_out_is_no_wicket_for_the_bowler(self):
+        players = build(maiden_over_match(), "odi").players
+        met = [m for p in players.values() for ms in p.faced.values() for m in ms]
+        self.assertTrue(met)
+        self.assertNotIn("run out", {m.out for m in met})
+        self.assertEqual(sum(1 for m in met if m.out),
+                         sum(p.bowl_overall.wickets for p in players.values()))
 
 
 class TestEntryPhase(unittest.TestCase):

@@ -1,11 +1,11 @@
 /** "Plan for a player" on /strategy: the search form, the banner and the plan. */
 import Link from "next/link";
-import type { CareerRow, PlayerDossier, PlayerHeader, SplitRow } from "@/lib/contract/db";
+import type { CareerRow, PlayerDossier, PlayerHeader, PlayerHit, SplitRow } from "@/lib/contract/db";
 import type { FormatKey } from "@/lib/contract/pipeline";
-import { buildPlayerDossier, getPlayerHeader, listPlayers, type getDatasetMeta } from "@/lib/data";
+import { buildPlayerDossier, getPlayerHeader, searchPlayers, type getDatasetMeta } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
 import { formatKeyLabel, int, splitLabel, type LabelContext } from "@/lib/format";
-import { displayName, possessive, shortName } from "@/lib/names";
+import { possessive, shortName } from "@/lib/names";
 import { qs, type fmtParam } from "@/lib/params";
 import { withFullRecord, type FullCareerRow } from "@/lib/career";
 import { bannerStats, mainSide, planSide, type PlanContext } from "@/lib/plan";
@@ -81,14 +81,19 @@ function PlanBanner({ player, name, formatKey, careers, career, side, weakest }:
 
 export async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnType<typeof fmtParam>; meta: Awaited<ReturnType<typeof getDatasetMeta>> }) {
   let slug = p;
-  let suggestions: { slug: string; name: string; teams: string[] }[] = [];
+  let suggestions: PlayerHit[] = [];
+  let loose = false;
   let dossier = slug ? await buildPlayerDossier(slug, fmt) : null;
   if (slug && !dossier) {
-    const found = await listPlayers({ search: slug, pageSize: 8 });
-    if (found.rows.length === 1) {
-      slug = found.rows[0].slug;
+    // The form sends the name it showed, so a player of exactly that name comes before others it is part of.
+    const typed = slug.trim().toLowerCase();
+    const found = await searchPlayers(slug);
+    const exact = found.hits.filter((h) => h.name.toLowerCase() === typed);
+    const one = exact.length === 1 ? exact[0] : found.hits.length === 1 && !found.loose ? found.hits[0] : null;
+    if (one) {
+      slug = one.slug;
       dossier = await buildPlayerDossier(slug, fmt);
-    } else suggestions = found.rows;
+    } else ({ hits: suggestions, loose } = found);
   }
 
   return (
@@ -97,7 +102,7 @@ export async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnTyp
         <input type="hidden" name="mode" value="player" />
         <label className="field col-span-2 min-w-56 flex-1">
           Player
-          <input name="p" defaultValue={dossier ? displayName(dossier.player.name, dossier.player.fullName) : (slug ?? "")} placeholder="Name, e.g. Virat Kohli" className="input" />
+          <input name="p" defaultValue={dossier ? dossier.player.name : (slug ?? "")} placeholder="Name, e.g. Virat Kohli" className="input" />
         </label>
         <Select name="f" label="Format" value={fmt} options={[["", "Main format"], ["test", "Test"], ["odi", "ODI"], ["t20i", "T20I"]]} />
         <button type="submit" className="btn-primary">Show the plan</button>
@@ -109,12 +114,12 @@ export async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnTyp
         <div className="mt-6">
           {suggestions.length ? (
             <div className="card p-5 text-sm">
-              <p className="text-muted">Did you mean:</p>
+              <p className="text-muted">{loose ? `No player is called “${slug}”. Did you mean:` : "Which one?"}</p>
               <ul className="mt-1 space-y-1">
                 {suggestions.map((r) => (
                   <li key={r.slug}>
                     <Link className="link" href={`/strategy${qs({ mode: "player", p: r.slug, f: fmt })}`}>{r.name}</Link>{" "}
-                    <span className="text-muted">{r.teams.join(", ")}</span>
+                    <span className="text-muted">{r.team}</span>
                   </li>
                 ))}
               </ul>
@@ -135,8 +140,8 @@ async function Plan({ dossier, meta }: { dossier: PlayerDossier; meta: Awaited<R
   const header = await getPlayerHeader(player.slug);
   const phases = meta?.phases[fmtOfKey(dossier.formatKey)] ?? [];
   const labels: LabelContext = { bowlingTypes: meta?.bowlingTypes ?? {}, phases };
-  const name = shortName(player.name);
-  const title = displayName(player.name, player.fullName);
+  const name = shortName(player.scorecardName);
+  const title = player.name;
   const ctx: PlanContext = {
     name,
     label: (r: SplitRow) => splitLabel(r.dimension, r.subject, r.label, labels),

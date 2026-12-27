@@ -90,11 +90,11 @@ class WholeBuild(unittest.TestCase):
                    "catches": 10, "stumpings": None}
         found = {}
 
-        def fake(last_played, _register):
+        def fake(last_played, _register, **_kwargs):
             pid = sorted(last_played)[0]
             found.update({pid: {"title": "X Y", "revision": 1, "asOf": None,
                                 "fetched": "2026-12-26T00:00:00+00:00", "formats": {"t20i": figures}}})
-            return found
+            return records.Found(found, {}, {}, {}, {})
         with mock.patch("pipeline.build.records_for_build", fake):
             build_dataset(cls.out, formats=("t20i",), archives={"t20i": root / "t20.zip"},
                           register={}, records=True)
@@ -122,6 +122,16 @@ class WholeBuild(unittest.TestCase):
         path.write_text(json.dumps(payload))
         failed = {c.key for c in audit(self.out)[0] if not c.passed}
         self.assertLessEqual({"career", "years", "index"}, failed)
+
+    def test_a_tampered_match_up_is_found(self):
+        path = next(p for p in sorted((self.out / "players").glob("*.json"))
+                    if json.loads(p.read_text())["formats"]["t20i"]["duels"]["faced"])
+        good = path.read_text()
+        self.addCleanup(path.write_text, good)
+        payload = json.loads(good)
+        next(iter(payload["formats"]["t20i"]["duels"]["faced"].values()))[0][2] += 1
+        path.write_text(json.dumps(payload))
+        self.assertEqual({c.key for c in audit(self.out)[0] if not c.passed}, {"duels"})
 
     def test_an_absurd_record_is_not_shown(self):
         self.assertTrue(records.problems("t20i", {

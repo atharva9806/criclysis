@@ -3,7 +3,7 @@ name: Match-up try-out (temporary)
 # Temporary, on feat/face-to-face only: a full build with every batter v bowler
 # match-up, to see that it adds up and how big it is. Runs only when this file
 # changes. No secrets, no import, no database, nothing pushed.
-# Run: 2
+# Run: 3
 
 on:
   push:
@@ -17,6 +17,26 @@ permissions:
   contents: read
 
 jobs:
+  peek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          python - <<'EOF'
+          import re
+          from pipeline import records
+          names = ["Sri Lanka", "Bangladesh", "Zimbabwe", "Ireland", "Italy", "Oman", "Namibia", "Scotland", "New Zealand", "Austria"]
+          titles = [f"{n} national cricket team" for n in names] + ["Bangladesh women's national cricket team"]
+          for title, page in records.fetch_articles(titles).items():
+              print("PEEK ==", title)
+              for line in page["text"].split("\n"):
+                  if re.search(r"^\s*\|\s*(icc_|.*captain|nickname|wtc_|test_status)", line, re.I):
+                      print("PEEK", line[:300])
+          EOF
   try:
     runs-on: ubuntu-latest
     timeout-minutes: 40

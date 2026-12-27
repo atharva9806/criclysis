@@ -20,21 +20,21 @@ export const CHART = {
 
 export const axisTick = { fontSize: 11, fill: CHART.axis };
 
-const QUERY = "(prefers-reduced-motion: reduce)";
-function subscribe(cb: () => void) {
-  const mq = window.matchMedia(QUERY);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
+/** Whether a media query matches; `onServer` until the page is in the browser. */
+function useMedia(query: string, onServer: boolean): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(query);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(query).matches,
+    () => onServer,
+  );
 }
 
 /** True when the user asks for reduced motion; charts then skip their entry animation. Server render: no animation. */
-export function useReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(QUERY).matches,
-    () => true,
-  );
-}
+export const useReducedMotion = (): boolean => useMedia("(prefers-reduced-motion: reduce)", true);
 
 /**
  * The accessible frame every chart sits in: an image with a name, and a
@@ -80,6 +80,31 @@ export function ChartFrame({
   );
 }
 
+/** A label in two lines when it is long, so that it still fits beside the web on a phone. */
+export function twoLines(label: string): string[] {
+  if (label.length < 10 || !label.includes(" ")) return [label];
+  const words = label.split(" ");
+  const longest = (n: number) => Math.max(words.slice(0, n).join(" ").length, words.slice(n).join(" ").length);
+  const cut = words.slice(1).reduce((best, _, i) => (longest(i + 1) < longest(best) ? i + 1 : best), 1);
+  return [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
+}
+
+function RadarLabel({ x = 0, y = 0, cy = 0, textAnchor = "middle", payload }: { x?: number | string; y?: number | string; cy?: number | string; textAnchor?: "start" | "middle" | "end" | "inherit"; payload?: { value?: unknown } }) {
+  const lines = twoLines(String(payload?.value ?? ""));
+  const dy = Number(y) - Number(cy);
+  // Away from the web: up at the top, down at the bottom, centred at the sides.
+  const first = textAnchor === "middle" ? (dy < 0 ? -(lines.length - 1) : 0) : 0.35 - (lines.length - 1) / 2;
+  return (
+    <text x={x} y={y} textAnchor={textAnchor} fontSize={axisTick.fontSize} fill={CHART.fg}>
+      {lines.map((l, i) => (
+        <tspan key={l} x={x} dy={`${i ? 1.1 : first * 1.1}em`}>
+          {l}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
 /** Percentiles against the cohort (0-100), one spoke per measure; one polygon per series. With two, the caller names them in a key. */
 export function PercentileRadar({
   data,
@@ -92,11 +117,12 @@ export function PercentileRadar({
   colors?: readonly string[];
 }) {
   const still = useReducedMotion();
+  const narrow = useMedia("(max-width: 40rem)", false); // room for the labels on a phone
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <RadarChart data={data} outerRadius="72%" accessibilityLayer={false}>
+      <RadarChart data={data} outerRadius={narrow ? "58%" : "72%"} accessibilityLayer={false}>
         <PolarGrid stroke={CHART.grid} />
-        <PolarAngleAxis dataKey="label" tick={{ ...axisTick, fill: CHART.fg }} />
+        <PolarAngleAxis dataKey="label" tick={RadarLabel} />
         <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
         {series.map((s, i) => (
           <Radar

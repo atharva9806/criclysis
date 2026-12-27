@@ -18,7 +18,7 @@ export const bowlingLine = (m: Pick<PlayerMatchRow, "bowling">): string | null =
 
 const balls = (m: PlayerMatchRow) => {
   const known = m.batting.filter((b) => b.balls !== null);
-  return known.length ? `off ${known.map((b) => int(b.balls)).join(" and ")} balls` : null;
+  return known.length ? `off ${known.map((b) => int(b.balls)).join(" and ")} ${known.at(-1)!.balls === 1 ? "ball" : "balls"}` : null;
 };
 const overs = (m: PlayerMatchRow) => {
   const known = m.bowling.flatMap((b) => (b.balls === null ? [] : [oversNotation(b.balls)]));

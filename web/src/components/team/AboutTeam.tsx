@@ -100,7 +100,7 @@ function FinalRows({ rows, gender }: { rows: FinalRow[]; gender: Gender }) {
               <span className="min-w-0 text-sm">
                 <span className="block font-semibold">{f.event}</span>
                 <span className="block text-muted">
-                  v <Flag mark={teamMark(f.opponent)} size="xs" className="mx-0.5 inline-block align-[-0.1em]" /> {f.opponent} ·{" "}
+                  v <Flag mark={teamMark(f.opponent)} size="xs" className="mx-0.5" /> {f.opponent} ·{" "}
                   <span className="whitespace-nowrap">{formatKeyLabel(formatKey(f.format, gender))}</span> · <span className="whitespace-nowrap">{date(f.date)}</span>
                 </span>
               </span>

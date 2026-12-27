@@ -6,6 +6,7 @@ import type { CareerRow, DismissalRow, InningsRow, PlayerHeader, SplitRow, Trait
 import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
 import { getDatasetMeta, getLatestMatches, getPlayerBreakdown, getPlayerHeader, getPlayerProfile, getRivals } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
+import { fullName } from "@/lib/bio";
 import { leadDiscipline, withFullRecord, type Discipline, type FullCareerRow } from "@/lib/career";
 import { DASH, FORMAT_LABEL, capitalise, date, dismissalLabel, formatKeyLabel, genderWord, int, num, plural, splitLabel, type LabelContext } from "@/lib/format";
 import { batRates, bowlRates, oversNotation } from "@/lib/metrics";
@@ -633,6 +634,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const career = fk ? (withFullRecord(careers, player.record, player.gender).find((c) => c.formatKey === fk) ?? null) : null;
   const held = careers.find((c) => c.formatKey === fk)?.matches ?? null;
   const several = careers.length > 1;
+  const full = fullName(player);
   const facts = [
     player.role,
     player.battingHand ? `${capitalise(player.battingHand)}-hand bat` : null,
@@ -663,7 +665,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               <span>{genderWord(player.gender)}&apos;s cricket</span>
             </p>
             <h1 className="rise rise-1 mt-2 text-title text-balance break-words">{player.name}</h1>
-            {player.fullName && player.fullName !== player.name ? <p className="rise rise-1 mt-2 text-base font-medium sm:text-lg">{player.fullName}</p> : null}
+            {full && full !== player.name ? <p className="rise rise-1 mt-2 text-base font-medium sm:text-lg">{full}</p> : null}
             {facts.length ? (
               <ul className="rise rise-2 mt-3 flex flex-wrap gap-1.5" aria-label="Role and style">
                 {facts.map((f) => (

@@ -21,16 +21,27 @@ export function height(cm: number): string {
 
 const FMTS: Fmt[] = ["test", "odi", "t20i"];
 
+/** The words for a birth or death, and the age between two: from a year alone there is no day to show, and an age could be one out. */
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}/.test(d);
+const day = (d: string) => (isDay(d) ? date(d) : d);
+const age = (from: string, to: string) => (isDay(from) && isDay(to) ? yearsBetween(from, to) : null);
+
+/** The player's full name: the article's, or Cricsheet's unless that is only initials ("JO Holder"). */
+export function fullName(player: Pick<PlayerHeader, "bio" | "fullName">): string | null {
+  return player.bio?.fullName ?? (player.fullName && !/^[A-Z]{1,5} /.test(player.fullName) ? player.fullName : null);
+}
+
 /** Who the player is. `styles` are our own hand and bowling type, used where the article gives none; `today` is an ISO date. */
 export function personFacts(player: PlayerHeader, styles: { batting: string | null; bowling: string | null }, today: string): Fact[] {
   const b = player.bio;
   const born = b?.born ?? player.born;
-  const name = b?.fullName ?? player.fullName;
+  const name = fullName(player);
+  const years = born ? age(born, b?.died ?? today) : null;
   const facts: (Fact | null)[] = [
     name ? { key: "fullName", label: "Full name", value: name } : null,
-    born ? { key: "born", label: "Born", value: date(born), note: b?.died ? undefined : `${yearsBetween(born, today)} years old` } : null,
+    born ? { key: "born", label: "Born", value: day(born), note: b?.died || years === null ? undefined : `${years} years old` } : null,
     b?.birthPlace ? { key: "birthPlace", label: "Birthplace", value: b.birthPlace } : null,
-    b?.died ? { key: "died", label: "Died", value: date(b.died), note: born ? `aged ${yearsBetween(born, b.died)}` : undefined } : null,
+    b?.died ? { key: "died", label: "Died", value: day(b.died), note: years === null ? undefined : `aged ${years}` } : null,
     b?.heightCm ? { key: "height", label: "Height", value: height(b.heightCm) } : null,
     b?.nicknames?.length ? { key: "nicknames", label: b.nicknames.length > 1 ? "Nicknames" : "Nickname", value: b.nicknames.join(", ") } : null,
     b?.role || player.role ? { key: "role", label: "Role", value: sentence((b?.role ?? player.role)!) } : null,

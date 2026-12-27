@@ -14,7 +14,7 @@ import { Section } from "@/components/data";
 import { Badge } from "@/components/ui";
 
 const FMTS = ["test", "odi", "t20i"] as const;
-const FINALS_SHOWN = 6;
+const FINALS_SHOWN = 8;
 
 /** The captains, one line for each person. */
 export function captainText(c: NonNullable<TeamBio["captains"]>): string {
@@ -94,11 +94,14 @@ function FinalRows({ rows, gender }: { rows: FinalRow[]; gender: Gender }) {
           <li key={f.matchIds[0]}>
             {/* A best-of-three opens at its last match. */}
             <Link href={`/matches/${f.matchIds.at(-1)}`} prefetch={false} className="grid grid-cols-[4.75rem_1fr] items-center gap-3 rounded-control py-2.5 hover:bg-surface-2">
-              <Badge tone={o.tone}>{o.text}</Badge>
+              <span>
+                <Badge tone={o.tone}>{o.text}</Badge>
+              </span>
               <span className="min-w-0 text-sm">
                 <span className="block font-semibold">{f.event}</span>
-                <span className="flex flex-wrap items-center gap-x-1.5 text-muted">
-                  v <Flag mark={teamMark(f.opponent)} size="xs" /> {f.opponent} · {formatKeyLabel(formatKey(f.format, gender))} · {date(f.date)}
+                <span className="block text-muted">
+                  v <Flag mark={teamMark(f.opponent)} size="xs" className="mx-0.5 inline-block align-[-0.1em]" /> {f.opponent} ·{" "}
+                  <span className="whitespace-nowrap">{formatKeyLabel(formatKey(f.format, gender))}</span> · <span className="whitespace-nowrap">{date(f.date)}</span>
                 </span>
               </span>
             </Link>

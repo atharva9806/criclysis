@@ -298,7 +298,7 @@
         }
       ]
     },
-    "checkedAt": "2026-12-27T10:53:47+00:00",
+    "checkedAt": "2026-12-27T11:03:50+00:00",
     "checks": [
       {
         "key": "career",
@@ -313,6 +313,14 @@
         "label": "Career totals equal the sum of the years",
         "kind": "arithmetic",
         "checked": 332,
+        "failed": 0,
+        "examples": []
+      },
+      {
+        "key": "moments",
+        "label": "The balls of an over, of an innings and after each kind of ball add up to the career",
+        "kind": "arithmetic",
+        "checked": 210,
         "failed": 0,
         "examples": []
       },

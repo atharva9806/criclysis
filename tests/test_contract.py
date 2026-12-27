@@ -31,9 +31,9 @@ class FixtureContractTests(unittest.TestCase):
 
     def test_fixture_is_small(self):
         size = sum(p.stat().st_size for p in FIXTURES.rglob("*") if p.is_file())
-        # It is committed: 110 matches, every player and team in them, and whom
-        # each player has faced.
-        self.assertLess(size, 4_200_000)
+        # It is committed: 110 matches, every player and team in them, whom each
+        # player has faced, and every player by the over of the innings.
+        self.assertLess(size, 4_700_000)
 
     def test_fixture_is_live_data(self):
         import json

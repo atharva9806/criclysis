@@ -3,10 +3,17 @@
  * runs the bowler goes for and the wickets it brings, and a short plan for the
  * batting side made from the clearest of them.
  *
- * Every bowler goes for more at the death and takes more wickets against new
- * batters, so a part is not set against the bowler's plain average but against
- * what to expect of this bowler there: what similar bowlers do in it, scaled
- * to this bowler's own record. What is left over is the bowler's own.
+ * Every bowler goes for more at the death, so a part is not set against the
+ * bowler's plain average but against what to expect of this bowler there: what
+ * similar bowlers do in it, scaled to this bowler's own record. What is left
+ * over is the bowler's own.
+ *
+ * Tested on 366 records of 1,000 balls and 20 wickets or more (chi-squared over
+ * degrees of freedom; luck alone gives 1, give or take 0.05): when a bowler
+ * takes wickets, by phase 1.01 and by how long the batter has been in 1.03, is
+ * no different from other bowlers. So no stage is ever called dangerous for one
+ * bowler; what all of them share is said of all of them. The hand of the batter
+ * (1.20), the kind of ground (1.32) and the runs by phase do tell them apart.
  */
 import { byChance } from "@/lib/duel";
 import type { Tally } from "@/lib/getout";
@@ -21,7 +28,7 @@ export const FACE_WICKETS = 5;
 /** So many wickets, or balls, at the expected rate steady a small sample. */
 const STEADY_WICKETS = 5;
 const STEADY_BALLS = 120;
-/** Percent away from the expected before a part counts. */
+/** Percent away from the expected before a part counts: for runs per wicket, and for runs an over. */
 const LEVEL_WICKETS = 10;
 const LEVEL_RUNS = 5;
 /** Luck alone would call something clear in fewer than this share of lists. */
@@ -63,20 +70,16 @@ export type FaceRow = SpellPart & {
   ballsPerWicket: number | null;
   /** What to expect of this bowler in this part. */
   expected: { economy: number; ballsPerWicket: number | null; runs: number; outs: number };
-  /** Percent from the expected, after steadying. More runs are good for the batting side, more wickets bad. */
-  runsChange: number;
-  wicketsChange: number;
+  /** Runs, in percent from the expected, after steadying. */
+  change: number;
   scoring: Side;
-  danger: Side;
-  /** How often luck alone would open a gap this wide, from 0 to 1. */
-  luck: { runs: number; wickets: number };
+  /** How often luck alone would open a gap this wide in the runs, from 0 to 1. */
+  luck: number;
   /** The gap is unlikely to be luck, also for the furthest out in a list this long. */
-  clear: { runs: boolean; wickets: boolean };
+  clear: boolean;
   few: boolean;
   typical: Tally | null;
 };
-
-const side = (change: number, level: number): Side => (change >= level ? "more" : change <= -level ? "less" : "even");
 
 /** The parts of one dimension, in the order given, each beside what to expect of this bowler there. */
 export function faceRows(parts: readonly SpellPart[], typical: Readonly<Record<string, Tally>> | undefined): FaceRow[] {
@@ -95,23 +98,17 @@ export function faceRows(parts: readonly SpellPart[], typical: Readonly<Record<s
     const runs = runShape ? (all.runs * shape(p, "runs")) / runShape : 0;
     const outs = outShape ? (all.outs * shape(p, "outs")) / outShape : 0;
     const few = isFew(p);
-    const runsChange = runs ? 100 * ((p.runs + (STEADY_BALLS * runs) / p.balls) / (runs + (STEADY_BALLS * runs) / p.balls) - 1) : 0;
-    const wicketsChange = outs ? 100 * ((p.outs + STEADY_WICKETS) / (outs + STEADY_WICKETS) - 1) : 0;
-    const luck = {
-      runs: perBall > 0 ? tail(Math.abs(p.runs - runs) / Math.sqrt(p.balls * perBall * SWING)) : 1,
-      wickets: outs ? byChance(outs, p.outs) : 1,
-    };
+    const change = runs ? 100 * ((p.runs + (STEADY_BALLS * runs) / p.balls) / (runs + (STEADY_BALLS * runs) / p.balls) - 1) : 0;
+    const luck = perBall > 0 ? tail(Math.abs(p.runs - runs) / Math.sqrt(p.balls * perBall * SWING)) : 1;
     return {
       ...p,
       economy: economy(p)!,
       ballsPerWicket: ballsPerWicket(p),
       expected: { runs, outs, economy: (6 * runs) / p.balls, ballsPerWicket: outs ? p.balls / outs : null },
-      runsChange,
-      wicketsChange,
-      scoring: few ? "even" : side(runsChange, LEVEL_RUNS),
-      danger: few || Math.max(p.outs, outs) < FACE_WICKETS ? "even" : side(wicketsChange, LEVEL_WICKETS),
+      change,
+      scoring: few ? "even" : change >= LEVEL_RUNS ? "more" : change <= -LEVEL_RUNS ? "less" : "even",
       luck,
-      clear: { runs: !few && luck.runs < RARE / judged, wickets: !few && luck.wickets < RARE / judged },
+      clear: !few && luck < RARE / judged,
       few,
       typical: typical?.[p.key] ?? null,
     } satisfies FaceRow;
@@ -167,10 +164,12 @@ export function masters<T extends Tally>(rows: readonly T[], usual: Tally, limit
 }
 
 export type FaceStep = {
-  id: "seeoff" | "score" | "hand" | "ground" | "guard" | "learn" | "avoid";
-  /** What to do: "See off the new ball". */
+  id: "settle" | "score" | "hand" | "ground" | "guard" | "learn" | "avoid";
+  /** What to do: "Score at the death". */
   text: string;
   why: string;
+  /** Said after `why`, more quietly. */
+  aside?: string;
   clear: boolean;
   /** The figures behind it, on one scale: here, what to expect, similar bowlers. */
   figures: { label: string; value: number; digits: number; suffix?: string; kind: "here" | "overall" | "similar" }[];
@@ -182,14 +181,27 @@ export type FaceStep = {
 const one = (n: number) => n.toFixed(1);
 const whole = (n: number) => String(Math.round(n));
 
-/** A part of an innings as something to see off or to score in. */
-export type Stage = { rows: FaceRow[]; /** "with the new ball" for a part. */ at: (r: FaceRow) => string };
+/** Wickets against a batter's first 20 balls, and against all the later ones. */
+export type Settling = { first: Tally; later: Tally };
+/** Splits the bands of balls faced in two. */
+export function settling(bands: Readonly<Record<string, Tally>> | undefined): Settling | null {
+  if (!bands) return null;
+  const add = (keep: (key: string) => boolean) => Object.entries(bands).reduce((s, [key, t]) => (keep(key) ? { balls: s.balls + t.balls, runs: s.runs + t.runs, outs: s.outs + t.outs } : s), { balls: 0, runs: 0, outs: 0 });
+  const early = (key: string) => key === "1-10" || key === "11-20";
+  const s = { first: add(early), later: add((k) => !early(k)) };
+  return s.first.outs && s.later.outs ? s : null;
+}
 
 export type FacePlanInput = {
   name: string;
   usual: Spell;
-  /** Phases, overs of a spell and how long the batter has been in. */
-  stages: Stage[];
+  /** "pace bowlers in men's Tests" */
+  kind: string;
+  /** The same for this bowler and for all similar ones. */
+  settling: { own: Settling | null; similar: Settling | null };
+  phases: FaceRow[];
+  /** "with the new ball" for a phase. */
+  at: (r: FaceRow) => string;
   hands: AverageRow[];
   grounds: AverageRow[];
   groundText: (r: AverageRow) => string;
@@ -203,39 +215,46 @@ export type FacePlanInput = {
 /** The plan for the batting side, only from parts with enough balls. A step is left out when nothing stands out. */
 export function facePlan(p: FacePlanInput): FaceStep[] {
   const steps: FaceStep[] = [];
-  const all = p.stages.flatMap((s) => s.rows.map((r) => ({ r, at: s.at(r) })));
-  const surest = <T,>(rows: T[], clear: (x: T) => boolean, luck: (x: T) => number): T | undefined => [...rows].sort((a, b) => Number(clear(b)) - Number(clear(a)) || luck(a) - luck(b))[0];
-  const rate = (r: FaceRow, what: "economy" | "balls"): FaceStep["figures"] =>
-    what === "economy"
-      ? [
-          { label: "Then", value: r.economy, digits: 1, kind: "here" },
-          { label: "To be expected", value: r.expected.economy, digits: 1, kind: "overall" },
-          ...(r.typical ? [{ label: "Similar bowlers", value: economy(r.typical)!, digits: 1, kind: "similar" as const }] : []),
-        ]
-      : [
-          ...(r.ballsPerWicket === null ? [] : [{ label: "Then", value: r.ballsPerWicket, digits: 0, kind: "here" as const }]),
-          ...(r.expected.ballsPerWicket === null ? [] : [{ label: "To be expected", value: r.expected.ballsPerWicket, digits: 0, kind: "overall" as const }]),
-          ...(r.typical && r.typical.outs ? [{ label: "Similar bowlers", value: r.typical.balls / r.typical.outs, digits: 0, kind: "similar" as const }] : []),
-        ];
+  const surest = <T extends { clear: boolean; luck: number }>(rows: T[]): T | undefined => [...rows].sort((a, b) => Number(b.clear) - Number(a.clear) || a.luck - b.luck)[0];
 
-  const danger = surest(all.filter((x) => x.r.danger === "more"), (x) => x.r.clear.wickets, (x) => x.r.luck.wickets);
-  if (danger) {
-    const { r, at } = danger;
-    steps.push({ id: "seeoff", tone: "bad", text: `See off ${p.name} ${at}`, why: `${r.outs} wickets in ${r.balls.toLocaleString("en-GB")} balls then, one every ${whole(r.ballsPerWicket!)}. From the rest of the record you would expect about ${whole(r.expected.outs)}.`, clear: r.clear.wickets, figures: rate(r, "balls"), measure: "Balls per wicket" });
+  // Early wickets are the same for every bowler of a kind, so the step rests on all of them.
+  const { own: mine, similar } = p.settling;
+  if (similar) {
+    const { first, later } = similar;
+    const [early, late] = [first.balls / first.outs, later.balls / later.outs];
+    const expected = ((first.outs + later.outs) * first.balls) / (first.balls + later.balls);
+    if (late >= 1.1 * early) {
+      const kind = `${p.kind[0].toUpperCase()}${p.kind.slice(1)}`;
+      steps.push({
+        id: "settle",
+        tone: "bad",
+        text: "Get through your first 20 balls",
+        why: `${kind} take a wicket every ${whole(early)} balls against a batter's first 20, and every ${whole(late)} after that.${mine ? ` ${p.name}: every ${whole(mine.first.balls / mine.first.outs)}, then every ${whole(mine.later.balls / mine.later.outs)}.` : ""}`,
+        aside: `This is true of nearly every one of them, not only of ${p.name}.`,
+        clear: tail((first.outs - expected) / Math.sqrt(expected)) < RARE,
+        figures: [
+          ...(mine ? [{ label: `${p.name}, first 20`, value: mine.first.balls / mine.first.outs, digits: 0, kind: "here" as const }, { label: `${p.name}, after`, value: mine.later.balls / mine.later.outs, digits: 0, kind: "overall" as const }] : []),
+          { label: "Similar bowlers, first 20", value: early, digits: 0, kind: "similar" },
+        ],
+        measure: "Balls per wicket",
+      });
+    }
   }
 
-  const chance = surest(all.filter((x) => x.r.scoring === "more"), (x) => x.r.clear.runs, (x) => x.r.luck.runs);
-  if (chance) {
-    const { r, at } = chance;
-    steps.push({ id: "score", tone: "good", text: `Score ${at}`, why: `${p.name} goes for ${one(r.economy)} an over then, against ${one(r.expected.economy)} to be expected.`, clear: r.clear.runs, figures: rate(r, "economy"), measure: "Runs an over" });
-  }
+  const rate = (r: FaceRow): FaceStep["figures"] => [
+    { label: "Then", value: r.economy, digits: 1, kind: "here" },
+    { label: "To be expected", value: r.expected.economy, digits: 1, kind: "overall" },
+    ...(r.typical ? [{ label: "Similar bowlers", value: economy(r.typical)!, digits: 1, kind: "similar" as const }] : []),
+  ];
+  const chance = surest(p.phases.filter((r) => r.scoring === "more"));
+  if (chance) steps.push({ id: "score", tone: "good", text: `Score ${p.at(chance)}`, why: `${p.name} goes for ${one(chance.economy)} an over then, against ${one(chance.expected.economy)} to be expected.`, clear: chance.clear, figures: rate(chance), measure: "Runs an over" });
 
   const averages = (r: AverageRow, here: string): FaceStep["figures"] => [
     ...(r.average === null ? [] : [{ label: here, value: r.average, digits: 1, kind: "here" as const }]),
     { label: `${p.name} overall`, value: bowlingAverage(p.usual) ?? 0, digits: 1, kind: "overall" },
     ...(r.typical && r.typical.outs ? [{ label: "Similar bowlers", value: r.typical.runs / r.typical.outs, digits: 1, kind: "similar" as const }] : []),
   ];
-  const best = (rows: AverageRow[]) => surest(rows.filter((r) => r.level === "good" && r.average !== null), (r) => r.clear, (r) => r.luck);
+  const best = (rows: AverageRow[]) => surest(rows.filter((r) => r.level === "good" && r.average !== null));
   const hand = best(p.hands);
   const other = hand && p.hands.find((r) => r.key !== hand.key);
   if (hand) {
@@ -262,7 +281,7 @@ export function facePlan(p: FacePlanInput): FaceStep[] {
       id: "learn",
       tone: "good",
       text: `Learn from ${model.name}`,
-      why: `${model.name} made ${model.runs} runs off ${model.balls} balls from ${p.name} and was out ${model.outs === 0 ? "not once" : model.outs === 1 ? "once" : `${model.outs} times`}.`,
+      why: `${model.name} made ${model.runs} runs off ${model.balls} balls from ${p.name} and was ${model.outs === 0 ? "never out" : model.outs === 1 ? "out once" : `out ${model.outs} times`}.`,
       // The best of many batters over a few balls: never called clear.
       clear: false,
       figures: model.outs ? [{ label: model.name, value: model.runs / model.outs, digits: 1, kind: "here" }, { label: "Every batter", value: own, digits: 1, kind: "overall" }] : [],
@@ -270,10 +289,7 @@ export function facePlan(p: FacePlanInput): FaceStep[] {
     });
   }
 
-  const tight = surest(all.filter((x) => x.r.scoring === "less" && x !== danger), (x) => x.r.clear.runs, (x) => x.r.luck.runs);
-  if (tight) {
-    const { r, at } = tight;
-    steps.push({ id: "avoid", tone: "bad", text: `Do not chase runs ${at}`, why: `${p.name} goes for only ${one(r.economy)} an over then, against ${one(r.expected.economy)} to be expected.`, clear: r.clear.runs, figures: rate(r, "economy"), measure: "Runs an over" });
-  }
+  const tight = surest(p.phases.filter((r) => r.scoring === "less"));
+  if (tight) steps.push({ id: "avoid", tone: "bad", text: `Do not chase runs ${p.at(tight)}`, why: `${p.name} goes for only ${one(tight.economy)} an over then, against ${one(tight.expected.economy)} to be expected.`, clear: tight.clear, figures: rate(tight), measure: "Runs an over" });
   return steps;
 }

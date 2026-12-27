@@ -8,18 +8,18 @@ import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
 import { getPlayerSummary, withMainTeamFirst } from "./players";
 
-const DIMENSIONS = ["phase", "overOfSpell", "batterIn", "ballInOver", "ballBefore", "hand", "batOrder", "groundAssist", "groundScoring", "country", "opposition", "home"];
+const DIMENSIONS = ["phase", "batterIn", "hand", "batOrder", "groundAssist", "groundScoring", "country", "opposition", "home"];
 type Family = BowlingRecord["family"];
 type Typical = Record<Family, BowlingRecord["typical"]>;
 
-/** Everyone's figures added up, for pace and for spin: bowlers whose spells are kept ball by ball (300 balls or more). */
+/** Everyone's figures added up, for pace and for spin: bowlers with 300 balls or more. */
 async function loadTypical(fk: FormatKey): Promise<Typical> {
   const meta = await getDatasetMeta();
   const spin = Object.entries(meta?.bowlingTypes ?? {}).flatMap(([key, t]) => (t.family === "spin" ? [key] : []));
   const list = (xs: string[]) => sql.join(xs.map((x) => sql`${x}`), sql`, `);
   const group = sql`
     SELECT p.id, CASE WHEN p.bowling_type IN (${list(spin.length ? spin : ["-"])}) THEN 'spin' ELSE 'pace' END AS grp FROM ${players} p
-    WHERE coalesce(p.bowling_type, '') <> '' AND p.id IN (SELECT m.player_id FROM ${splits} m WHERE m.format_key = ${fk} AND m.dimension = 'overOfSpell')`;
+    WHERE coalesce(p.bowling_type, '') <> '' AND p.id IN (SELECT m.player_id FROM ${splits} m WHERE m.format_key = ${fk} AND m.dimension = 'batterIn')`;
   const [parts, how] = await Promise.all([
     db.execute<{ grp: Family; dimension: string; subject: string; balls: number; runs: number; outs: number }>(sql`
       SELECT g.grp, s.dimension, s.subject, sum(s.balls)::float8 AS balls, sum(s.runs)::float8 AS runs, sum(s.wickets)::float8 AS outs
@@ -56,9 +56,9 @@ export async function bowlingOf(ids: readonly number[], fk: FormatKey): Promise<
     for (const r of rows) if (r.playerId === id) (parts[r.dimension] ??= {})[r.subject] = { balls: r.balls, runs: r.runs, outs: r.wickets ?? 0, dots: r.dots ?? 0, fours: r.fours ?? 0, sixes: r.sixes ?? 0 };
     const counts = (kind: string) => Object.fromEntries(kinds.filter((k) => k.playerId === id && k.kind === kind).map((k) => [k.subject, k.count]));
     const family: Family = type && meta?.bowlingTypes[type]?.family === "spin" ? "spin" : "pace";
-    // The spells hold every ball; without them, the phases hold all but the smallest.
-    const whole: Spell[] = Object.values(parts.overOfSpell ?? parts.phase ?? {});
-    const usual = parts.overOfSpell ? addUp(whole) : { ...addUp(whole), balls: career.bowlBalls, runs: career.runsConceded ?? 0, outs: career.wickets ?? 0 };
+    // The bands of balls faced hold every ball; without them, the phases hold all but the smallest.
+    const whole: Spell[] = Object.values(parts.batterIn ?? parts.phase ?? {});
+    const usual = parts.batterIn ? addUp(whole) : { ...addUp(whole), balls: career.bowlBalls, runs: career.runsConceded ?? 0, outs: career.wickets ?? 0 };
     out.set(id, { usual, parts, how: counts("wicketKind"), handHow: counts("handHow"), family, bowlingType: type || null, typical: typical[family] });
   }
   return out;
@@ -79,7 +79,7 @@ async function loadMasters(playerId: number, fk: FormatKey, usual: Spell): Promi
 /**
  * Everything the "face a bowler" plan is made from, in one format: the one
  * asked for, or the player's main one. `bowling` is null for a player who has
- * not bowled there. The stages are empty below 300 balls.
+ * not bowled there. How long the batter had been in is empty below 300 balls.
  */
 async function loadFace(slug: string, fmt?: Fmt): Promise<FaceRecord | null> {
   const s = await getPlayerSummary(slug, fmt);

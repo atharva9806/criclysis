@@ -204,10 +204,7 @@ def build_player_record(record, analysis: dict, agg, person) -> dict:
         }
         if bowl.balls >= MOMENTS_MIN_BALLS:
             payload["bowling"].update({
-                "byOverOfSpell": dict_of_splits(record.bowl_by_over_of_spell),
                 "byBatterIn": dict_of_splits(record.bowl_by_batter_in),
-                "byBallInOver": dict_of_splits(record.bowl_by_ball_in_over),
-                "byBallBefore": dict_of_splits(record.bowl_by_ball_before),
                 "wicketsHow": dict(sorted(record.wickets_how.items())),
             })
 

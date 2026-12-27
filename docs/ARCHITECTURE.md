@@ -211,10 +211,7 @@ type FormatPayload = {
     byHand: Rec<BowlSplit>; byPhase: Rec<BowlSplit>; byOpposition: Rec<BowlSplit>; byCountry: Rec<BowlSplit>;
     byHome: Rec<BowlSplit>; byInningsNo: Rec<BowlSplit>; byYear: Rec<BowlSplit>;
     wicketKinds: Rec<number>;
-    byOverOfSpell?: Rec<BowlSplit>;        // the next five only from 300 balls: "1", "2", "3", "4-5", "6+"
-    byBatterIn?: Rec<BowlSplit>;           // how long the batter had been in, in the bands of byBallsFaced
-    byBallInOver?: Rec<BowlSplit>;         // "1" to "6"
-    byBallBefore?: Rec<BowlSplit>;         // the bowler's ball before: "first" | "dot" | "dots" | "run" | "boundary" | "wicket"
+    byBatterIn?: Rec<BowlSplit>;           // this and the next only from 300 balls: how long the batter had been in, in the bands of byBallsFaced
     wicketsHow?: Rec<number>;              // "<batter's hand>|<how>"
     vsBatter: Record<PersonId, BowlSplit & { name: string }>;  // CHANGED
     innings: Array<{ m: MatchId; d: string; vs: string; g: string; c: string; b: number; r: number; w: number; md: number }>;
@@ -475,7 +472,6 @@ Examples (indexes illustrative):
   - Phases come from `config.PHASES`.
 - **Batting splits** come in two kinds.
   - About the match (`byOpposition`, `byCountry`, `byVenue`, `byGroundAssist`, `byGroundScoring`, `byHome`, `byInningsNo`, `byChase`, `byYear`, `byPosition`): every dismissal counts, as in `overall`.
-  - A bowler's spell (`byOverOfSpell`): overs 2 apart are bowled in a row, 3 apart after a change of ends. After a longer gap a new spell begins.
   - About the ball faced (`byType`, `byFamily`, `byPhase`, `byEntry`, `byTypePhase`, `byBallInOver`, `byBallsFaced`, `byBallBefore`, `vsBowler`): only dismissals while facing count. A run-out at the other end is in none of them, so their averages run slightly above the career average. Claims compare each kind with a career figure counted the same way. `vsBowler` is stricter: it counts only the wickets that bowler took.
 - **Face to face** (`Aggregator._add_meetings`, shown by `web/src/lib/duel.ts`).
   - A meeting is one batter against one bowler in one innings. Super overs are left out, as everywhere.

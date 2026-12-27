@@ -89,7 +89,7 @@ const BAT_DIMS = [
   ["ballsFaced", "byBallsFaced"],
   ["ballBefore", "byBallBefore"],
 ];
-const KEPT_WHOLE = new Set(["ballInOver", "ballsFaced", "ballBefore", "overOfSpell", "batterIn"]);
+const KEPT_WHOLE = new Set(["ballInOver", "ballsFaced", "ballBefore", "batterIn"]);
 const BOWL_DIMS = [
   ["hand", "byHand"],
   ["handPhase", "byHandPhase"],
@@ -103,10 +103,7 @@ const BOWL_DIMS = [
   ["home", "byHome"],
   ["inningsNo", "byInningsNo"],
   ["vsBatter", "vsBatter"],
-  ["overOfSpell", "byOverOfSpell"],
   ["batterIn", "byBatterIn"],
-  ["ballInOver", "byBallInOver"],
-  ["ballBefore", "byBallBefore"],
 ];
 
 function batSplitRows(batting, minBalls) {

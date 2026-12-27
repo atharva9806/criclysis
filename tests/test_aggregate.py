@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from pipeline.aggregate import Aggregator, balls_faced_band, entry_phase, spell_over_band
+from pipeline.aggregate import Aggregator, balls_faced_band, entry_phase
 from pipeline.sources.cricsheet import parse_match
 from tests.fixtures import HANDS, STYLES, maiden_over_match, simple_t20
 
@@ -163,29 +163,22 @@ class TestMoments(unittest.TestCase):
         kohli = self.agg.players["p-kohli"].bat_by_ball_before
         self.assertEqual((kohli["first"].runs, kohli["dot"].outs), (6, 1))
 
-    def test_every_ball_of_a_bowler_is_in_each_part_once(self):
+    def test_a_bowler_s_balls_by_how_long_the_batter_has_been_in(self):
         for pid in ("p-starc", "p-zampa"):
             p = self.agg.players[pid]
-            for parts in (p.bowl_by_over_of_spell, p.bowl_by_batter_in, p.bowl_by_ball_in_over, p.bowl_by_ball_before):
-                for what in ("balls", "runs", "wickets", "fours", "sixes", "dots", "wides", "noballs"):
-                    self.assertEqual(sum(getattr(s, what) for s in parts.values()),
-                                     getattr(p.bowl_overall, what), (pid, what))
+            for what in ("balls", "runs", "wickets", "fours", "sixes", "dots", "wides", "noballs"):
+                self.assertEqual(sum(getattr(s, what) for s in p.bowl_by_batter_in.values()),
+                                 getattr(p.bowl_overall, what), (pid, what))
+        # Eleven balls to one batter: the last is the first of the next band.
+        first = self.raw["innings"][0]["overs"][0]["deliveries"][0]
+        dot = {**first, "runs": {"batter": 0, "extras": 0, "total": 0}}
+        self.raw["innings"][0]["overs"] = [{"over": 0, "deliveries": [dot] * 11}]
+        starc = build(self.raw).players["p-starc"].bowl_by_batter_in
+        self.assertEqual({k: v.balls for k, v in starc.items()}, {"1-10": 10, "11-20": 1})
 
-    def test_a_spell_ends_when_the_bowler_is_rested(self):
-        overs = self.raw["innings"][0]["overs"]
-        mine = overs[0]["deliveries"]
-        # Starc bowls overs 1, 3 and 6 (a change of ends) in one spell, then over 11 in a new one.
-        self.raw["innings"][0]["overs"] = [{"over": n, "deliveries": mine} for n in (0, 2, 5, 10)]
-        starc = build(self.raw).players["p-starc"]
-        one = starc.bowl_overall.balls // 4
-        self.assertEqual({k: v.balls for k, v in starc.bowl_by_over_of_spell.items()}, {"1": 2 * one, "2": one, "3": one})
-        self.assertEqual([spell_over_band(n) for n in (1, 3, 4, 5, 6, 12)], ["1", "3", "4-5", "4-5", "6+", "6+"])
-
-    def test_the_ball_after_a_wicket_is_kept_apart(self):
-        starc = self.agg.players["p-starc"].bowl_by_ball_before
-        # 4, 0, 1, 6, wide, 0, wicket: after the boundaries a dot and a wide, and the wicket after a dot.
-        self.assertEqual((starc["first"].fours, starc["boundary"].dots, starc["boundary"].wides, starc["dot"].wickets), (1, 1, 1, 1))
-        self.assertNotIn("wicket", starc)
+    def test_how_each_hand_was_out(self):
+        starc = self.agg.players["p-starc"]
+        self.assertEqual(dict(starc.wickets_how), {f"{HANDS['p-kohli']}|caught": 1})
 
     def test_three_dots_in_a_row_are_pressure(self):
         first = self.raw["innings"][0]["overs"][0]["deliveries"][0]

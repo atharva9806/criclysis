@@ -38,17 +38,19 @@ export function Diamond({ className = "", style }: { className?: string; style?:
   return <span aria-hidden="true" className={`block h-2.5 w-2.5 rotate-45 border-2 border-fg bg-surface ${className}`} style={style} />;
 }
 
-export function Similar({ group, children }: { group: "top" | "lower"; children?: React.ReactNode }) {
+export type Group = "top" | "lower" | "pace" | "spin";
+const SIMILAR: Record<Group, { term: string; who: string }> = {
+  top: { term: "Similar batters", who: "300 balls or more who mostly bats in the top seven" },
+  lower: { term: "Similar batters", who: "300 balls or more who mostly bats below number seven" },
+  pace: { term: "Similar bowlers", who: "300 balls or more who bowls pace" },
+  spin: { term: "Similar bowlers", who: "300 balls or more who bowls spin" },
+};
+
+export function Similar({ group, children }: { group: Group; children?: React.ReactNode }) {
+  const { term, who } = SIMILAR[group];
   return (
-    <Explain
-      term="Similar batters"
-      meaning={
-        group === "top"
-          ? "Everyone in this format with 300 balls or more who mostly bats in the top seven, added up."
-          : "Everyone in this format with 300 balls or more who mostly bats below number seven, added up."
-      }
-    >
-      {children ?? "Similar batters"}
+    <Explain term={term} meaning={`Everyone in this format with ${who}, added up.`}>
+      {children ?? term}
     </Explain>
   );
 }

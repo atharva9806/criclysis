@@ -301,10 +301,7 @@ BOWLING = Obj({
     "byGroundScoring": Map(BOWL_SPLIT, allowed=GROUND_SCORING),
     "wicketKinds": Map(Int()),
     # Only for a bowler with 300 balls or more (export.MOMENTS_MIN_BALLS).
-    "byOverOfSpell?": Map(BOWL_SPLIT, allowed=("1", "2", "3", "4-5", "6+")),
     "byBatterIn?": Map(BOWL_SPLIT, allowed=("1-10", "11-20", "21-30", "31-50", "51-100", "101+")),
-    "byBallInOver?": Map(BOWL_SPLIT, allowed=("1", "2", "3", "4", "5", "6")),
-    "byBallBefore?": Map(BOWL_SPLIT, allowed=("first", "dot", "dots", "run", "boundary", "wicket")),
     "wicketsHow?": Map(Int(), keys=r"(right|left)\|[a-z ]+"),
     "vsBatter": Map(Obj({**BOWL_SPLIT_FIELDS, "name": Str()}), keys=PERSON_ID),
     "innings": Arr(BOWL_INNINGS),

@@ -30,6 +30,7 @@ export function formatKeyLabel(fk: FormatKey): string {
 /** 2023-11-19 -> 19 Nov 2023. Dates are calendar dates, so format them in UTC. */
 export function date(d: string | null | undefined): string {
   if (!d) return DASH;
+  if (d.length < 10) return d; // a year alone has no day to show
   const t = Date.parse(`${d.slice(0, 10)}T00:00:00Z`);
   return Number.isNaN(t) ? d : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }

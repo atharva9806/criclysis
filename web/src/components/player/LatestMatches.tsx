@@ -16,13 +16,14 @@ export const battingLine = (m: Pick<PlayerMatchRow, "batting">): string | null =
 export const bowlingLine = (m: Pick<PlayerMatchRow, "bowling">): string | null =>
   m.bowling.length ? m.bowling.map((b) => `${int(b.wickets)}/${int(b.runs)}`).join(" & ") : null;
 
+// Balls and overs only when they are known for every innings: those of one would read as those of both.
 const balls = (m: PlayerMatchRow) => {
   const known = m.batting.filter((b) => b.balls !== null);
-  return known.length ? `off ${known.map((b) => int(b.balls)).join(" and ")} ${known.at(-1)!.balls === 1 ? "ball" : "balls"}` : null;
+  return known.length && known.length === m.batting.length ? `off ${known.map((b) => int(b.balls)).join(" and ")} ${known.at(-1)!.balls === 1 ? "ball" : "balls"}` : null;
 };
 const overs = (m: PlayerMatchRow) => {
   const known = m.bowling.flatMap((b) => (b.balls === null ? [] : [oversNotation(b.balls)]));
-  return known.length ? `in ${known.join(" and ")} overs` : null;
+  return known.length && known.length === m.bowling.length ? `in ${known.join(" and ")} ${known.at(-1) === "1" ? "over" : "overs"}` : null;
 };
 
 export function LatestMatches({ rows, gender, side }: { rows: PlayerMatchRow[]; gender: Gender; side: string | null }) {

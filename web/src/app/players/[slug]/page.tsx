@@ -266,7 +266,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
   const primary = batLead ? "runs" : "wickets";
   const yearData = p.yearly.map((y) => ({ year: y.year, value: (batLead ? y.runs : y.wickets) ?? 0, innings: batLead ? y.batInnings : y.bowlInnings }));
   // Recent innings, oldest first, for the form chart.
-  const recent: InningsRow[] = [...(batLead ? p.recentBatting : p.recentBowling)].reverse();
+  const recent: InningsRow[] = (batLead ? p.recentBatting : p.recentBowling).filter((i) => (batLead ? i.runs : i.wickets) !== null).reverse();
   const formData = recent.map((i, k) => ({
     key: `${i.matchId}-${i.inningsNo ?? k}-${k}`,
     href: matchHref(i.matchId),
@@ -274,8 +274,8 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
     text: batLead ? `${int(i.runs)}${i.out === false ? "*" : ""}` : int(i.wickets),
     hollow: batLead && i.out === false,
     label: batLead
-      ? `${int(i.runs)}${i.out === false ? "*" : ""} off ${int(i.ballsFaced)} balls v ${i.opponent}, ${date(i.playedOn)}`
-      : `${int(i.wickets)}/${int(i.runsConceded)} in ${overs(i.ballsBowled)} overs v ${i.opponent}, ${date(i.playedOn)}`,
+      ? `${int(i.runs)}${i.out === false ? "*" : ""} ${i.ballsFaced === null ? "" : `off ${plural(i.ballsFaced, "ball")} `}v ${i.opponent}, ${date(i.playedOn)}`
+      : `${int(i.wickets)}/${int(i.runsConceded)} ${i.ballsBowled === null ? "" : `in ${overs(i.ballsBowled)} ${i.ballsBowled === 6 ? "over" : "overs"} `}v ${i.opponent}, ${date(i.playedOn)}`,
   }));
   const percentiles = byDiscipline(p.profile, batLead ? "batting" : "bowling");
   const recentTable = (id: string, title: string, first: boolean, children: ReactNode) => (

@@ -25,13 +25,13 @@ function leader(a: number | null, b: number | null, better: Better, digits = 0):
   return x > y === (better === "more") ? "a" : "b";
 }
 
-type Spec<T> = { key: string; label: string; term?: TermKey; better: Better; digits?: number; field?: string; of: (t: T) => number | null; text?: (t: T) => string };
+type Spec<T> = { key: string; label: string; term?: TermKey; better: Better; digits?: number; of: (t: T) => number | null; text?: (t: T) => string };
 
 function compare<T extends { partial: ReadonlySet<string> }>(specs: Spec<T>[], a: T | null, b: T | null): Measure[] {
   const figure = (t: T | null, s: Spec<T>): Figure => {
     const value = t && s.of(t);
     if (value === null || value === undefined) return NONE;
-    return { value, text: `${s.text ? s.text(t!) : s.digits ? num(value, s.digits) : int(value)}${t!.partial.has(s.field ?? s.key) ? DAGGER : ""}` };
+    return { value, text: `${s.text ? s.text(t!) : s.digits ? num(value, s.digits) : int(value)}${t!.partial.has(s.key) ? DAGGER : ""}` };
   };
   return specs
     .map((s) => {
@@ -42,6 +42,8 @@ function compare<T extends { partial: ReadonlySet<string> }>(specs: Spec<T>[], a
 }
 
 const per = (n: number | null, d: number | null) => (n !== null && d ? n / d : null);
+/** `matches` are all of them, so there is no such figure when the hundreds or wickets cover only some. */
+const covers = (t: { partial: ReadonlySet<string> }, field: string) => !t.partial.has(field);
 
 const BATTING: Spec<NonNullable<ReturnType<typeof battingTotal>>>[] = [
   { key: "matches", label: "Matches", better: null, of: (t) => t.matches },
@@ -50,8 +52,9 @@ const BATTING: Spec<NonNullable<ReturnType<typeof battingTotal>>>[] = [
   { key: "strikeRate", label: "Strike rate", term: "strikeRate", better: "more", digits: 2, of: (t) => t.strikeRate },
   { key: "hundreds", label: "Hundreds", better: "more", of: (t) => t.hundreds },
   { key: "fifties", label: "Fifties", better: "more", of: (t) => t.fifties },
-  { key: "perHundred", label: "Matches per hundred", better: "less", digits: 1, field: "hundreds", of: (t) => per(t.matches, t.hundreds) },
-  { key: "highest", label: "Highest score", better: "more", of: (t) => t.highest, text: (t) => `${t.highest}${t.highestNotOut ? "*" : ""}` },
+  { key: "perHundred", label: "Matches per hundred", better: "less", digits: 1, of: (t) => (covers(t, "hundreds") ? per(t.matches, t.hundreds) : null) },
+  // 100* beats 100.
+  { key: "highest", label: "Highest score", better: "more", digits: 1, of: (t) => (t.highest === null ? null : t.highest + (t.highestNotOut ? 0.5 : 0)), text: (t) => `${t.highest}${t.highestNotOut ? "*" : ""}` },
   { key: "fours", label: "Fours", better: "more", of: (t) => t.fours },
   { key: "sixes", label: "Sixes", better: "more", of: (t) => t.sixes },
 ];
@@ -62,7 +65,7 @@ const BOWLING: Spec<NonNullable<ReturnType<typeof bowlingTotal>>>[] = [
   { key: "average", label: "Bowling average", term: "bowlingAverage", better: "less", digits: 2, of: (t) => t.average },
   { key: "economy", label: "Economy rate", term: "economy", better: "less", digits: 2, of: (t) => t.economy },
   { key: "strikeRate", label: "Bowling strike rate", term: "bowlingStrikeRate", better: "less", digits: 1, of: (t) => t.strikeRate },
-  { key: "perMatch", label: "Wickets per match", better: "more", digits: 2, field: "wickets", of: (t) => per(t.wickets, t.matches) },
+  { key: "perMatch", label: "Wickets per match", better: "more", digits: 2, of: (t) => (covers(t, "wickets") ? per(t.wickets, t.matches) : null) },
   { key: "fiveWkts", label: "Five-wicket hauls", term: "fiveWickets", better: "more", of: (t) => t.fiveWkts },
   // More wickets first, then fewer runs.
   { key: "best", label: "Best figures", term: "bestFigures", better: "more", digits: 3, of: (t) => (t.best ? t.best.wickets - t.best.runs / 1000 : null), text: (t) => `${t.best!.wickets}/${t.best!.runs}` },

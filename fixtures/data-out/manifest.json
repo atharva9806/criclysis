@@ -225,7 +225,7 @@
       {
         "id": "wikipedia",
         "used": true,
-        "note": "Career records of 162 players from their English Wikipedia infoboxes (CC BY-SA 4.0), found through Wikidata's ESPNcricinfo player id (P2697) and compared with the ball-by-ball figures; shown only where they cover more matches and contradict nothing"
+        "note": "Career records of 162 players and biodata of 162 players and 6 teams from their English Wikipedia infoboxes (CC BY-SA 4.0), found through Wikidata's ESPNcricinfo player id (P2697) and compared with the ball-by-ball figures; shown only where they cover more matches and contradict nothing"
       },
       {
         "id": "fixture",
@@ -280,7 +280,7 @@
       "disagreements": [
         {
           "slug": "bj-dwarshuis-e1b9f3a9",
-          "name": "BJ Dwarshuis",
+          "name": "Ben Dwarshuis",
           "gender": "male",
           "format": "t20i",
           "status": "mixed",
@@ -298,7 +298,7 @@
         }
       ]
     },
-    "checkedAt": "2026-12-26T09:56:03+00:00",
+    "checkedAt": "2026-12-27T09:58:42+00:00",
     "checks": [
       {
         "key": "career",
@@ -349,6 +349,14 @@
         "examples": []
       },
       {
+        "key": "duels",
+        "label": "Batter against bowler: the balls, runs and wickets add up to the innings",
+        "kind": "arithmetic",
+        "checked": 7011,
+        "failed": 0,
+        "examples": []
+      },
+      {
         "key": "teams",
         "label": "Team records equal a recount of the match list",
         "kind": "arithmetic",
@@ -390,13 +398,13 @@
           {
             "detail": "no bowlAvg, fiveWickets, bestWickets",
             "slug": "nithish-kumar-reddy-aad0c365",
-            "name": "Nithish Kumar Reddy",
+            "name": "Nitish Kumar Reddy",
             "format": "odi"
           },
           {
             "detail": "no hundreds, fifties",
             "slug": "m-beardman-b5a12740",
-            "name": "M Beardman",
+            "name": "Mahli Beardman",
             "format": "odi"
           }
         ]

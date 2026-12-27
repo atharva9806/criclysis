@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, decided, planUnavailable, record, tossWinPcts, winPct } from "./format";
+import { DASH, decided, identityNote, planUnavailable, record, tossWinPcts, winPct } from "./format";
 
 const r5 = (matches: number, won: number, lost: number, tied = 0, drawn = 0) => {
   const d = won + lost + tied + drawn;
@@ -61,5 +61,31 @@ describe("planUnavailable", () => {
     expect(planUnavailable(india, indiaMen, "odi")).toMatch(/same gender/);
     expect(planUnavailable(india, india, "odi")).toBe("Choose two different teams.");
     expect(planUnavailable(undefined, india, "odi")).toMatch(/not in the data/);
+  });
+});
+
+describe("identityNote", () => {
+  const note = (ambiguousNames: number, stylesSkippedAmbiguous: number) => identityNote({ ambiguousNames, stylesSkippedAmbiguous });
+
+  it("says so when no name is shared", () => {
+    expect(note(0, 0)).toBe("In this build, no name belongs to more than one person.");
+  });
+
+  it("words the shared names for 1 and many", () => {
+    expect(note(1, 0)).toMatch(/^In this build, 1 name belongs to more than one person;/);
+    expect(note(68, 0)).toMatch(/^In this build, 68 names belong to more than one person;/);
+    expect(note(1234, 0)).toMatch(/^In this build, 1,234 names belong to more than one person;/);
+  });
+
+  it.each([1, 68])("words the players without a style for 0, 1 and many (%i shared)", (names) => {
+    expect(note(names, 0)).toMatch(/; bowling styles are not matched by name for such players, though none of them is left without a style as a result\.$/);
+    expect(note(names, 1)).toMatch(/ for 1 player with such a name, so that player appears without a style rather than with a guessed one\.$/);
+    expect(note(names, 2)).toMatch(/ for 2 players with such names, so they appear without a style rather than with a guessed one\.$/);
+  });
+
+  it("reads correctly for the live counts: 68 shared names, 1 player without a style", () => {
+    expect(note(68, 1)).toBe(
+      "In this build, 68 names belong to more than one person; bowling styles are not matched by name for 1 player with such a name, so that player appears without a style rather than with a guessed one.",
+    );
   });
 });

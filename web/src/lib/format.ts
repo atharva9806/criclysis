@@ -43,6 +43,16 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 }
 
+/** The shared-names sentence, worded for the counts in this build (0, 1 or many). */
+export function identityNote({ ambiguousNames: names, stylesSkippedAmbiguous: skipped }: { ambiguousNames: number; stylesSkippedAmbiguous: number }): string {
+  if (!names) return "In this build, no name belongs to more than one person.";
+  const shared = `In this build, ${plural(names, "name")} ${names === 1 ? "belongs" : "belong"} to more than one person`;
+  if (!skipped) return `${shared}; bowling styles are not matched by name for such players, though none of them is left without a style as a result.`;
+  return skipped === 1
+    ? `${shared}; bowling styles are not matched by name for 1 player with such a name, so that player appears without a style rather than with a guessed one.`
+    : `${shared}; bowling styles are not matched by name for ${plural(skipped, "player")} with such names, so they appear without a style rather than with a guessed one.`;
+}
+
 export function capitalise(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }

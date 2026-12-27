@@ -120,7 +120,7 @@ def resolve(corpus, *, extra_file: Path | None = None,
     ``register`` maps ESPNcricinfo ids to Cricsheet ids (Cricsheet's people
     register); without it, rows can only match by name. Layers apply in
     rising precedence (generated, ``extra_file``, curated), and within a
-    layer an id match beats a name match.
+    layer an id match beats a name match. A row changes only what it states.
     """
     register = register or {}
     layers = [load_rows(GENERATED)]
@@ -160,7 +160,9 @@ def resolve(corpus, *, extra_file: Path | None = None,
                         record = named[name][0]
                         break
             if record is not None:
-                resolved[pid] = {k: record.get(k, "") for k in FIELDS}
+                # A field that this row leaves empty keeps what a lower layer said.
+                below = resolved.get(pid, {})
+                resolved[pid] = {k: record.get(k) or below.get(k, "") for k in FIELDS}
                 how[pid] = via
 
     unresolved = {pid: reasons for pid, reasons in rejected.items() if pid not in resolved}

@@ -280,6 +280,11 @@ BATTING = Obj({
     "byGroundAssist": Map(BAT_SPLIT, allowed=GROUND_ASSIST),
     "byGroundScoring": Map(BAT_SPLIT, allowed=GROUND_SCORING),
     "dismissals": Map(Int()), "dismissedByType": Map(Int()),
+    # Only for a batter with 300 balls or more (export.MOMENTS_MIN_BALLS).
+    "byBallInOver?": Map(BAT_SPLIT, allowed=("1", "2", "3", "4", "5", "6")),
+    "byBallsFaced?": Map(BAT_SPLIT, allowed=("1-10", "11-20", "21-30", "31-50", "51-100", "101+")),
+    "byBallBefore?": Map(BAT_SPLIT, allowed=("first", "dot", "dots", "run", "boundary")),
+    "dismissedHow?": Map(Int()),
     "vsBowler": Map(Obj({**BAT_SPLIT_FIELDS, "name": Str()}), keys=PERSON_ID),
     "innings": Arr(BAT_INNINGS),
 })

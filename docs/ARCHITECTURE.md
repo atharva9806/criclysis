@@ -190,6 +190,11 @@ type FormatPayload = {
     byHome: Rec<BatSplit>; byInningsNo: Rec<BatSplit>; byChase: Rec<BatSplit>; byPosition: Rec<BatSplit>;
     byYear: Rec<BatSplit>;
     dismissals: Rec<number>; dismissedByType: Rec<number>;
+    // When a ball came (NEW): only with 300 balls or more in the format, and then not gated, so each adds up to every ball.
+    byBallInOver?: Rec<BatSplit>;          // "1" to "6"; a wide or no-ball counts as the ball it was meant to be
+    byBallsFaced?: Rec<BatSplit>;          // "1-10" | "11-20" | "21-30" | "31-50" | "51-100" | "101+"
+    byBallBefore?: Rec<BatSplit>;          // the batter's ball before: "first" | "dot" | "dots" (3+ in a row) | "run" | "boundary"
+    dismissedHow?: Rec<number>;            // "<pace|spin>|<how>", dismissals while facing
     vsBowler: Record<PersonId, BatSplit & { name: string }>;   // CHANGED: keyed by id; gated; top 40 by balls; outs are that bowler's wickets
     innings: Array<{ m: MatchId; d: string; vs: string; g: string; c: string; r: number; b: number;
                      f4: number; f6: number; out: boolean; pos: number; inn: number; chase: boolean;
@@ -465,7 +470,7 @@ Examples (indexes illustrative):
   - Phases come from `config.PHASES`.
 - **Batting splits** come in two kinds.
   - About the match (`byOpposition`, `byCountry`, `byVenue`, `byGroundAssist`, `byGroundScoring`, `byHome`, `byInningsNo`, `byChase`, `byYear`, `byPosition`): every dismissal counts, as in `overall`.
-  - About the ball faced (`byType`, `byFamily`, `byPhase`, `byEntry`, `byTypePhase`, `vsBowler`): only dismissals while facing count. A run-out at the other end is in none of them, so their averages run slightly above the career average. Claims compare each kind with a career figure counted the same way. `vsBowler` is stricter: it counts only the wickets that bowler took.
+  - About the ball faced (`byType`, `byFamily`, `byPhase`, `byEntry`, `byTypePhase`, `byBallInOver`, `byBallsFaced`, `byBallBefore`, `vsBowler`): only dismissals while facing count. A run-out at the other end is in none of them, so their averages run slightly above the career average. Claims compare each kind with a career figure counted the same way. `vsBowler` is stricter: it counts only the wickets that bowler took.
 - **Face to face** (`Aggregator._add_meetings`, shown by `web/src/lib/duel.ts`).
   - A meeting is one batter against one bowler in one innings. Super overs are left out, as everywhere.
   - A ball faced is any ball but a wide; a no-ball counts. Runs are off the bat. A dot is a ball faced from which nobody scored, extras included.
@@ -749,6 +754,7 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 | `/players/[slug]?f=odi` | B | Header (gender, teams, debut and last match, "since <first date>" coverage note); overall career (batting and bowling totals over every format from summed counts, `lib/career.ts`, with a row per format and runs or wickets per year); in every format: the latest matches, biodata and awards, and the opponents met most, each opening the face to face; strengths and weaknesses with value, baseline, cohort median, percentile and balls; percentiles, batting and bowling apart; matchups by type, family, phase, type×phase and stage of innings; opposition, venue, country, home, chase and position tables; head-to-heads; career by year; recent innings, each linking its match, and form; dismissals | `getPlayerProfile`: 1 + 7 parallel queries `WHERE player_id=$1 [AND format_key=$2]`; innings `JOIN matches` for venue. `getCareerYears`: `yearly_stats` for all formats, only when a chart needs it. `getLatestMatches`, `getPlayerBreakdown`, `getRivals` |
 | `/compare?a&b&f` | B | Two players side by side, over every format or one (`f`): face to face with every meeting; batting and bowling, each with career figures, by format, by year and in the same situations; how they got out; percentiles in one format, batting and bowling apart, with a note when the genders differ (different cohorts); biodata. `a` and `b` are slugs or typed names; the form also sends `aid` and `bid`, the slugs behind the names it showed | `getPlayerSummary` ×2 (career_stats and profile_dimensions; twice more for the percentiles' format), `getFaceToFace`, `getPlayerBreakdown` ×2, `getCareerYears` ×2; `searchPlayers` for a typed name |
 | `/strategy?mode=player\|team&…` | B | Dossiers built only from traits, splits and team summaries; every line carries its number and sample size | `buildPlayerDossier(slug, fk)`, `buildMatchupPlan(teamId, oppId, fmt)` |
+| `/strategy?mode=out&p&f` | B | "Get a player out": what has got one batter out in one format. A plan in at most six steps, then grounds, bowling, moments of the innings, ways out, bowlers, countries and opponents, each beside similar batters. The rules are in `lib/getout.ts`: what counts as hard, and when a gap is called clear. `p` is a slug or a typed name. Not streamed, so it reads without JavaScript | `getGetOut(slug, fmt)`, `searchPlayers` for a typed name |
 | `/teams?gender` | B | Teams grouped by gender, with records per format | `listTeams`: `teams JOIN team_summaries` |
 | `/teams/[teamId]?f=` | B | About the team in every format (world titles, team facts, finals, most player-of-the-match awards), then every section of §1.7 plus recent results | `getTeam`: a team_summaries row plus `matches WHERE (team1_id=$1 OR team2_id=$1) AND format_key=$2 ORDER BY end_date DESC LIMIT 10`; `getTeamAbout` |
 | `/teams/[teamId]/vs/[oppId]?f=` | B | Head-to-head summary and every match between the two | `getHeadToHead` |
@@ -758,7 +764,7 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 | `/live/[matchId]` | C | Replay player: scoreboard, ball ticker, controls (play, pause, 1×/5×/20×, step ball or over, scrubber), win probability and curve so far, projected score with 80% band, par (venue par with match count, otherwise format par), required rate, matchup card, both XIs with their top strength and weakness | `getMatch`, `getReplay`, `getReplayContext` |
 | `/method` | E (copy from F) | Sources, Cricsheet credit, names, biodata and photos, thresholds, cohorts, percentiles, face to face, win-prob validation per formatKey, coverage | `getDatasetMeta`, `getWinModel` |
 
-Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-found.tsx`.
+Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-found.tsx`. `/strategy` has no `loading.tsx`: it streams its two older tabs itself, and sends "Get a player out" whole.
 
 ### 4.2 API routes
 

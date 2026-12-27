@@ -23,6 +23,22 @@ NEW_BATTER_BALLS = 15
 SET_BATTER_BALLS = 40
 
 
+#: So many scoreless balls in a row are pressure; fewer are just a dot ball.
+DOTS_IN_A_ROW = 3
+#: The last ball of each band of balls faced; the last band has no end.
+_BANDS = (10, 20, 30, 50, 100)
+
+
+def balls_faced_band(faced: int) -> str:
+    """The band of the next ball, after so many faced: 0 -> "1-10", 10 -> "11-20", 100 -> "101+"."""
+    start = 1
+    for end in _BANDS:
+        if faced < end:
+            return f"{start}-{end}"
+        start = end + 1
+    return f"{start}+"
+
+
 def entry_phase(balls_faced: int) -> str:
     if balls_faced < NEW_BATTER_BALLS:
         return "new"
@@ -114,6 +130,7 @@ class Aggregator:
                                bat_innings, bowl_innings, balls_faced,
                                over_runs, over_balls)
         self._add_meetings(deliveries)
+        self._add_moments(deliveries)
 
         # --- close out innings -------------------------------------------
         maidens: dict[tuple[int, str], int] = defaultdict(int)
@@ -161,6 +178,35 @@ class Aggregator:
         for (batter_id, bowler_id, _innings), m in meetings.items():
             self.player(batter_id).faced[bowler_id].append(m)
             self.player(bowler_id).bowled_to[batter_id].append(m)
+
+    # ------------------------------------------------------------------
+    def _add_moments(self, deliveries: list) -> None:
+        """When in the over and in the innings each batter faced, and got out:
+        the ball of the over, how many balls they had faced, and what they did
+        with the one before. Every ball falls in one part of each."""
+        legal: dict[tuple[int, int], int] = defaultdict(int)
+        faced: dict[tuple[int, str], int] = defaultdict(int)
+        dots: dict[tuple[int, str], int] = defaultdict(int)
+        before: dict[tuple[int, str], str] = {}
+        for d in deliveries:
+            # A wide or no-ball is bowled again, so it counts as the ball it was meant to be.
+            ball = min(legal[(d.innings, d.over)] + 1, 6)
+            legal[(d.innings, d.over)] += d.is_legal
+            key = (d.innings, d.batter_id)
+            out = d.dismissal_of(d.batter_id)
+            args = (d.runs_batter, d.is_batter_ball, out is not None, d.is_dot, d.all_run)
+            batter = self.player(d.batter_id, d.batter)
+            batter.bat_by_ball_in_over[str(ball)].add(*args)
+            batter.bat_by_balls_faced[balls_faced_band(faced[key])].add(*args)
+            batter.bat_by_ball_before[before.get(key, "first")].add(*args)
+            family = style_family(self.styles.get(d.bowler_id, ""))
+            if out is not None and family:
+                batter.dismissed_how[f"{family}|{out.kind}"] += 1
+            if d.is_batter_ball:
+                faced[key] += 1
+                dots[key] = 0 if d.runs_batter else dots[key] + 1
+                before[key] = ("boundary" if d.is_boundary_four or d.is_boundary_six else
+                               "run" if d.runs_batter else "dots" if dots[key] >= DOTS_IN_A_ROW else "dot")
 
     # ------------------------------------------------------------------
     def _batting_innings(self, d, person_id: str, name: str, order, next_position,

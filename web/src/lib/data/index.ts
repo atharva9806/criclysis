@@ -14,3 +14,4 @@ export { getHeadToHead, getTeam, getTeamAbout, getTeamLabels, listTeams } from "
 export type { LeaderCard } from "./players";
 export { buildPlayerDossier } from "./strategy-player";
 export { buildMatchupPlan } from "./strategy-team";
+export { getGetOut } from "./getout";

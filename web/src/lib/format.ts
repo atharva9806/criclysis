@@ -128,12 +128,19 @@ export function planUnavailable(
 
 // Subject labels for split dimensions, as the pipeline words them (pipeline/analyze.py).
 const ENTRY: Record<string, string> = { new: "New at the crease (first 15 balls)", settling: "Settling in (balls 16-40)", set: "Once set (40+ balls)" };
+const BALL_BEFORE: Record<string, string> = {
+  first: "First ball faced",
+  dot: "After one or two balls without scoring",
+  dots: "After three or more balls without scoring",
+  run: "After runs without a boundary",
+  boundary: "After a boundary",
+};
 const HOME: Record<string, string> = { home: "At home", away: "Away from home", neutral: "Neutral venue" };
 const CHASE: Record<string, string> = { chasing: "Chasing", setting: "Batting first" };
 const HAND: Record<string, string> = { right: "Right-handed batters", left: "Left-handed batters" };
 
 export type LabelContext = {
-  bowlingTypes: Record<string, { label: string }>;
+  bowlingTypes: Record<string, { label: string; family?: string }>;
   phases: { key: string; label: string }[];
 };
 
@@ -158,6 +165,12 @@ export function splitLabel(dimension: string, subject: string, label: string | n
     }
     case "entry":
       return ENTRY[subject] ?? subject;
+    case "ballInOver":
+      return `Ball ${subject} of the over`;
+    case "ballsFaced":
+      return `Balls ${subject}`;
+    case "ballBefore":
+      return BALL_BEFORE[subject] ?? subject;
     case "home":
       return HOME[subject] ?? subject;
     case "chase":

@@ -150,6 +150,15 @@ def check_player(player: dict, row: dict, matches: dict[str, dict], checks: dict
             got_y = {k: sum(y[k] for y in years) for k in want_y}
             checks["years"].expect(want_y == got_y, f"{kind}: {_off(want_y, got_y)}", **at)
 
+            if bats and "byBallInOver" in part:
+                want_m = {k: overall[k] for k in ("runs", "balls", "fours", "sixes", "dots")}
+                for by in ("byBallInOver", "byBallsFaced", "byBallBefore"):
+                    parts = part[by].values()
+                    got_m = {k: sum(p[k] for p in parts) for k in want_m}
+                    # A batter out at the other end is out on nobody's ball.
+                    checks["moments"].expect(want_m == got_m and sum(p["outs"] for p in parts) <= overall["outs"],
+                                             f"{by}: {_off(want_m, got_m)}", **at)
+
             rates = _rates(overall, bats)
             # A bowling strike rate is kept to one decimal, the others to two.
             bad = [k for k, v in rates.items()
@@ -365,6 +374,7 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
     checks = {c.key: c for c in (
         Check("career", "Career totals equal the sum of the innings"),
         Check("years", "Career totals equal the sum of the years"),
+        Check("moments", "The balls of an over, of an innings and after each kind of ball add up to the career"),
         Check("rates", "Averages, strike rates and economy rates follow from the totals"),
         Check("index", "Player lists show the same figures as the profiles"),
         Check("innings", "Every innings belongs to a match on that date against that team"),

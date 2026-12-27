@@ -157,6 +157,11 @@ class PlayerFormat:
     bat_by_year: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_position: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_entry: defaultdict[str, BatSplit] = field(default_factory=_bat)
+    # When the ball came (Aggregator._add_moments): "1" to "6" in the over,
+    # a band of balls faced, and what the batter did with the ball before.
+    bat_by_ball_in_over: defaultdict[str, BatSplit] = field(default_factory=_bat)
+    bat_by_balls_faced: defaultdict[str, BatSplit] = field(default_factory=_bat)
+    bat_by_ball_before: defaultdict[str, BatSplit] = field(default_factory=_bat)
     # Summed from bat_by_venue once the grounds are rated (add_ground_splits).
     bat_by_ground_assist: defaultdict[str, BatSplit] = field(default_factory=_bat)
     bat_by_ground_scoring: defaultdict[str, BatSplit] = field(default_factory=_bat)
@@ -165,6 +170,8 @@ class PlayerFormat:
     bat_by_type_phase: defaultdict[str, BatSplit] = field(default_factory=_bat)
     dismissals: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
     dismissed_by_type: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
+    # Keyed "<pace or spin>|<how>", for dismissals while facing.
+    dismissed_how: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
     # Head-to-heads are keyed by the opponent's person id. The "outs" of
     # vs_bowler are the wickets that bowler took: a run-out is not theirs.
     vs_bowler: defaultdict[str, BatSplit] = field(default_factory=_bat)

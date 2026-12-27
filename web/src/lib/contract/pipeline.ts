@@ -235,6 +235,11 @@ export type FormatPayload = {
     byYear: Rec<BatSplit>;
     dismissals: Rec<number>;
     dismissedByType: Rec<number>;
+    /** The moments of an innings; only for a batter with 300 balls or more, and then every ball is in each. */
+    byBallInOver?: Rec<BatSplit>; // "1" to "6"
+    byBallsFaced?: Rec<BatSplit>; // "1-10", "11-20", "21-30", "31-50", "51-100", "101+"
+    byBallBefore?: Rec<BatSplit>; // "first" | "dot" | "dots" (three or more in a row) | "run" | "boundary"
+    dismissedHow?: Rec<number>; // "pace|caught", for dismissals while facing
     vsBowler: Record<string, BatSplit & { name?: string }>;
     innings: BattingInnings[];
   };

@@ -31,6 +31,9 @@ T = THRESHOLDS
 # and the database. byYear is the exception: a career by year needs every year.
 EXPORT_MIN_BALLS = T.min_balls_split
 EXPORT_MIN_BALLS_BOWL = T.min_balls_bowled_split
+#: The moments of an innings are kept whole, so they add up to every ball, but
+#: only for batters with enough of them to say when they get out.
+MOMENTS_MIN_BALLS = 300
 # Head-to-heads: the most-contested 40, each above the same gate.
 H2H_MAX = 40
 
@@ -170,6 +173,13 @@ def build_player_record(record, analysis: dict, agg, person) -> dict:
             "vsBowler": _top_h2h(record.vs_bowler, person, EXPORT_MIN_BALLS),
             "innings": [i.to_dict() for i in innings],
         }
+        if bat.balls >= MOMENTS_MIN_BALLS:
+            payload["batting"] |= {
+                "byBallInOver": dict_of_splits(record.bat_by_ball_in_over),
+                "byBallsFaced": dict_of_splits(record.bat_by_balls_faced),
+                "byBallBefore": dict_of_splits(record.bat_by_ball_before),
+                "dismissedHow": dict(sorted(record.dismissed_how.items())),
+            }
 
     if record.has_bowling():
         payload["bowling"] = {

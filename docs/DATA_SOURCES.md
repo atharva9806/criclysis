@@ -344,7 +344,9 @@ with them.
   put the first match before the age of 10 or after 60, and a date of death
   before the last match here. For teams, a world title that a final we hold
   gives to another side; a final won that the article does not have yet is
-  added.
+  added. An ICC status of "affiliate", which the ICC ended in 2017, and the
+  status of a women's side where it differs from the men's: the member is the
+  country's board, so one of the two articles is old.
 - **Limits.** Everything else is as the article says. Volunteers write it, it
   can be wrong or out of date, and our match data cannot check a height, a
   birthplace, a captain or a coach. World titles from before our coverage are

@@ -26,7 +26,7 @@ const overs = (m: PlayerMatchRow) => {
   return known.length && known.length === m.bowling.length ? `in ${known.join(" and ")} ${known.at(-1) === "1" ? "over" : "overs"}` : null;
 };
 
-export function LatestMatches({ rows, gender, side }: { rows: PlayerMatchRow[]; gender: Gender; side: string | null }) {
+export function LatestMatches({ rows, gender }: { rows: PlayerMatchRow[]; gender: Gender }) {
   if (!rows.length) return null;
   return (
     <Section id="latest" title="Latest matches" sub="In every format, newest first. Tap a match to see its scorecard.">
@@ -45,7 +45,7 @@ export function LatestMatches({ rows, gender, side }: { rows: PlayerMatchRow[]; 
                 <span className="mt-3 flex items-center gap-2 font-semibold">
                   <Flag mark={teamMark(m.opponent)} size="sm" />
                   <span className="min-w-0">
-                    {side ? `${side} v ` : "v "}
+                    {m.side ? `${m.side} v ` : "v "}
                     {m.opponent}
                   </span>
                 </span>

@@ -83,13 +83,15 @@ def height_cm(read: Reader) -> int | None:
     box = read.box
     cm = num(box.get("heightcm", ""))
     metres = num(box.get("heightm", ""))
-    feet, inches = num(box.get("heightft", "")), num(box.get("heightin", "")) or 0
+    # "5.6 ft" can be 5 ft 6 in or 5.6 feet, so a fraction of a foot is not read.
+    feet = float(m.group()) if (m := re.fullmatch(r"\s*[4-7]\s*", without_notes(box.get("heightft", "")))) else None
+    inches = num(box.get("heightin", "")) or 0
     text = without_notes(box.get("height", ""))
     if m := re.search(r"(\d{3})(?:\.\d+)?\s*(?:&nbsp;)?\|?\s*cm\b", text):
         cm = float(m.group(1))
     elif m := re.search(r"\b([12]\.\d{1,2})\s*(?:&nbsp;)?\|?\s*m\b|\bm\s*=\s*([12]\.\d{1,2})", text):
         metres = float(m.group(1) or m.group(2))
-    elif m := (re.search(r"\b([4-7])\s*(?:&nbsp;)?\|?\s*(?:ft|feet|')\W*(\d{1,2}(?:\.\d+)?)?", text)
+    elif m := (re.search(r"(?<![\d.])([4-7])\s*(?:&nbsp;)?\|?\s*(?:ft|feet|')\W*(\d{1,2}(?:\.\d+)?)?", text)
                or re.search(r"\bft\s*=\s*([4-7])\s*\|\s*in\s*=\s*(\d{1,2}(?:\.\d+)?)", text)):
         feet, inches = float(m.group(1)), float(m.group(2) or 0)
     if cm is None:
@@ -181,7 +183,23 @@ def _icc(read: Reader) -> tuple[str, int | None]:
         if text := read.text(f"iccstatus{n}"):
             status, since = text, read.year(f"iccmemberyear{n}")
     status = re.sub(r"(?i)\s*member(ship)?\b", " member", status).strip().capitalize()
+    if status in ("Full", "Associate"):
+        status += " member"
     return re.sub(r"\b(odi|t20i|test)\b", lambda m: m.group().upper().replace("TEST", "Test"), status), since
+
+
+def agreed_status(bios: dict[str, dict]) -> dict[str, dict]:
+    """The same bios without an ICC status that is out of date. A country's
+    board is the member, so where the articles on its two sides differ one is
+    old, usually the women's: then the men's side keeps its own and the other
+    shows none. The ICC ended affiliate membership in 2017."""
+    kind = {tid: bio.get("iccStatus", "").split(" ")[0] for tid, bio in bios.items()}
+    out = {}
+    for tid, bio in bios.items():
+        men = kind.get(f"{tid[:-2]}-m", "") if tid.endswith("-w") else ""
+        old = kind[tid] == "Affiliate" or men not in ("", "Affiliate", kind[tid])
+        out[tid] = {k: v for k, v in bio.items() if k not in ("iccStatus", "iccSince")} if old else bio
+    return out
 
 
 def team_bio(box: dict[str, str], gender: str, plain, when) -> dict:

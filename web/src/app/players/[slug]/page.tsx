@@ -234,7 +234,7 @@ async function Story({ player, side, lead }: { player: PlayerHeader; side: strin
   const [latest, breakdown, rivals, meta] = await Promise.all([getLatestMatches(player.slug, 6), getPlayerBreakdown(player.slug), getRivals(player.slug), getDatasetMeta()]);
   return (
     <div className="mb-14">
-      <LatestMatches rows={latest} gender={player.gender} side={side} />
+      <LatestMatches rows={latest} gender={player.gender} />
       <PlayerBioSection player={player} styles={playerStyles(player, meta?.bowlingTypes ?? {})} playerOfMatch={breakdown?.playerOfMatch ?? {}} today={new Date().toISOString().slice(0, 10)} />
       {rivals ? <RivalsSection slug={player.slug} who={shortName(player.scorecardName)} rivals={rivals} lead={lead} /> : null}
     </div>

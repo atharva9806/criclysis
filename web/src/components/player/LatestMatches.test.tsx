@@ -7,7 +7,7 @@ vi.mock("@/db", () => ({ db: {} }));
 
 const bat = (runs: number | null, balls: number | null, out: boolean | null = true) => ({ runs, balls, out });
 const bowl = (wickets: number | null, runs: number | null, balls: number | null) => ({ wickets, runs, balls });
-const match = (more: Partial<PlayerMatchRow>): PlayerMatchRow => ({ matchId: "1", format: "odi", playedOn: "2025-03-09", opponent: "Australia", venue: null, result: null, batting: [], bowling: [], ...more });
+const match = (more: Partial<PlayerMatchRow>): PlayerMatchRow => ({ matchId: "1", format: "odi", playedOn: "2025-03-09", side: "India", opponent: "Australia", venue: null, result: null, batting: [], bowling: [], ...more });
 
 describe("battingLine", () => {
   it("gives both innings of a Test, each with its own not out", () => {
@@ -41,7 +41,7 @@ describe("bowlingLine", () => {
 
 describe("LatestMatches", () => {
   const cards = (...rows: PlayerMatchRow[]) =>
-    [...renderToStaticMarkup(<LatestMatches rows={rows} gender="male" side="India" />).matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, li]) => ({ href: /href="([^"]*)"/.exec(li)![1], text: li.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") }));
+    [...renderToStaticMarkup(<LatestMatches rows={rows} gender="male" />).matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, li]) => ({ href: /href="([^"]*)"/.exec(li)![1], text: li.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") }));
 
   it("opens each match, and leaves out what the player did not do", () => {
     const [first, second] = cards(match({ matchId: "11", batting: [bat(46, 50)] }), match({ matchId: "22", format: "t20i", bowling: [bowl(2, 34, 23)] }));
@@ -50,6 +50,12 @@ describe("LatestMatches", () => {
     expect(first.text).not.toContain("bowling");
     expect(second.text).toContain("2/34 bowling in 3.5 overs");
     expect(second.text).not.toContain("runs");
+  });
+
+  it("names the side the player turned out for in that match", () => {
+    const [xi, unknown] = cards(match({ side: "ICC World XI", opponent: "West Indies" }), match({ matchId: "2", side: null }));
+    expect(xi.text).toContain("ICC World XI v West Indies");
+    expect(unknown.text).toContain(" v Australia");
   });
 
   it("says ball and over for one", () => {
@@ -78,6 +84,6 @@ describe("LatestMatches", () => {
   });
 
   it("is nothing without a match", () => {
-    expect(renderToStaticMarkup(<LatestMatches rows={[]} gender="male" side="India" />)).toBe("");
+    expect(renderToStaticMarkup(<LatestMatches rows={[]} gender="male" />)).toBe("");
   });
 });

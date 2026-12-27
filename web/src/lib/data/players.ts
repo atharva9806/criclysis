@@ -23,7 +23,7 @@ import type {
 import { FORMAT_KEYS, formatKey as toFormatKey, type Fmt, type FormatKey, type Gender, type PlayerPhoto } from "@/lib/contract/pipeline";
 import { batRates, bowlRates, toSplitRow } from "@/lib/metrics";
 import { photoUrl } from "@/lib/photo";
-import { isCompositeSide, orderTeams, type SideCount } from "@/lib/teams/order";
+import { orderTeams, type SideCount } from "@/lib/teams/order";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
 import { fmtOfKey, formatKeysFor, toTraitRow } from "./rows";
@@ -121,7 +121,7 @@ export function toCareerRow(c: CareerDbRow): CareerRow {
  * opponent, so the player's side is the other one in that match. Only players
  * with several sides cost a query.
  */
-async function withMainTeamFirst<T extends { id: number; teams: string[]; teamIds?: string[] }>(rows: T[], fks: readonly FormatKey[]): Promise<T[]> {
+export async function withMainTeamFirst<T extends { id: number; teams: string[]; teamIds?: string[] }>(rows: T[], fks: readonly FormatKey[]): Promise<T[]> {
   const several = rows.filter((r) => r.teams.length > 1).map((r) => r.id);
   if (!several.length) return rows;
   const side = sql<string | null>`CASE ${innings.opponent} WHEN ${matches.team1} THEN ${matches.team2} WHEN ${matches.team2} THEN ${matches.team1} END`;
@@ -321,7 +321,7 @@ async function loadPlayerSummary(slug: string, fmt?: Fmt): Promise<PlayerSummary
 /** The latest matches the player batted or bowled in, whatever the format, newest first. */
 async function loadLatestMatches(slug: string, limit = 6): Promise<PlayerMatchRow[]> {
   const rows = await db
-    .select({ i: innings, venue: matches.venue, result: matches.resultText })
+    .select({ i: innings, team1: matches.team1, team2: matches.team2, venue: matches.venue, result: matches.resultText })
     .from(innings)
     .innerJoin(players, eq(players.id, innings.playerId))
     .leftJoin(matches, eq(matches.id, innings.matchId))
@@ -330,8 +330,10 @@ async function loadLatestMatches(slug: string, limit = 6): Promise<PlayerMatchRo
     // A match is at most two innings with the bat and two with the ball.
     .limit(4 * limit);
   const out = new Map<string, PlayerMatchRow>();
-  for (const { i, venue, result } of rows) {
-    const m = out.get(i.matchId) ?? { matchId: i.matchId, format: fmtOfKey(i.formatKey), playedOn: i.playedOn, opponent: i.opponent, venue, result: result || null, batting: [], bowling: [] };
+  for (const { i, team1, team2, venue, result } of rows) {
+    // An innings names the opponent, so the player's side that day is the other one.
+    const side = i.opponent === team1 ? team2 : i.opponent === team2 ? team1 : null;
+    const m = out.get(i.matchId) ?? { matchId: i.matchId, format: fmtOfKey(i.formatKey), playedOn: i.playedOn, side, opponent: i.opponent, venue, result: result || null, batting: [], bowling: [] };
     if (i.discipline === "batting") m.batting.push({ runs: i.runs, balls: i.ballsFaced, out: i.out });
     else m.bowling.push({ wickets: i.wickets, runs: i.runsConceded, balls: i.ballsBowled });
     out.set(i.matchId, m);
@@ -382,20 +384,22 @@ export function searchSteps(q: string): SQL[] {
 }
 
 /** Players for a search box, the ones with the most cricket first. `loose` when only a near name was found. */
-async function loadPlayerSearch(q: string, limit = 8): Promise<{ hits: PlayerHit[]; loose: boolean }> {
+async function loadPlayerSearch(typed: string, limit = 8): Promise<{ hits: PlayerHit[]; loose: boolean }> {
+  const q = typed.replace(/\p{Cc}+/gu, " "); // Postgres refuses a null byte
   for (const [step, where] of searchSteps(q).entries()) {
     const res = await db.execute<Record<string, unknown>>(sql`
-      SELECT p.slug, p.name, p.gender, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio
+      SELECT p.id, p.slug, p.name, p.gender, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio
       FROM players p WHERE ${where}
       ORDER BY (lower(p.name) = lower(${q.trim()})) DESC, p.sample_balls DESC, p.id ASC LIMIT ${Math.min(Math.max(limit, 1), 20)}`);
     if (!res.rows.length) continue;
+    const found = await withMainTeamFirst(res.rows.map((r) => ({ ...r, id: r.id as number, teams: (r.teams as string[] | null) ?? [] })), FORMAT_KEYS);
     return {
       loose: step > 0,
-      hits: res.rows.map((r) => ({
+      hits: found.map((r: Record<string, unknown> & { teams: string[] }) => ({
         slug: r.slug as string,
         name: r.name as string,
         gender: r.gender as Gender,
-        team: ((r.teams as string[]) ?? []).find((t) => !isCompositeSide(t)) ?? (r.country as string | null) ?? null,
+        team: r.teams[0] ?? (r.country as string | null) ?? null,
         role: (r.role as string | null) ?? null,
         photo: photoOf(r),
       })),

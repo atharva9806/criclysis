@@ -204,6 +204,9 @@ describe.skipIf(!DB_URL)("importer, check-fingerprint and data layer against Pos
     expect(await stored()).toEqual([{ name: "Virat Kohli", scorecard_name: "V Kohli", bio: BIO, faced: DUELS.faced, bowled_to: {} }]);
     expect(await q(`SELECT id, bio->>'testSince' AS since FROM teams WHERE bio IS NOT NULL`)).toEqual([{ id: "india-m", since: "1932" }]);
 
+    // The batter's row gives every innings. Without one, the bowler's still gives the totals.
+    const meet = () => data.getFaceToFace("v-kohli-ba607b88", "a-zampa-14f96089");
+    expect(await meet()).toMatchObject({ ready: true, aBatting: { formats: [{ format: "odi", tally: { innings: 1, runs: 12, outs: 1 } }], meetings: [{ matchId: "1384439", out: "bowled" }] }, bBatting: null });
     // One more run against Zampa: only that row is written.
     kohli.formats.odi.duels = { ...DUELS, faced: { "14f96089": [["1384439", 1, 13, 10, 4, 1, 0, "bowled"]] } };
     writeJson(path, kohli);
@@ -215,6 +218,23 @@ describe.skipIf(!DB_URL)("importer, check-fingerprint and data layer against Pos
     // A build from before the match-ups keeps the stored ones; a player no longer in it loses theirs.
     expect(importBuild(a).code).toBe(0);
     expect(await stored()).toMatchObject([{ name: "V Kohli", scorecard_name: "V Kohli", bio: null }]);
+  });
+
+  it("takes a face to face from the bowler's totals when the batter has none of their own", async () => {
+    const d = join(tmp, "duels");
+    const kohliPath = join(d, "players", "v-kohli-ba607b88.json");
+    const zampaPath = join(d, "players", "a-zampa-14f96089.json");
+    const [kohli, zampa] = [readJson(kohliPath), readJson(zampaPath)];
+    delete kohli.formats.odi.duels;
+    zampa.formats.odi.duels = { faced: {}, bowledTo: { ba607b88: [2, 40, 30, 10, 4, 1, 1] } };
+    writeJson(kohliPath, kohli);
+    writeJson(zampaPath, zampa);
+    expect(importBuild(d).code).toBe(0);
+    await client.query("DELETE FROM duels d USING players p WHERE p.id = d.player_id AND p.slug = 'v-kohli-ba607b88'");
+    expect(await data.getFaceToFace("v-kohli-ba607b88", "a-zampa-14f96089")).toMatchObject({
+      ready: true, aBatting: { formats: [{ format: "odi", tally: { innings: 2, runs: 40, balls: 30, dots: 10, fours: 4, sixes: 1, outs: 1 } }], meetings: [] }, bBatting: null,
+    });
+    expect(importBuild(join(tmp, "a")).code).toBe(0); // restore
   });
 
   it("refuses builds that would empty teams, team summaries, venues, models or replays", async () => {

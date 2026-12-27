@@ -727,9 +727,9 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 - **Migrations.**
   - `drizzle-kit generate` writes `web/drizzle/*.sql`, which is committed.
   - `drizzle-kit migrate` runs in `refresh.yml` and in a `migrate` job on pushes to `main` that touch `web/drizzle/**`.
-  - Changes follow expand then contract: add columns first, deploy readers, drop columns later.
+  - Changes follow expand then contract: add columns first, deploy readers, drop columns later. Each step is its own pull request, because a deployment does not wait for the migrate job.
 - **Caching (Next 16 without Cache Components; checked against the bundled docs).**
-  - Data functions are wrapped in `unstable_cache(fn, key, { tags: ["dataset"], revalidate: 86400 })`.
+  - Data functions are wrapped in `unstable_cache(fn, key, { tags: ["dataset"], revalidate: 86400 })`. Every key ends with `SHAPE` (`lib/data/cache.ts`), which is raised when a cached result changes shape: the cache outlives a deployment.
   - Pages without search params set `export const revalidate = 86400`.
   - `POST /api/revalidate` calls `revalidateTag("dataset", "max")` (Next 16's two-argument form) and `revalidatePath("/", "layout")`.
 

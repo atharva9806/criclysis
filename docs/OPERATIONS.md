@@ -179,17 +179,19 @@ TypeScript check.
 **Schema changes.** A separate job in the same workflow runs
 `npm run db:migrate` whenever a push to `main` changes `web/drizzle/`. It
 shares the refresh's queue, so a migration never runs during an import.
+**Merge a migration on its own, before the code that needs it.** Vercel puts a
+merge live within minutes, and does not wait for the migrate job. The old site
+ignores a new table or column, but the new site fails without it.
 
 **The first refresh after merging the face to face.** This release adds a
 table and new columns, and reads more from Wikipedia. Expect the following,
 once:
 
-1. **The migration runs by itself.** The merge changes `web/drizzle/`, so the
-   migrate job starts. The new site needs it: until the new columns exist,
-   pages that read players or teams fail. If a refresh is running at that
-   moment, the job waits for it to end, while Vercel may already have the new
-   site live. So merge when no refresh is running, and check that the run
-   **Migrate the database** is green.
+1. **The migration goes first.** Migration 0003 has its own pull request.
+   Merge that one, and wait until the run **Migrate the database** is green (if
+   a refresh is running, the job waits for it to end). Then merge the rest.
+   Until the new columns exist, pages of the new site that read players or
+   teams fail.
 2. **Start the refresh by hand, with force.** Until an import has run, the
    face to face says that the meetings arrive with the next data refresh, and
    there is no biodata. A scheduled run skips the build if Cricsheet's files

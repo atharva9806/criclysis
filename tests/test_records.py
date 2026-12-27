@@ -365,6 +365,26 @@ class WholeStep(unittest.TestCase):
                 self.assertLogs("pipeline.records", "ERROR"):
             self.assertEqual(records.records_for_build({}, {}), records.NOTHING)
 
+    def test_a_failed_awards_query_is_tried_again_at_the_next_build(self):
+        given = {"Q1": [{"name": "Player of the Year", "years": [2018]}]}
+        real = records._sparql
+        down = [True]
+
+        def ask(query):
+            if query != records.AWARDS_QUERY:
+                return real(query)
+            self.asked.append("awards")
+            if down[0]:
+                raise net.FetchError("timed out")
+            return {}
+        with mock.patch.object(records, "_sparql", ask), mock.patch.object(records, "parse_awards", lambda _p: given):
+            self.run_step(self.ANSWERS)
+            down[0] = False
+            self.run_step(self.ANSWERS, now=NOW + timedelta(hours=6))
+            self.run_step(self.ANSWERS, now=NOW + timedelta(hours=12))
+        self.assertEqual(self.asked.count("awards"), 2)
+        self.assertEqual(records.load_cache(self.cache)["wikidata"]["awards"], given)
+
     def test_wrong_property_or_shared_article_is_refused(self):
         with self.assertRaises(records.RecordSourceError):
             records.parse_articles(sparql([], formatter="https://example.org/$1"))

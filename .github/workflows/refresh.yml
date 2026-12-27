@@ -353,8 +353,8 @@ jobs:
           if-no-files-found: ignore
 
   # §3.5: apply new migrations when they reach main, so the schema is ready
-  # before the next refresh. Migrations are expand-then-contract, so running
-  # them while the new web build deploys is safe.
+  # before the next refresh. A deployment does not wait for this job, so a
+  # migration is merged on its own, before the code that needs it.
   migrate:
     name: Migrate the database
     if: github.event_name == 'push'

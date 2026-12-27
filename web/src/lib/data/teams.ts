@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { matches, players, teamSummaries, teams } from "@/db/schema";
+import { innings, matches, players, teamSummaries, teams } from "@/db/schema";
 import type { H2HRow, MatchRow, TeamAbout, TeamListRow, TeamPage } from "@/lib/contract/db";
 import { formatKey as toFormatKey, type Fmt, type FormatKey, type Gender, type Record5 } from "@/lib/contract/pipeline";
 import { groupFinals } from "@/lib/teams/finals";
@@ -80,7 +80,7 @@ async function loadTeam(teamId: string, fmt?: Fmt): Promise<TeamPage | null> {
 
 /** Who the team is and what it has won, over every format. */
 async function loadTeamAbout(teamId: string): Promise<TeamAbout | null> {
-  const [team] = await db.select({ bio: teams.bio }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  const [team] = await db.select({ name: teams.name, bio: teams.bio }).from(teams).where(eq(teams.id, teamId)).limit(1);
   if (!team) return null;
   const [finals, awards] = await Promise.all([
     db.select().from(matches).where(and(involving(teamId), eq(matches.eventStage, "Final"))).orderBy(desc(matches.endDate), asc(matches.id)),
@@ -88,7 +88,9 @@ async function loadTeamAbout(teamId: string): Promise<TeamAbout | null> {
       SELECT a->>'id' AS id, count(*)::int AS n
       FROM ${matches} m, jsonb_array_elements(m.player_of_match) a
       JOIN ${players} p ON p.source_id = a->>'id' AND ${teamId} = ANY(p.team_ids)
-      WHERE m.team1_id = ${teamId} OR m.team2_id = ${teamId}
+      WHERE (m.team1_id = ${teamId} OR m.team2_id = ${teamId})
+        -- Eoin Morgan's awards for England against Ireland are not Ireland's.
+        AND NOT EXISTS (SELECT 1 FROM ${innings} i WHERE i.player_id = p.id AND i.match_id = m.id AND i.opponent = ${team.name})
       GROUP BY 1 ORDER BY n DESC, 1 LIMIT 5`),
   ]);
   const ids = awards.rows.map((a) => a.id);

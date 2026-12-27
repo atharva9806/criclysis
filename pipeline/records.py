@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import net
-from .bio import player_bio, team_article, team_bio, team_name
+from .bio import agreed_status, player_bio, team_article, team_bio, team_name
 from .config import CACHE_DIR
 from .names import known_name
 from .photos import (CRICINFO_PROPERTY, FORMATTER_HOST, MAX_URL_LENGTH, USER_AGENT,
@@ -760,18 +760,20 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
     else:
         try:
             old = wikidata or {}
-            wikidata = {"fetched": now.isoformat(timespec="seconds"), "awards": old.get("awards", {}),
-                        **fetch_titles()}
+            wikidata = {**{k: old[k] for k in ("awards", "awardsFetched") if k in old},
+                        "fetched": now.isoformat(timespec="seconds"), **fetch_titles()}
             stats["wikidata"] = f"queried, {len(wikidata['titles'])} players"
         except (net.Blocked, net.FetchError, RecordSourceError, OSError) as exc:
             stats["wikidata"] = (f"unavailable, using the list from {wikidata['fetched'][:10]}"
                                  if wikidata else "unavailable, and nothing cached")
             log.warning("records: Wikidata query failed (%s); %s", _brief(exc), stats["wikidata"])
-        else:
-            try:
-                wikidata["awards"] = parse_awards(_sparql(AWARDS_QUERY))
-            except (net.Blocked, net.FetchError, RecordSourceError, OSError) as exc:
-                log.warning("records: the awards query failed (%s); using the last list", _brief(exc))
+    # Timed apart from the titles, so that a failed query is tried again at the next build.
+    if _age(wikidata, now) <= MAX_AGE < _age({"fetched": wikidata.get("awardsFetched")}, now):
+        try:
+            wikidata["awards"] = parse_awards(_sparql(AWARDS_QUERY))
+            wikidata["awardsFetched"] = now.isoformat(timespec="seconds")
+        except (net.Blocked, net.FetchError, RecordSourceError, OSError) as exc:
+            log.warning("records: the awards query failed (%s); using the last list", _brief(exc))
     matched, skipped = match_people(ids, (wikidata or {}).get("titles", {}))
     titles = {pid: title for pid, (_qid, title) in matched.items() if title}
     # One article for two players (a pair of brothers, say) is nobody's record.
@@ -852,7 +854,7 @@ def resolve_records(last_played: dict[str, str], register: dict[str, str], *,
         if bio := biodata(title):
             given = awards.get(matched[pid][0])
             bios[pid] = {**bio, "awards": given} if given else bio
-    team_bios = {tid: bio for tid, (article, _n, _g) in sides.items() if (bio := biodata(article))}
+    team_bios = agreed_status({tid: bio for tid, (article, _n, _g) in sides.items() if (bio := biodata(article))})
     stats["withInfobox"] = len(out)
     log.info("records: %d players, %d matched to a Wikipedia article, %d with international "
              "figures in the infobox%s", stats["players"], stats["matched"], len(out),

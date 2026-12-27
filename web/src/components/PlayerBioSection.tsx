@@ -50,7 +50,7 @@ export function PlayerBioSection({
   const clubs = bio?.clubs ?? [];
   if (!person.length && !career.length && !pom) return null;
   return (
-    <Section id="biodata" title="Biodata" sub={bio ? undefined : `We found no Wikipedia article to read ${player.name}'s biodata from, so only what our own data has is shown.`}>
+    <Section id="biodata" title="Biodata" sub={bio ? undefined : `Only what our own data has: there is nothing from Wikipedia on ${player.name} here yet.`}>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {person.length ? (
           <Panel title="The player">

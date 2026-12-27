@@ -1,11 +1,10 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { careerStats, matches, players } from "@/db/schema";
-import type { BowledTo, Fmt, FormatKey, Gender, Meeting, PersonId, PlayerPhoto } from "@/lib/contract/pipeline";
+import { FORMAT_KEYS, type BowledTo, type Fmt, type FormatKey, type Gender, type Meeting, type PersonId, type PlayerPhoto } from "@/lib/contract/pipeline";
 import { add, tallyOf, EMPTY, type Duel, type DuelMeeting, type Tally, type Usual } from "@/lib/duel";
 import { cached } from "./cache";
-import { toPlayerPhoto } from "./players";
-import { isCompositeSide } from "@/lib/teams/order";
+import { toPlayerPhoto, withMainTeamFirst } from "./players";
 import { fmtOfKey } from "./rows";
 
 const ORDER: Record<Fmt, number> = { test: 0, odi: 1, t20i: 2 };
@@ -136,13 +135,12 @@ async function loadRivals(slug: string, fmt?: Fmt): Promise<Rivals | null> {
   };
   const [bowlers, batters] = [sum(rows[0].rows), sum(rows[1].rows)];
   const ids = [...new Set([...bowlers, ...batters].map(([id]) => id))];
-  const known = ids.length ? await db.select().from(players).where(inArray(players.sourceId, ids)) : [];
+  const known = ids.length ? await withMainTeamFirst(await db.select().from(players).where(inArray(players.sourceId, ids)), FORMAT_KEYS) : [];
   const person = new Map(known.map((p) => [p.sourceId, p]));
-  const side = (teams: string[], country: string | null) => teams.find((t) => !isCompositeSide(t)) ?? country;
   const rivals = (list: [PersonId, { tally: Tally; formats: Fmt[] }][]): Rival[] =>
     list.flatMap(([id, r]) => {
       const p = person.get(id);
-      return p ? [{ slug: p.slug, name: p.name, team: side(p.teams, p.country), photo: toPlayerPhoto(p), bowlingType: p.bowlingType || null, ...r }] : [];
+      return p ? [{ slug: p.slug, name: p.name, team: p.teams[0] ?? p.country, photo: toPlayerPhoto(p), bowlingType: p.bowlingType || null, ...r }] : [];
     });
   return { bowlers: rivals(bowlers), batters: rivals(batters) };
 }

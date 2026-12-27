@@ -4,6 +4,7 @@ from __future__ import annotations
 import unittest
 
 from pipeline import bio, records
+from pipeline.bio import agreed_status
 
 PLAYER = """{{Infobox cricketer
 | name = A Batter
@@ -80,7 +81,7 @@ class PlayerBio(unittest.TestCase):
         for line, want in [("height = 165 cm", 165), ("height_m = 1.76", 176), ("height_cm = 175", 175),
                            ("height = {{height|m=1.83}}", 183), ("height = {{convert|1.8|m|ftin}}", 180),
                            ("height = {{height|ft=6|in=2}}", 188), ("height_ft = 5\n| height_in = 7", 170),
-                           ("height = 6 ft", 183), ("height = tall", None), ("height = 17 cm", None)]:
+                           ("height = 6 ft", 183), ("height = 5.6 ft", None), ("height_ft = 5.6", None), ("height = tall", None), ("height = 17 cm", None)]:
             box = records.infobox("{{Infobox cricketer\n| " + line + "\n}}")
             self.assertEqual(records.player_bio(box, records.plain, records._date).get("heightCm"), want, line)
 
@@ -120,6 +121,16 @@ class TeamBio(unittest.TestCase):
         side = self.read(icc_status="Affiliate", icc_member_year="2000", icc_status2="Associate Member with ODI status",
                          icc_member_year2="2014")
         self.assertEqual((side["iccStatus"], side["iccSince"]), ("Associate member with ODI status", 2014))
+
+    def test_an_outdated_status_is_left_out(self):
+        def shown(**given):
+            sides = {tid.replace("_", "-"): {"coach": "C", "iccStatus": f"{kind} member", "iccSince": 1990} for tid, kind in given.items()}
+            return {tid: bio.get("iccStatus") for tid, bio in agreed_status(sides).items()}
+        self.assertEqual(shown(a_m="Full", a_w="Full"), {"a-m": "Full member", "a-w": "Full member"})
+        self.assertEqual(shown(a_m="Full", a_w="Associate"), {"a-m": "Full member", "a-w": None})
+        self.assertEqual(shown(a_m="Affiliate", a_w="Associate"), {"a-m": None, "a-w": "Associate member"})
+        self.assertEqual(shown(a_w="Associate", b_m="Full"), {"a-w": "Associate member", "b-m": "Full member"})
+        self.assertNotIn("iccSince", agreed_status({"a-m": {"iccStatus": "Affiliate member", "iccSince": 2001}})["a-m"])
 
     def test_captains_named_in_one_field(self):
         def captains(text):

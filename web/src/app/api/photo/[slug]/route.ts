@@ -19,6 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     try {
       const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(8000), cache: "no-store" });
       if (res.status === 429) break; // asked to slow down: do not ask again for another size
+      if (res.url && !isCommons(res.url)) continue; // redirected away from Wikimedia
       const type = res.headers.get("content-type") ?? "";
       if (!res.ok || !/^image\/(jpeg|png|webp|gif)/.test(type)) continue;
       const body = await res.arrayBuffer();

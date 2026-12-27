@@ -321,6 +321,8 @@ export type PlayerMatchRow = {
   matchId: string;
   format: Fmt;
   playedOn: string;
+  /** Who the player played for in this match, which can be a second country or an invited XI. */
+  side: string | null;
   opponent: string;
   venue: string | null;
   result: string | null;

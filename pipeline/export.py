@@ -132,7 +132,7 @@ def build_player_record(record, analysis: dict, agg, person) -> dict:
     bat = record.bat_overall
     bowl = record.bowl_overall
     innings = sorted(record.bat_innings, key=lambda i: (i.date, i.match_id, i.innings_no))
-    bowl_innings = sorted(record.bowl_innings, key=lambda i: (i.date, i.match_id))
+    bowl_innings = sorted(record.bowl_innings, key=lambda i: (i.date, i.match_id, i.innings_no))
 
     payload: dict = {
         "format": fmt,

@@ -29,7 +29,7 @@ const overs = (m: PlayerMatchRow) => {
 export function LatestMatches({ rows, gender }: { rows: PlayerMatchRow[]; gender: Gender }) {
   if (!rows.length) return null;
   return (
-    <Section id="latest" title="Latest matches" sub="In every format, newest first. Tap a match to see its scorecard.">
+    <Section id="latest" title="Latest matches" sub="Newest first, in every format with a record here. Tap a match to see its scorecard.">
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((m) => {
           const bat = battingLine(m);

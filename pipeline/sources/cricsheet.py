@@ -139,14 +139,16 @@ class Delivery:
     target: int | None        # limited overs only: Cricsheet has no Test targets
     score_before: int
     wickets_before: int
+    all_run: bool = False     # four or six off the bat without a boundary:
+                              # run, or with overthrows (runs.non_boundary)
 
     @property
     def is_boundary_four(self) -> bool:
-        return self.runs_batter == 4
+        return self.runs_batter == 4 and not self.all_run
 
     @property
     def is_boundary_six(self) -> bool:
-        return self.runs_batter == 6
+        return self.runs_batter == 6 and not self.all_run
 
     @property
     def is_dot(self) -> bool:
@@ -384,6 +386,7 @@ def parse_match(raw: dict, match_id: str, fmt: str, venue_key: str | None = None
                     target=target,
                     score_before=score,
                     wickets_before=wickets,
+                    all_run=bool(runs.get("non_boundary")),
                 ))
                 score += int(runs.get("total", 0))
                 wickets += sum(1 for w in wickets_here if w.is_dismissal)

@@ -152,8 +152,8 @@ class Aggregator:
                 m.balls += 1
                 m.runs += d.runs_batter
                 m.dots += d.is_dot
-                m.fours += d.runs_batter == 4
-                m.sixes += d.runs_batter == 6
+                m.fours += d.is_boundary_four
+                m.sixes += d.is_boundary_six
             wicket = d.credited_wicket
             if wicket is not None and wicket.player_out_id:
                 between(d, wicket.player_out_id).out = wicket.kind   # even off a wide (stumped)
@@ -231,9 +231,9 @@ class Aggregator:
         inn.runs += d.runs_batter
         if d.is_batter_ball:
             inn.balls += 1
-        if d.runs_batter == 4:
+        if d.is_boundary_four:
             inn.fours += 1
-        elif d.runs_batter == 6:
+        elif d.is_boundary_six:
             inn.sixes += 1
 
         # --- every wicket on the ball ------------------------------------
@@ -270,7 +270,8 @@ class Aggregator:
             if binn is None:
                 binn = BowlingInnings(
                     match_id=d.match_id, date=d.date, opposition=d.batting_team,
-                    venue=d.venue, country=d.country, team=d.bowling_team)
+                    venue=d.venue, country=d.country, team=d.bowling_team,
+                    innings_no=d.innings)
                 bowl_innings[bowl_key] = binn
             conceded = d.runs_batter + d.wides + d.noballs
             binn.runs += conceded

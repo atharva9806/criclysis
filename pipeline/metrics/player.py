@@ -82,12 +82,14 @@ class BowlingInnings:
     wickets: int = 0
     maidens: int = 0
     team: str = ""
+    innings_no: int = 1       # of the match: 1 to 4 in a Test
 
     def to_dict(self) -> dict:
         return {
             "m": self.match_id, "d": self.date, "vs": self.opposition,
             "g": self.venue, "c": self.country, "b": self.balls,
             "r": self.runs, "w": self.wickets, "md": self.maidens,
+            "inn": self.innings_no,
         }
 
 
@@ -200,7 +202,7 @@ class PlayerFormat:
         faced = d.is_batter_ball
         dot = d.is_dot
         runs = d.runs_batter
-        args = (runs, faced, out, dot)
+        args = (runs, faced, out, dot, d.all_run)
 
         self.bat_overall.add(*args)
         self.bat_per_ball.add(*args)
@@ -215,7 +217,7 @@ class PlayerFormat:
         # bat_by_entry is filled by add_entry_phase(), which needs the ball
         # index within the batter's own innings rather than the team's.
         if d.bowler_id:
-            self.vs_bowler[d.bowler_id].add(runs, faced, out_to_bowler, dot)
+            self.vs_bowler[d.bowler_id].add(runs, faced, out_to_bowler, dot, d.all_run)
 
     def match_splits(self, d, *, home: str, position: int, year: str) -> list[BatSplit]:
         """The splits that describe the match or the innings, not the ball."""
@@ -273,8 +275,7 @@ class PlayerFormat:
         conceded = d.runs_batter + d.wides + d.noballs
         legal = d.is_legal
         dot = legal and d.runs_total == 0
-        four = d.runs_batter == 4
-        six = d.runs_batter == 6
+        four, six = d.is_boundary_four, d.is_boundary_six
         args = (conceded, legal, wicket, dot, four, six, d.wides, d.noballs)
 
         self.bowl_overall.add(*args)

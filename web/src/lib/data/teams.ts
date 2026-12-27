@@ -78,12 +78,15 @@ async function loadTeam(teamId: string, fmt?: Fmt): Promise<TeamPage | null> {
   };
 }
 
+/** "Final", but also "Trophy Final" and "Super League Final", which decided two events. */
+const isFinal = sql`${matches.eventStage} ILIKE '%final' AND ${matches.eventStage} !~* '(semi|quarter|preliminary|qualifying|elimination)'`;
+
 /** Who the team is and what it has won, over every format. */
 async function loadTeamAbout(teamId: string): Promise<TeamAbout | null> {
   const [team] = await db.select({ name: teams.name, bio: teams.bio }).from(teams).where(eq(teams.id, teamId)).limit(1);
   if (!team) return null;
   const [finals, awards] = await Promise.all([
-    db.select().from(matches).where(and(involving(teamId), eq(matches.eventStage, "Final"))).orderBy(desc(matches.endDate), asc(matches.id)),
+    db.select().from(matches).where(and(involving(teamId), isFinal)).orderBy(desc(matches.endDate), asc(matches.id)),
     db.execute<{ id: string; n: number }>(sql`
       SELECT a->>'id' AS id, count(*)::int AS n
       FROM ${matches} m, jsonb_array_elements(m.player_of_match) a

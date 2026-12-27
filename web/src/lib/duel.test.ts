@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { best, expectedOuts, howOut, tallyOf, total, verdict, type Duel, type DuelMeeting } from "./duel";
+import { best, byChance, expectedOuts, howOut, tallyOf, total, verdict, type Duel, type DuelMeeting } from "./duel";
 
 const meeting = (runs: number, balls: number, out = "", more: Partial<DuelMeeting> = {}): DuelMeeting => ({
   matchId: "1", format: "odi", inningsNo: 1, date: "2020-01-01", venue: null, event: null, runs, balls, dots: 0, fours: 0, sixes: 0, out, ...more,
@@ -26,11 +26,24 @@ describe("verdict", () => {
     expect(expectedOuts(duel([meeting(120, 100)], strong, mean))).toBeCloseTo(3, 1);
   });
 
-  it("puts the batter on top for few dismissals, the bowler for many, and neither in between", () => {
-    const outs = (n: number) => Array.from({ length: 6 }, (_, i) => meeting(30, 30, i < n ? "caught" : ""));
-    expect(verdict(duel(outs(1))).kind).toBe("batter");
-    expect(verdict(duel(outs(6))).kind).toBe("even");
-    expect(verdict(duel(outs(6).map((m) => ({ ...m, runs: 15 })))).kind).toBe("bowler");
+  /** `innings` of 30 runs (one expected dismissal each), out in the first `n`. */
+  const outs = (n: number, innings = 6) => Array.from({ length: innings }, (_, i) => meeting(30, 30, i < n ? "caught" : ""));
+
+  it("puts a side on top only when luck alone would seldom open such a gap", () => {
+    expect(verdict(duel(outs(1)))).toMatchObject({ kind: "batter", clear: true }); // 1 for 6 expected
+    expect(verdict(duel(outs(4)))).toMatchObject({ kind: "batter", clear: false }); // 4 for 6
+    expect(verdict(duel(outs(6)))).toMatchObject({ kind: "even", clear: false });
+    expect(verdict(duel(outs(6).map((m) => ({ ...m, runs: 15 }))))).toMatchObject({ kind: "bowler", clear: true }); // 6 for 3
+    expect(verdict(duel(outs(4, 4).map((m) => ({ ...m, runs: 22 }))))).toMatchObject({ kind: "bowler", clear: false }); // 4 for 2.9
+    // The same share of dismissals over many more meetings is no longer luck.
+    expect(verdict(duel(outs(28, 40)))).toMatchObject({ kind: "batter", clear: true });
+  });
+
+  it("knows the odds of a Poisson count", () => {
+    expect(byChance(2, 0)).toBeCloseTo(Math.exp(-2), 10);
+    expect(byChance(2, 4)).toBeCloseTo(1 - Math.exp(-2) * (1 + 2 + 2 + 4 / 3), 10);
+    expect(byChance(60, 45)).toBeGreaterThan(0.01);
+    expect(byChance(60, 45)).toBeLessThan(0.05);
   });
 
   it("does not judge a pair on a few balls", () => {

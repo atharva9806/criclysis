@@ -110,7 +110,17 @@ function Situations({ a, b, names, d, fmt, ctx }: { a: Compared; b: Compared; na
   const batting = d === "batting";
   const side = (s: SplitSide) => ({ value: s.average, text: num(s.average, 1), note: `${batting ? "SR" : "econ"} ${num(s.rate, batting ? 0 : 1)}` });
   const pairs = (dimension: string): PairRow[] =>
-    splitPairs(a.breakdown, b.breakdown, d, dimension, formats).map((p) => ({ key: `${dimension}-${p.key}`, label: splitLabel(dimension, p.key, null, ctx), a: side(p.a), b: side(p.b) }));
+    splitPairs(a.breakdown, b.breakdown, d, dimension, formats).map((p) => ({
+      key: `${dimension}-${p.key}`,
+      label: (
+        <>
+          {splitLabel(dimension, p.key, null, ctx)}
+          {fmt || p.formats.length === formats.length ? null : <span className="font-normal text-muted"> in {formatNames(p.formats)}</span>}
+        </>
+      ),
+      a: side(p.a),
+      b: side(p.b),
+    }));
   const opponents = pairs("opposition");
   const cards: { title: string; rows: PairRow[] }[] = batting
     ? [
@@ -131,8 +141,8 @@ function Situations({ a, b, names, d, fmt, ctx }: { a: Compared; b: Compared; na
     <div>
       <h3 className="mb-1 font-display text-xl font-bold uppercase tracking-[0.02em]">In different situations</h3>
       <p className="mb-4 max-w-3xl text-sm text-muted">
-        The bars show the {batting ? "batting average, with the strike rate beside it" : "bowling average (lower is better), with the economy rate beside it"}. {fmt ? "" : formats.length > 1 ? `${formatNames(formats)} are added up, the formats both have a record in. ` : `Only ${formatNames(formats)}, the one format both have a record in. `}
-        From ball-by-ball data; a situation counts from {batting ? "60 balls faced" : "90 balls bowled"} in a format.
+        The bars show the {batting ? "batting average, with the strike rate beside it" : "bowling average (lower is better), with the economy rate beside it"}. {fmt ? "" : formats.length > 1 ? `${formatNames(formats)} are added up, or only the ones named beside a situation. ` : `Only ${formatNames(formats)}, the one format both have a record in. `}
+        From ball-by-ball data; a format counts when both players have at least {batting ? "60 balls faced" : "90 balls bowled"} in that situation.
       </p>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <PairBars title={first.title} rows={first.rows} names={names} sub={opponents.length > TOP_OPPONENTS && first.rows.length === TOP_OPPONENTS ? `The ${TOP_OPPONENTS} opponents both have met most.` : undefined} />
@@ -147,12 +157,13 @@ function Situations({ a, b, names, d, fmt, ctx }: { a: Compared; b: Compared; na
 }
 
 function HowOut({ a, b, names, fmt }: { a: Compared; b: Compared; names: Names; fmt?: Fmt }) {
-  const { rows, totals } = dismissalShares(a.breakdown, b.breakdown, fmt ? [fmt] : FORMATS);
+  const formats = FORMATS.filter((f) => (!fmt || f === fmt) && [a, b].every((c) => c.breakdown.dismissals.some((r) => r.kind === "how" && r.format === f)));
+  const { rows, totals } = dismissalShares(a.breakdown, b.breakdown, formats);
   if (!totals.a || !totals.b) return null;
   return (
     <PairBars
       title="How they got out"
-      sub={`Share of each player's dismissals: ${int(totals.a)} for ${names.a}, ${int(totals.b)} for ${names.b}.`}
+      sub={`Share of each player's dismissals${fmt ? "" : ` in ${formatNames(formats)}`}: ${int(totals.a)} for ${names.a}, ${int(totals.b)} for ${names.b}.`}
       names={names}
       rows={rows.slice(0, 6).map((r) => ({ key: r.key, label: dismissalLabel(r.key), a: { value: r.a.pct, text: `${Math.round(r.a.pct)}%`, note: `(${int(r.a.count)})` }, b: { value: r.b.pct, text: `${Math.round(r.b.pct)}%`, note: `(${int(r.b.count)})` } }))}
     />
@@ -165,7 +176,8 @@ export function DisciplineSection({ d, a, b, names, fmt, ctx }: { d: Discipline;
   const rows = careerMeasures(only(a), only(b), d);
   const has = { a: only(a).some((c) => hasRecord(c, d)), b: only(b).some((c) => hasRecord(c, d)) };
   if (!rows.length || (!has.a && !has.b)) return null;
-  const scope = fmt ? `${FORMAT_LABEL[fmt]}s` : "Tests, ODIs and T20Is added up";
+  const played = FORMATS.filter((f) => [a, b].some((c) => c.careers.some((r) => r.format === f && hasRecord(r, d))));
+  const scope = fmt ? `${FORMAT_LABEL[fmt]}s` : `${formatNames(played)}${played.length > 1 ? " added up" : ""}`;
   const missing = !has.a ? names.a : !has.b ? names.b : null;
   return (
     <Section id={d} title={capitalise(d)} sub={`${scope}. ${missing ? `${missing} has no ${d} record here.` : (leadLine(rows, names) ?? "")}`}>

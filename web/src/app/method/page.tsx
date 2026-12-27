@@ -13,7 +13,7 @@ import { MIN_BALLS } from "@/lib/duel";
 
 export const metadata: Metadata = {
   title: "Method and data · Criclysis",
-  description: "Where Criclysis's numbers come from: Cricsheet data and licence, names, biodata and photos, the refresh every 6 hours, how strengths, weaknesses and grounds are rated, who is on top in a face to face, and how the win-probability model is validated.",
+  description: "Where Criclysis's numbers come from: Cricsheet data and licence, names, biodata and photos, the refresh every 6 hours, how strengths, weaknesses and grounds are rated, who has had the better of a face to face, and how the win-probability model is validated.",
 };
 
 // Rendered per request (data cached under the dataset tag), so the build never needs the database.
@@ -535,10 +535,10 @@ export default async function MethodPage() {
 
       <Section
         id="face-to-face"
-        title="Face to face: who is on top"
+        title="Face to face: who has had the better of it"
         sub="Every batter's record against every bowler comes from the balls that one bowled to the other. The verdict asks one question: for the runs scored, has the bowler got the batter out more or less often than both records suggest?"
       >
-        {/* The rules are lib/duel.ts (MIN_BALLS, STEADY, CLEAR) and the counting is pipeline/aggregate.py (_add_meetings). */}
+        {/* The rules are lib/duel.ts (MIN_BALLS, STEADY, EDGE, RARE) and the counting is pipeline/aggregate.py (_add_meetings). */}
         <ol className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <Step n={1} title="Count the balls between them">
             A <Term id="ballFaced">ball faced</Term> is any ball except a wide; a no-ball counts. Runs are those off the bat, so byes, leg byes and wides are left
@@ -553,9 +553,9 @@ export default async function MethodPage() {
             <Term id="expectedDismissals">expected dismissals</Term>. This is done for each format and added up.
           </Step>
           <Step n={4} title="Compare with what happened">
-            Half a dismissal is first added to both numbers, so that a pair without one can be compared. The batter is on top when the expected number is at least
-            a quarter higher than the real one. The bowler is on top when the real one is at least a quarter higher. Anything closer is honours even. Below{" "}
-            {int(MIN_BALLS)} balls it is too early to say.
+            Fewer dismissals than expected is good for the batter, more is good for the bowler. A side is on top when chance alone would open such a gap less than 1
+            time in 10. It has a slight edge when one number is at least a quarter bigger than the other, after half a dismissal is added to both so that a pair without
+            one can be compared. Anything closer is honours even. Below {int(MIN_BALLS)} balls it is too early to say.
           </Step>
         </ol>
         <div className="mt-6">
@@ -564,6 +564,10 @@ export default async function MethodPage() {
             <ul className="list-disc space-y-2 pl-5">
               <li>
                 <strong>It does not say who is the better player.</strong> It says who has done better in this match-up than their own record suggests.
+              </li>
+              <li>
+                <strong>It is no forecast.</strong> We split the meetings of about 4,800 pairs in two. Whoever had been ahead in the first half did hardly any better in the
+                second than the players&apos; own records suggest.
               </li>
               <li>
                 <strong>It does not look at the speed of scoring.</strong> The strike rate is shown beside the verdict, but plays no part in it.

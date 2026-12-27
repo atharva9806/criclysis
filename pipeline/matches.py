@@ -36,7 +36,7 @@ def result_text(info: dict) -> str:
     if result == "tie":
         text = "Match tied"
         if out.get("eliminator"):
-            text += f" ({out['eliminator']} won the Super Over)"
+            text += f" ({out['eliminator']} won after a Super Over)"
         elif out.get("bowl_out"):
             text += f" ({out['bowl_out']} won the bowl-out)"
     elif result == "draw":

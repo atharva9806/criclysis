@@ -274,7 +274,7 @@ type Match = {
     method: string | null;                                       // outcome.method verbatim ("D/L", "Awarded")
     eliminator: string | null;                                   // outcome.eliminator ?? outcome.bowl_out
     text: string;   // "X won by 6 wickets" | "X won by an innings and 12 runs" | "X won (awarded)" |
-                    // "Match tied (X won the Super Over)" | "Match drawn" | "No result"; " (D/L method)" appended when method is D/L
+                    // "Match tied (X won after a Super Over)" | "Match drawn" | "No result"; " (D/L method)" appended when method is D/L
   };
   playerOfMatch: { id: PersonId | null; name: string }[];
   scheduledOvers: number | null;                                  // info.overs; null for Tests
@@ -402,20 +402,22 @@ type Replay = {
   credit: string;
 };
 type ExtraKind = "wides" | "noballs" | "byes" | "legbyes" | "penalty";
-// The first nine elements are the v1 ball, unchanged. [9] and [10] are NEW, optional and trailing.
+// The first nine elements are the v1 ball, unchanged. [9] to [11] are NEW, optional and trailing.
 type Ball = [over: number, batter: number, bowler: number, nonStriker: number,   // indexes into people
              runsBat: number,                       // runs.batter
              extras: number,                        // runs.extras: every extra run on the ball
              extraType: ExtraKind | null,           // the first ExtraKind (in the order above) present in Cricsheet's extras
              wicketKind: string | null, playerOut: number | null,                  // the first wicket
              extrasByKind?: Partial<Record<ExtraKind, number>> | null,             // NEW
-             moreWickets?: [kind: string, playerOut: number | null][]];            // NEW
+             moreWickets?: [kind: string, playerOut: number | null][] | null,      // NEW
+             allRun?: 1];                                                          // NEW
 ```
 
 Ball encoding (CHANGED, backward compatible):
-- **`[9]` extras by kind.** Cricsheet's `extras` object for the delivery, kinds in `ExtraKind` order. It is written only when `[5]` and `[6]` cannot say it: two or more kinds, any `penalty`, or one kind whose value differs from `runs.extras`. Otherwise it is left out and `extraType` carries all of `extras`. It is `null` only when `[10]` follows.
-- **`[10]` further wickets.** The delivery's second and later wickets, in Cricsheet's order, as `[kind, playerOut]`. Written only when there are any.
-- Trailing elements are left out, so a ball has 9, 10 or 11 elements, and almost every ball stays 9 long. A v1 ball (always 9 long) means what it always did.
+- **`[9]` extras by kind.** Cricsheet's `extras` object for the delivery, kinds in `ExtraKind` order. It is written only when `[5]` and `[6]` cannot say it: two or more kinds, any `penalty`, or one kind whose value differs from `runs.extras`. Otherwise it is left out and `extraType` carries all of `extras`. It is `null` only when `[10]` or `[11]` follows.
+- **`[10]` further wickets.** The delivery's second and later wickets, in Cricsheet's order, as `[kind, playerOut]`. Written only when there are any; `null` when only `[11]` follows.
+- **`[11]` not a boundary.** `1` when `runsBat` is 4 or 6 and Cricsheet says `non_boundary`: the runs were run, or came with overthrows. Such a ball is no four or six in any figure.
+- Trailing elements are left out, so a ball has 9 to 12 elements, and almost every ball stays 9 long. A v1 ball (always 9 long) means what it always did.
 - Read balls with `ballExtras`/`ballWickets` (`web/src/lib/contract/pipeline.ts`, which also has the `isBall` guard) or `replay.ball_extras`/`ball_wickets` in Python, never by position past `[8]`.
 - **Legal balls.** A ball is legal unless `extraType` is `wides` or `noballs`. Those two come first in the order, so `[9]` never changes legality.
 - **Counting**, as `aggregate.py` and `matches.py` count:
@@ -470,7 +472,7 @@ Examples (indexes illustrative):
   - A wicket is one credited to the bowler, so never a run-out. A stumping off a wide counts, without a ball faced.
   - `duels` is part of a format's payload, and a player has one only in a format where they faced 60 balls, bowled 240 or took 5 wickets. The site reads a pair from the batter's side. In a format where the batter has none, it takes the totals from the bowler's `bowledTo` (without the innings); where neither has one, the meetings are not shown.
   - **Expected dismissals.** For each format, the runs scored divided by `batter average × bowler average ÷ format average`. The batter's average is against every bowler and the bowler's against every batter, both from `duels`. Each is steadied with 10 wickets at the format's average, which is batting runs over bowlers' wickets, summed over `career_stats` for the formatKey. The formats are then added up.
-  - **Who is on top.** Nobody below 60 balls. Otherwise `lead = (expected + 0.5) / (actual + 0.5)`: 1.25 or more puts the batter on top, 0.8 or less the bowler, anything between is even. The rate of scoring plays no part.
+  - **Who is on top.** Nobody below 60 balls. A side is on top when the tail of a Poisson count with the expected mean, at the actual number, is below 0.1. Otherwise it has a slight edge when `(expected + 0.5) / (actual + 0.5)` is 1.25 or more (batter) or 0.8 or less (bowler), and the rest is even. The rate of scoring plays no part. It describes the past only: in 4,774 pairs of the 27 Dec 2026 preview, whoever was ahead in the first half of the meetings did hardly any better in the second.
 - **Bowling-type rows.**
   - Only balls from bowlers whose type is known, and wickets credited to the bowler.
   - Batting (`battingVsType`): balls faced and the batter's runs. Bowling (`bowlingByType`): legal balls and the runs charged to the bowler.

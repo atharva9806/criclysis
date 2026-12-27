@@ -17,7 +17,7 @@
  *   kind with ballExtras), and is credited with one wicket for a ball with any
  *   dismissal other than run outs, retirements, obstructing the field, handled
  *   the ball and timed out;
- * - fours and sixes are deliveries with 4 or 6 bat runs.
+ * - fours and sixes are deliveries with 4 or 6 bat runs, unless they were run (ball [11]).
  * Penalty runs (v2 `penaltyRuns`) are added to the innings total: `pre` before
  * the first ball and `post` after the last one. v1 replays have none.
  */
@@ -70,6 +70,8 @@ export const isLegal = (b: Ball) => b[6] !== "wides" && b[6] !== "noballs";
 export const teamWickets = (b: Ball) => ballWickets(b).filter((w) => !NOT_WICKETS.has(w.kind)).length;
 export const isWicket = (b: Ball) => teamWickets(b) > 0;
 const isBatterBall = (b: Ball) => b[6] !== "wides";
+/** Four or six off the bat that reached the rope. */
+const isBoundary = (b: Ball) => (b[4] === 4 || b[4] === 6) && !b[11];
 /** Runs charged to the bowler: off the bat, plus wides and no-balls. */
 const conceded = (runsBat: number, e: BallExtras) => runsBat + e.wides + e.noballs;
 const bowlerCredited = (kind: string | null) => !!kind && !NON_BOWLER_DISMISSALS.has(kind);
@@ -578,8 +580,7 @@ export function scorecardAt(tl: Timeline, rawCursor = tl.deliveries.length): Inn
 
       striker.runs += runsBat;
       if (isBatterBall(d.ball)) striker.balls += 1;
-      if (runsBat === 4) striker.fours += 1;
-      else if (runsBat === 6) striker.sixes += 1;
+      if (isBoundary(d.ball)) striker[runsBat === 4 ? "fours" : "sixes"] += 1;
 
       for (const k of EXTRA_KINDS) extras[k] += d.extras[k];
 
@@ -703,7 +704,7 @@ export function ballLabel(b: Ball): { text: string; tone: BallTone; description:
     return { text: `${runs}${EXTRA_SHORT[extraType]}`, tone: "extra", description: `${parts.join(", ") || `0 ${EXTRA_NAME[extraType][1]}`}${also}` };
   }
   if (runsBat === 0) return { text: "•", tone: "dot", description: `dot ball${also}` };
-  if (runsBat === 4 || runsBat === 6) return { text: String(runsBat), tone: "boundary", description: `${runsBat === 4 ? "four" : "six"}${also}` };
+  if (isBoundary(b)) return { text: String(runsBat), tone: "boundary", description: `${runsBat === 4 ? "four" : "six"}${also}` };
   return { text: String(runsBat), tone: "run", description: `${runsBat} run${runsBat === 1 ? "" : "s"}${also}` };
 }
 

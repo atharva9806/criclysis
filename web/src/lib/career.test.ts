@@ -232,6 +232,17 @@ describe("withFullRecord", () => {
     expect(bowlingTotal([c])!.average).toBeNull();
   });
 
+  it("fills a discipline we keep too little of from an article that agrees", () => {
+    const agrees = figures({ status: "agrees", matches: batOdi.matches, runs: batOdi.runs, batAvg: 1, outs: 1, hundreds: 0, fifties: 0, highest: 1, balls: 180, wickets: 1, bowlAvg: 127, fiveWickets: 0, bestWickets: 1, bestRuns: 20 });
+    const [c] = withFullRecord([batOdi], record({ odi: agrees }), "male");
+    expect(c).toMatchObject({ runs: batOdi.runs, batAvg: batOdi.batAvg, outs: batOdi.outs, wickets: 1, bowlBalls: 180, bowlAvg: 127 });
+    expect(c.partial?.has("batSr") ?? false).toBe(false);
+    expect(bowlingTotal([c])).toMatchObject({ wickets: 1, balls: 180, average: 127 });
+    // No balls bowled is no record, and a side we already have stays ours.
+    expect(withFullRecord([batOdi], record({ odi: { ...agrees, balls: 0, wickets: 0 } }), "male")).toEqual([batOdi]);
+    expect(withFullRecord([batOdi], record({ odi: { ...agrees, status: "behind" } }), "male")).toEqual([batOdi]);
+  });
+
   it("adds a format we keep no record of", () => {
     const rows = withFullRecord([batOdi], record({ test: figures({ status: "only", matches: 2, runs: 30, batAvg: 10, outs: 3, hundreds: 0, fifties: 0, highest: 20 }) }), "male");
     expect(rows.map((c) => c.formatKey)).toEqual(["test-m", "odi-m"]);

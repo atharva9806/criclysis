@@ -34,6 +34,23 @@ describe("careerMeasures", () => {
     expect(of(rows, "runs").a.text).toBe("500");
   });
 
+  it("gives no lead to a figure that covers only some of a career", () => {
+    const some = career("odi", { fours: 200, partial: new Set(["fours"]) } as Partial<FullCareerRow>);
+    const rows = careerMeasures([some], [career("odi", { fours: 300 })], "batting");
+    expect(of(rows, "fours")).toMatchObject({ a: { text: "200†" }, b: { text: "300" }, lead: null, few: false });
+    expect(of(careerMeasures([career("odi", { fours: 200 })], [career("odi", { fours: 300 })], "batting"), "fours").lead).toBe("b");
+  });
+
+  it("gives no lead to an average from a handful of dismissals, or a rate from a few balls", () => {
+    const rows = careerMeasures([career("odi", { outs: 1, batAvg: 90, balls: 80, batSr: 150 })], [career("odi", { batAvg: 45, batSr: 80 })], "batting");
+    expect(of(rows, "average")).toMatchObject({ lead: null, few: true });
+    expect(of(rows, "strikeRate")).toMatchObject({ lead: null, few: true });
+    expect(of(rows, "runs")).toMatchObject({ few: false });
+    const wickets = careerMeasures([bowler("odi", { wickets: 1, bowlAvg: 7, bowlBalls: 30, bowlSr: 30, bowlEcon: 2 })], [bowler("odi")], "bowling");
+    expect(["average", "economy", "strikeRate"].map((k) => [of(wickets, k).lead, of(wickets, k).few])).toEqual([[null, true], [null, true], [null, true]]);
+    expect(of(wickets, "wickets").lead).toBe("b");
+  });
+
   it("ranks the highest score by runs, and keeps its asterisk", () => {
     const rows = careerMeasures([career("odi", { highest: 99, highestNotOut: true })], [career("odi", { highest: 183 })], "batting");
     expect(of(rows, "highest")).toMatchObject({ a: { text: "99*" }, b: { text: "183" }, lead: "b" });
@@ -106,6 +123,8 @@ const player = (splits: PlayerBreakdown["splits"], dismissals: [Fmt, string, num
   splits, playerOfMatch: {}, dismissals: dismissals.map(([format, subject, count]) => ({ format, subject, count, discipline: "batting", kind: "how" })),
 });
 
+const odis2 = () => player([split("odi", "home", "home", 100, 70, 2)]);
+
 describe("splitPairs", () => {
   const a = player([split("test", "home", "home", 600, 300, 5), split("odi", "home", "home", 400, 400, 5), split("odi", "home", "away", 100, 90, 0), split("t20i", "home", "home", 100, 150, 1)]);
   const b = player([split("test", "home", "home", 200, 80, 4), split("odi", "home", "home", 100, 70, 2), split("odi", "home", "neutral", 90, 80, 1)]);
@@ -114,14 +133,23 @@ describe("splitPairs", () => {
     const formats = sharedFormats(a, b, "batting");
     expect(formats).toEqual(["test", "odi"]);
     expect(splitPairs(a, b, "batting", "home", formats)).toEqual([
-      { key: "home", a: { balls: 1000, runs: 700, outs: 10, average: 70, rate: 70 }, b: { balls: 300, runs: 150, outs: 6, average: 25, rate: 50 } },
+      { key: "home", formats: ["test", "odi"], a: { balls: 1000, runs: 700, outs: 10, average: 70, rate: 70 }, b: { balls: 300, runs: 150, outs: 6, average: 25, rate: 50 } },
     ]);
   });
 
   it("counts a bowler's wickets and economy rate, not the batter's figures", () => {
     const bowls = (balls: number, runs: number, wickets: number) => player([{ ...split("odi", "hand", "left", balls, runs, 0), discipline: "bowling", wickets }, split("odi", "hand", "left", 999, 999, 9)]);
     const [pair] = splitPairs(bowls(300, 200, 8), bowls(120, 130, 0), "bowling", "hand", ["odi"]);
-    expect(pair).toEqual({ key: "left", a: { balls: 300, runs: 200, outs: 8, average: 25, rate: 4 }, b: { balls: 120, runs: 130, outs: 0, average: null, rate: 6.5 } });
+    expect(pair).toEqual({ key: "left", formats: ["odi"], a: { balls: 300, runs: 200, outs: 8, average: 25, rate: 4 }, b: { balls: 120, runs: 130, outs: 0, average: null, rate: 6.5 } });
+  });
+
+  it("never sets one player's Tests against the other's ODIs", () => {
+    const tests = player([split("test", "opposition", "Pakistan", 500, 200, 4), split("odi", "home", "home", 90, 90, 1)]);
+    const odis = player([split("odi", "opposition", "Pakistan", 300, 330, 6), split("test", "home", "home", 90, 90, 1)]);
+    expect(splitPairs(tests, odis, "batting", "opposition", ["test", "odi"])).toEqual([]);
+    // Both have the second situation in ODIs only, so A's Tests stay out of it.
+    const [pair] = splitPairs(player([split("test", "home", "home", 900, 900, 1), split("odi", "home", "home", 100, 80, 2)]), odis2(), "batting", "home", ["test", "odi"]);
+    expect(pair).toMatchObject({ formats: ["odi"], a: { runs: 80, outs: 2 }, b: { runs: 70 } });
   });
 
   it("covers one format when asked", () => {

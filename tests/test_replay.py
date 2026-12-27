@@ -221,6 +221,16 @@ class BallEncodingTests(unittest.TestCase):
         self.assertEqual(ball_extras(ball)["penalty"], 5)
         self.assertEqual(self.starc_runs(replay), 12 - 4 + 2 + 1)
 
+    def test_four_that_was_run_is_marked(self):
+        run = delivery(bat=4)
+        run["runs"]["non_boundary"] = True
+        _replay, ball, _who = self.replay(run)
+        self.assertEqual(ball[4:], [4, 0, None, None, None, None, None, 1])
+        self.assertEqual((ball_wickets(ball), ball_extras(ball)["noballs"]), ([], 0))
+        # The mark says nothing on a ball without four or six off the bat.
+        run["runs"]["batter"] = run["runs"]["total"] = 3
+        self.assertEqual(self.replay(run)[1][4:], [3, 0, None, None, None])
+
     def test_two_wickets_on_one_ball(self):
         # Caught, then the next batter timed out (as in 1384429).
         replay, ball, who = self.replay(delivery(wickets=[("caught", "RG Sharma"),
@@ -283,7 +293,9 @@ class BallEncodingTests(unittest.TestCase):
             "further wickets without a first": base + [{"noballs": 1, "byes": 4},
                                                        [["caught", 0]]],
             "an empty [10]": [*base[:7], "caught", 0, None, []],
-            "twelve elements": [*base[:7], "caught", 0, None, [["run out", 1]], 0],
+            "[11] that is not the mark": [*base[:4], 4, 0, None, None, None, None, None, 0],
+            "[11] on a ball without four or six": [*base[:4], 3, 0, None, None, None, None, None, 1],
+            "thirteen elements": [*base[:4], 4, 0, None, "caught", 0, None, [["run out", 1]], 1, 0],
         }
         for why, ball in bad.items():
             self.assertNotEqual(check(BALL, ball, "ball"), [], why)

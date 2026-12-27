@@ -62,7 +62,7 @@ export function RivalsSection({ slug, who, rivals, lead }: { slug: string; who: 
   const lists = second && second.rows[0].tally.balls >= MIN_BALLS ? [first, second] : [first];
   const shown = lists.map((l) => ({ ...l, rows: l.rows.slice(0, lists.length > 1 ? SHOWN : 2 * SHOWN) }));
   return (
-    <Section id="rivals" title="Face to face" sub="The opponents met most, in every format, by balls. Tap one to see every meeting and who came out on top.">
+    <Section id="rivals" title="Face to face" sub="The opponents met most, in every format, by balls. Tap one to see every meeting and who has had the better of it.">
       <div className={`grid grid-cols-1 gap-8 lg:gap-6 ${lists.length > 1 ? "lg:grid-cols-2" : ""}`}>
         {shown.map((l) => (
           <div key={l.side}>

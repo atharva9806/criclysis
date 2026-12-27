@@ -1,6 +1,6 @@
 /** The two-player building blocks of the Compare page: a colour key, a table with bars from the middle, and paired bars. Player A is always blue, B orange. */
 import type { ReactNode } from "react";
-import { DAGGER, type Measure } from "@/lib/compare";
+import { DAGGER, MIN_OUTS, MIN_RATE_BALLS, type Measure } from "@/lib/compare";
 import { Term } from "@/components/Term";
 
 export const PAIR = { a: "var(--chart-1)", b: "var(--chart-2)" } as const;
@@ -27,6 +27,7 @@ export function MeasureTable({ rows, names, caption }: { rows: Measure[]; names:
       {m.lead === s ? <span className="sr-only"> (better)</span> : null}
     </td>
   );
+  const few = rows.some((m) => m.few);
   const partial = rows.some((m) => m.a.text.endsWith(DAGGER) || m.b.text.endsWith(DAGGER));
   return (
     <div className="card overflow-hidden">
@@ -71,7 +72,12 @@ export function MeasureTable({ rows, names, caption }: { rows: Measure[]; names:
           })}
         </tbody>
       </table>
-      {partial ? <p className="border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">{DAGGER} covers only the matches with ball-by-ball data; everything else is the full career.</p> : null}
+      {partial || few ? (
+        <p className="border-t border-line px-4 py-2.5 text-xs leading-relaxed text-muted sm:px-5">
+          {partial ? `${DAGGER} covers only the matches with ball-by-ball data, so no side is highlighted there; everything else is the full career. ` : ""}
+          {few ? `An average is only called better from ${MIN_OUTS} dismissals or wickets on both sides, and a rate from ${MIN_RATE_BALLS} balls.` : ""}
+        </p>
+      ) : null}
     </div>
   );
 }

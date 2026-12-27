@@ -1,4 +1,4 @@
-/** One batter against one bowler: who is on top, every figure, and every meeting as a link to its match. */
+/** One batter against one bowler: who has had the better of it, every figure, and every meeting as a link to its match. */
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Fmt } from "@/lib/contract/pipeline";
@@ -19,6 +19,7 @@ export function inFormat(d: Duel | null, fmt: Fmt | undefined): Duel | null {
 const VERDICT = {
   batter: { sign: "\u25B2", tone: "bg-positive-soft text-positive" },
   bowler: { sign: "\u25BC", tone: "bg-negative-soft text-negative" },
+  edge: { sign: "\u00B1", tone: "bg-surface-3 text-fg" },
   even: { sign: "=", tone: "bg-surface-3 text-fg" },
   few: { sign: "?", tone: "bg-warning-soft text-warning" },
 } as const;
@@ -26,20 +27,25 @@ const VERDICT = {
 function VerdictLine({ d, batter, bowler }: { d: Duel; batter: string; bowler: string }) {
   const t = total(d);
   const v = verdict(d);
-  const title = { batter: `${batter} is on top`, bowler: `${bowler} is on top`, even: "Honours even", few: "Too early to say" }[v.kind];
+  const ahead = v.kind === "batter" ? batter : bowler;
+  const look = VERDICT[(v.kind === "batter" || v.kind === "bowler") && !v.clear ? "edge" : v.kind];
+  const title = v.kind === "even" ? "Honours even" : v.kind === "few" ? "Too early to say" : v.clear ? `${ahead} is on top` : `Slight edge to ${ahead}`;
   const scored = `${batter} has scored ${plural(t.runs, "run")} off ${plural(t.balls, "ball")} from ${bowler}`;
   const said = t.outs ? `${scored} and been out ${t.outs === 1 ? "once" : t.outs === 2 ? "twice" : `${t.outs} times`}.` : `${scored} without getting out.`;
   const usual = v.expected < 9.5 ? num(v.expected, 1) : int(Math.round(v.expected));
-  const why = {
-    batter: `For that many runs, both players' records point to about ${usual} dismissals, so ${batter} has come off better.`,
-    bowler: `For that many runs, both players' records point to about ${usual} dismissals, so ${bowler} has come off better.`,
-    even: `For that many runs, both players' records point to about ${usual} dismissals, which is close to what has happened.`,
-    few: `Below ${MIN_BALLS} balls a pair has not met enough to say who is on top.`,
-  }[v.kind];
+  const point = `For that many runs, both players' records point to about ${usual} ${usual === "1" || usual === "1.0" ? "dismissal" : "dismissals"}`;
+  const why =
+    v.kind === "few"
+      ? `Below ${MIN_BALLS} balls a pair has not met enough to say who is on top.`
+      : v.kind === "even"
+        ? `${point}, which is close to what has happened.`
+        : v.clear
+          ? `${point}, so ${ahead} has come off better. A gap that big is unlikely to be luck.`
+          : `${point}, so ${ahead} has come off a little better. A gap that size can easily be luck.`;
   return (
     <div className="flex gap-3.5 border-b border-line p-4 sm:p-5">
-      <span aria-hidden="true" className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-xl font-extrabold ${VERDICT[v.kind].tone}`}>
-        {VERDICT[v.kind].sign}
+      <span aria-hidden="true" className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-xl font-extrabold ${look.tone}`}>
+        {look.sign}
       </span>
       <div className="min-w-0">
         <p className="font-display text-2xl font-bold uppercase leading-none tracking-[0.02em]">{title}</p>
@@ -48,8 +54,9 @@ function VerdictLine({ d, batter, bowler }: { d: Duel; batter: string; bowler: s
         </p>
         <details className="mt-1 text-xs leading-relaxed text-muted">
           <summary className="inline-flex min-h-8 items-center underline decoration-dotted underline-offset-[3px]">How this is worked out</summary>
-          Expected dismissals are the runs scored, divided by the average the pair would be expected to have: the batter&apos;s own average times the bowler&apos;s, divided by the average of everyone in that format. When either number, expected or real, is at least a quarter bigger than the other, one side is on top. Short
-          records are pulled towards the format&apos;s average first, so that a few innings do not decide it. Run-outs are never counted, because the bowler does not get them.{" "}
+          Expected dismissals are the runs scored, divided by the average the pair would be expected to have: the batter&apos;s own average times the bowler&apos;s,
+          divided by the average of everyone in that format. One side has the edge when the gap to the real number is about a quarter, and is on top when chance alone
+          would open such a gap less than 1 time in 10. Run-outs never count, because the bowler does not get them. This describes what has happened so far; it is no forecast.{" "}
           <Link href="/method#face-to-face" className="link">
             The full rule
           </Link>

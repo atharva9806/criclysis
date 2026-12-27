@@ -23,7 +23,7 @@ export function groupFinals(matches: readonly MatchRow[], teamId: string): Final
       const won = rows.filter((r) => winner(r) === teamId).length;
       const lost = rows.filter((r) => winner(r) !== null && winner(r) !== teamId).length;
       return {
-        event: m.eventName ?? "Tournament",
+        event: `${m.eventName ?? "Tournament"}${m.eventStage && m.eventStage !== "Final" ? ` (${m.eventStage})` : ""}`,
         season: m.season,
         date: m.endDate,
         format: m.format,

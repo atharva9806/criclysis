@@ -42,7 +42,7 @@ class ResultTextTests(unittest.TestCase):
     def test_ties(self):
         self.assertEqual(result_text(outcome(result="tie")), "Match tied")
         self.assertEqual(result_text(outcome(result="tie", eliminator="England")),
-                         "Match tied (England won the Super Over)")
+                         "Match tied (England won after a Super Over)")
         self.assertEqual(result_text(outcome(result="tie", bowl_out="India")),
                          "Match tied (India won the bowl-out)")
         self.assertEqual(result_text(outcome(result="tie", method="D/L")),

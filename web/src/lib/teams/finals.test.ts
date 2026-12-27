@@ -31,6 +31,11 @@ describe("groupFinals", () => {
     expect(groupFinals(rows, "india-m")).toHaveLength(2);
   });
 
+  it("names the final when it was not just the Final", () => {
+    const named = (eventStage: string) => groupFinals([final("1", "2015-12-05", "ICC Qualifier", "india-m", { eventStage })], "india-m")[0].event;
+    expect([named("Final"), named("Trophy Final")]).toEqual(["ICC Qualifier", "ICC Qualifier (Trophy Final)"]);
+  });
+
   it("gives a tie to the side that won the Super Over, and a washed-out final to neither", () => {
     expect(groupFinals([final("1", "2019-07-14", "ICC World Cup", null, { eliminator: "Australia" })], "australia-m")[0].outcome).toBe("won");
     expect(groupFinals([final("1", "2002-09-30", "ICC Champions Trophy", null)], "india-m")[0].outcome).toBe("none");

@@ -119,6 +119,25 @@ class TestBowling(unittest.TestCase):
         self.assertEqual(starc.dots, 3)   # balls 2, 6, 7 of the over
 
 
+class TestBoundaries(unittest.TestCase):
+    def test_four_runs_without_a_boundary_are_no_four(self):
+        raw = simple_t20()
+        whole = build(raw)
+        raw["innings"][0]["overs"][0]["deliveries"][0]["runs"]["non_boundary"] = True
+        run = build(raw)
+        for figures in (lambda a: a.players["p-rohit"].bat_overall, lambda a: a.players["p-starc"].bowl_overall,
+                        lambda a: a.players["p-rohit"].bat_innings[0],
+                        lambda a: a.players["p-rohit"].faced["p-starc"][0],
+                        lambda a: a.players["p-rohit"].bat_by_phase["powerplay"]):
+            self.assertEqual(figures(run).fours, figures(whole).fours - 1)
+            self.assertEqual(figures(run).runs, figures(whole).runs)
+
+
+class TestBowlingInningsOrder(unittest.TestCase):
+    def test_says_which_innings_of_the_match(self):
+        self.assertEqual([i.to_dict()["inn"] for i in build(simple_t20()).players["p-starc"].bowl_innings], [1])
+
+
 class TestCreditAndMaidens(unittest.TestCase):
     def setUp(self):
         self.agg = build(maiden_over_match())

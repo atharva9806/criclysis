@@ -68,7 +68,7 @@ balls or taken 5 wickets, in at least one format.
 - **Form:** the last 10 innings with the bat and with the ball, next to the
   career figures.
 - **Face to face:** a batter's record against one bowler, meeting by meeting,
-  with each match linked, and who has come out on top.
+  with each match linked, and who has had the better of it.
 - **Compare** puts two players side by side: their face to face, career
   figures, formats, years, situations, percentiles and biodata.
 - **Profiles** also show the latest matches, the opponents met most, and

@@ -255,7 +255,7 @@ Wikipedia:
 
 | Status | Meaning | The site shows |
 |---|---|---|
-| `agrees` | As many matches, same figures | Ours |
+| `agrees` | As many matches, same figures | Ours. Where the player has too few balls for a batting or bowling record of ours in the format, the article's |
 | `fuller` | More matches, and nothing lower than ours or higher than the missing matches could add | **Wikipedia's**, credited |
 | `only` | We have too few balls to keep a record | **Wikipedia's**, credited |
 | `mixed` | Each has matches the other lacks: an old article, and matches Cricsheet withholds | **The higher figure of the two**, credited. Runs and average, and the bowling figures, come from the source that has counted more |

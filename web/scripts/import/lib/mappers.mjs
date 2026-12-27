@@ -165,8 +165,9 @@ function yearlyRows(batting, bowling) {
   const bowlInns = countBy(bowling?.innings);
   const years = [...new Set([...Object.keys(batYear), ...Object.keys(bowlYear), ...batInns.keys(), ...bowlInns.keys()])].sort();
   return years.map((year) => {
-    const b = batYear[year];
     const w = bowlYear[year];
+    // A year in which the batter went in but never faced a ball has no split: that is 0 runs, not unknown.
+    const b = batYear[year] ?? (batInns.has(year) ? { runs: 0, balls: 0, outs: 0, fours: 0, sixes: 0 } : undefined);
     return {
       year: Number(year),
       bat_innings: batInns.get(year) ?? (b ? 0 : null),
@@ -213,7 +214,7 @@ function inningsRows(batting, bowling) {
       match_id: i.m,
       played_on: i.d,
       opponent: i.vs,
-      innings_no: null,
+      innings_no: i.inn ?? null,
       runs: null,
       balls_faced: null,
       fours: null,

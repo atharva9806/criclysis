@@ -431,9 +431,18 @@ describe("balls with extras of two kinds, penalty runs and two wickets (§1.9)",
     const old: Ball = [0, 0, 1, 2, 4, 1, "noballs", null, null];
     expect([isBall(old), ballExtras(old).noballs, ballWickets(old)]).toEqual([true, 1, []]);
     expect(ballWickets([0, 0, 1, 2, 0, 0, null, "lbw", 0])).toEqual([{ kind: "lbw", playerOut: 0 }]);
-    for (const bad of [[0, 0, 1, 2, 0, 0, null, null], [...old, null, [], 0], [0, 0, 1, 2, 0, 1, "extras", null, null], [...old, { noballs: "1" }], [...old, null, [["caught"]]]]) {
+    for (const bad of [[0, 0, 1, 2, 0, 0, null, null], [...old, null, [], 0], [0, 0, 1, 2, 0, 1, "extras", null, null], [...old, { noballs: "1" }], [...old, null, [["caught"]]], [...old, null, null, 0], [0, 0, 1, 2, 3, 0, null, null, null, null, null, 1]]) {
       expect(isBall(bad), JSON.stringify(bad)).toBe(false);
     }
+  });
+
+  it("does not count four runs that were run as a four", () => {
+    const run: Ball = [0, 0, 4, 1, 4, 0, null, null, null, null, null, 1];
+    const hit: Ball = [0, 0, 4, 1, 4, 0, null, null, null];
+    expect([isBall(run), ballWickets(run)]).toEqual([true, []]);
+    expect([ballLabel(run).tone, ballLabel(hit).tone]).toEqual(["run", "boundary"]);
+    const [one] = scorecardAt(buildTimeline({ ...r, innings: [{ ...r.innings[0], balls: [run, hit] }] }));
+    expect(one.batting[0]).toMatchObject({ runs: 8, fours: 1 });
   });
 
   it("counts every wicket but retirements, as replay_states does", () => {

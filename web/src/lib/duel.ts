@@ -70,8 +70,10 @@ export const dotPct = (t: Tally): number | null => (t.balls ? (100 * t.dots) / t
 export const MIN_BALLS = 60;
 /** A player's own average counts fully only over many wickets; ten at the format's average steady a short career. */
 const STEADY = 10;
-/** Wickets this far from what their records suggest put one side on top. */
-const CLEAR = 1.25;
+/** Dismissals this far from what their records suggest give one side the edge... */
+const EDGE = 1.25;
+/** ...and it is on top when chance alone would open a gap that big less often than this. */
+const RARE = 0.1;
 
 const perWicket = (u: Usual, everyone: number) => (u.runs + STEADY * everyone) / (u.outs + STEADY);
 
@@ -90,15 +92,34 @@ export function expectedOuts(d: Duel): number {
   return outs;
 }
 
-export type Verdict = { kind: "batter" | "bowler" | "even" | "few"; expected: number };
+/**
+ * How often chance alone would put the dismissals this far from the expected
+ * number, or further, on the same side: the tail of a Poisson count.
+ */
+export function byChance(expected: number, outs: number): number {
+  const upTo = outs < expected ? outs : outs - 1;
+  let term = Math.exp(-expected);
+  let sum = 0;
+  for (let n = 0; n <= upTo; n++) {
+    sum += term;
+    term *= expected / (n + 1);
+  }
+  return outs < expected ? sum : 1 - sum;
+}
 
+/** `clear` when the gap is unlikely to be luck; without it, the side only has the edge so far. */
+export type Verdict = { kind: "batter" | "bowler" | "even" | "few"; clear: boolean; expected: number };
+
+/** What has happened between the two, not a forecast: whoever was ahead in a pair's first meetings has done no better in the later ones. */
 export function verdict(d: Duel): Verdict {
   const t = total(d);
   const expected = expectedOuts(d);
-  if (t.balls < MIN_BALLS) return { kind: "few", expected };
+  if (t.balls < MIN_BALLS) return { kind: "few", clear: false, expected };
+  const ahead = t.outs < expected ? "batter" : "bowler";
+  if (byChance(expected, t.outs) < RARE) return { kind: ahead, clear: true, expected };
   // Half a wicket on both sides keeps a pair without a dismissal from an infinite lead.
   const lead = (expected + 0.5) / (t.outs + 0.5);
-  return { kind: lead >= CLEAR ? "batter" : lead <= 1 / CLEAR ? "bowler" : "even", expected };
+  return { kind: lead >= EDGE || lead <= 1 / EDGE ? ahead : "even", clear: false, expected };
 }
 
 /** The meeting with the most runs, the fewer balls first on a tie. */

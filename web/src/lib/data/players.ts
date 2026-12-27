@@ -460,10 +460,11 @@ type ListResult = {
  */
 function fullCareers(fks: readonly FormatKey[]): SQL {
   const w = (key: string) => sql`(w->>${sql.raw(`'${key}'`)})::float8`;
-  const bat = sql`w->>'runs' IS NOT NULL`;
-  const bowl = sql`w->>'wickets' IS NOT NULL AND w->>'balls' IS NOT NULL`;
+  // Where the article agrees with ours (`same`), it only fills a discipline we keep no record of.
+  const bat = sql`(w->>'runs' IS NOT NULL AND NOT (same AND (cs.bat_innings IS NOT NULL OR cs.runs IS NOT NULL OR cs.balls IS NOT NULL)))`;
+  const bowl = sql`(w->>'wickets' IS NOT NULL AND w->>'balls' IS NOT NULL AND NOT (same AND (w->>'balls' = '0' OR cs.bowl_innings IS NOT NULL OR cs.bowl_balls IS NOT NULL OR cs.wickets IS NOT NULL)))`;
   return sql`
-    SELECT p.id AS player_id, k.fk AS format_key, (w IS NOT NULL) AS full_record,
+    SELECT p.id AS player_id, k.fk AS format_key, (w IS NOT NULL AND NOT same) AS full_record,
       CASE WHEN w IS NULL THEN cs.matches ELSE ${w("matches")}::int END AS matches,
       cs.bat_innings, cs.balls, cs.runs AS own_runs,
       CASE WHEN ${bat} THEN ${w("runs")}::int ELSE cs.runs END AS runs,
@@ -479,7 +480,9 @@ function fullCareers(fks: readonly FormatKey[]): SQL {
     CROSS JOIN (VALUES ${sql.join(fks.map((fk) => sql`(${fk}::text)`), sql`, `)}) AS k(fk)
     LEFT JOIN career_stats cs ON cs.player_id = p.id AND cs.format_key::text = k.fk
     LEFT JOIN LATERAL (
-      SELECT f AS w FROM (SELECT p.record->'formats'->split_part(k.fk, '-', 1) AS f) x WHERE f->>'status' IN ('fuller', 'only', 'mixed')
+      SELECT f AS w, f->>'status' = 'agrees' AS same
+      FROM (SELECT p.record->'formats'->split_part(k.fk, '-', 1) AS f) x
+      WHERE f->>'status' IN ('fuller', 'only', 'mixed') OR (f->>'status' = 'agrees' AND cs.player_id IS NOT NULL)
     ) r ON right(k.fk, 1) = CASE p.gender WHEN 'male' THEN 'm' ELSE 'w' END
     WHERE cs.player_id IS NOT NULL OR w IS NOT NULL`;
 }

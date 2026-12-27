@@ -184,6 +184,8 @@ export type BowlingInnings = {
   r: number;
   w: number;
   md: number;
+  /** The innings of the match, 1 to 4. */
+  inn: number;
 };
 
 /** One innings of a batter against one bowler: [match id, innings, runs, balls, dots, fours, sixes, how the bowler got them out or ""]. */
@@ -823,7 +825,8 @@ export type MoreWicket = [kind: string, playerOut: number | null];
  * unchanged:
  * - [9] the extras by kind when there are two kinds, any penalty, or a value
  *   other than `extras`, e.g. `{ noballs: 1, byes: 4 }`; null if only [10] is needed;
- * - [10] every wicket after the first, e.g. `[["timed out", 9]]`.
+ * - [10] every wicket after the first, e.g. `[["timed out", 9]]`; null if only [11] is needed;
+ * - [11] 1 when four or six runs off the bat were run, or came with overthrows.
  * Read them with ballExtras and ballWickets rather than by position.
  */
 export type Ball = [
@@ -837,7 +840,9 @@ export type Ball = [
   wicketKind: string | null,
   playerOut: number | null,
   extrasByKind?: ExtrasByKind | null,
-  moreWickets?: MoreWicket[],
+  moreWickets?: MoreWicket[] | null,
+  /** 1 when four or six runs off the bat were not a boundary. */
+  allRun?: 1,
 ];
 
 /** Runs of each extra kind on one ball. */
@@ -866,9 +871,9 @@ export function ballWickets(b: Ball): BallWicket[] {
 const isInt = (x: unknown): x is number => Number.isInteger(x);
 const isIndex = (x: unknown) => x === null || isInt(x);
 
-/** Whether a value is a well-formed Ball, nine to eleven elements long. */
+/** Whether a value is a well-formed Ball, nine to twelve elements long. */
 export function isBall(x: unknown): x is Ball {
-  if (!Array.isArray(x) || x.length < 9 || x.length > 11) return false;
+  if (!Array.isArray(x) || x.length < 9 || x.length > 12) return false;
   if (![0, 1, 2, 3, 4, 5].every((i) => isInt(x[i]))) return false;
   if (x[6] !== null && !(EXTRA_KINDS as readonly unknown[]).includes(x[6])) return false;
   if (x[7] !== null && typeof x[7] !== "string") return false;
@@ -880,7 +885,8 @@ export function isBall(x: unknown): x is Ball {
       if (!(EXTRA_KINDS as readonly string[]).includes(k) || !isInt(v)) return false;
     }
   }
-  if (x.length === 11) {
+  if (x.length === 12 && (x[11] !== 1 || (x[4] !== 4 && x[4] !== 6))) return false;
+  if (x.length === 11 || (x.length === 12 && x[10] !== null)) {
     const more: unknown = x[10];
     if (!Array.isArray(more) || !more.every((w) => Array.isArray(w) && w.length === 2 && typeof w[0] === "string" && isIndex(w[1]))) return false;
   }

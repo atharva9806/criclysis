@@ -7,7 +7,7 @@ import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract
 import { getDatasetMeta, getPlayerHeader, getPlayerProfile } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
 import { leadDiscipline, withFullRecord, type Discipline, type FullCareerRow } from "@/lib/career";
-import { DASH, FORMAT_LABEL, capitalise, date, formatKeyLabel, genderWord, int, num, plural, splitLabel, type LabelContext } from "@/lib/format";
+import { DASH, FORMAT_LABEL, capitalise, date, dismissalLabel, formatKeyLabel, genderWord, int, num, plural, splitLabel, type LabelContext } from "@/lib/format";
 import { batRates, bowlRates, oversNotation } from "@/lib/metrics";
 import { shortName } from "@/lib/names";
 import { fmtParam, qs, type SearchParams } from "@/lib/params";
@@ -358,9 +358,9 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
         {how.length || kinds.length || byType.length ? (
           <Section id="dismissals" title="Dismissals">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {how.length ? <CountBars label="Mode of dismissal" caption={`How ${who} got out: {n} dismissals`} rows={rows(how, capitalise)} /> : null}
+              {how.length ? <CountBars label="Mode of dismissal" caption={`How ${who} got out: {n} dismissals`} rows={rows(how, dismissalLabel)} /> : null}
               {byType.length ? <CountBars label="Dismissed by bowling type" caption="{n} dismissals where the bowler's type is known" rows={rows(byType, (s) => ctx.bowlingTypes[s]?.label ?? s)} /> : null}
-              {kinds.length ? <CountBars label="Wickets by mode of dismissal" caption={`How ${who} took wickets: {n} wickets`} rows={rows(kinds, capitalise)} /> : null}
+              {kinds.length ? <CountBars label="Wickets by mode of dismissal" caption={`How ${who} took wickets: {n} wickets`} rows={rows(kinds, dismissalLabel)} /> : null}
             </div>
           </Section>
         ) : null}

@@ -80,7 +80,7 @@ export function ChartFrame({
   );
 }
 
-/** Percentiles against the cohort (0-100), one spoke per measure; one polygon per series. */
+/** Percentiles against the cohort (0-100), one spoke per measure; one polygon per series. With two, the caller names them in a key. */
 export function PercentileRadar({
   data,
   series = [{ key: "percentile", name: "Percentile" }],
@@ -94,7 +94,7 @@ export function PercentileRadar({
   const still = useReducedMotion();
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <RadarChart data={data} outerRadius="68%" accessibilityLayer={false}>
+      <RadarChart data={data} outerRadius="72%" accessibilityLayer={false}>
         <PolarGrid stroke={CHART.grid} />
         <PolarAngleAxis dataKey="label" tick={{ ...axisTick, fill: CHART.fg }} />
         <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
@@ -110,7 +110,6 @@ export function PercentileRadar({
             isAnimationActive={!still}
           />
         ))}
-        {series.length > 1 ? <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} /> : null}
         <Tooltip formatter={(v, name) => [`${ordinal(Number(v))} percentile`, series.length > 1 ? String(name) : ""]} separator={series.length > 1 ? ": " : ""} />
       </RadarChart>
     </ResponsiveContainer>

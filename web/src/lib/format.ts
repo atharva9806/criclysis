@@ -53,6 +53,11 @@ export function identityNote({ ambiguousNames: names, stylesSkippedAmbiguous: sk
     : `${shared}; bowling styles are not matched by name for ${plural(skipped, "player")} with such names, so they appear without a style rather than with a guessed one.`;
 }
 
+/** How a batter got out, as a label: "caught" -> "Caught", "lbw" -> "LBW". */
+export function dismissalLabel(how: string): string {
+  return how === "lbw" ? "LBW" : capitalise(how);
+}
+
 export function capitalise(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }

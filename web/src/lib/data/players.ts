@@ -22,6 +22,7 @@ import type {
 } from "@/lib/contract/db";
 import { FORMAT_KEYS, formatKey as toFormatKey, type Fmt, type FormatKey, type Gender, type PlayerPhoto } from "@/lib/contract/pipeline";
 import { batRates, bowlRates, toSplitRow } from "@/lib/metrics";
+import { photoUrl } from "@/lib/photo";
 import { isCompositeSide, orderTeams, type SideCount } from "@/lib/teams/order";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
@@ -31,6 +32,7 @@ type PlayerDbRow = typeof players.$inferSelect;
 type CareerDbRow = typeof careerStats.$inferSelect;
 
 type PhotoColumns = {
+  slug: string;
   photoThumbUrl: string | null;
   photoPageUrl: string | null;
   photoAuthor: string | null;
@@ -40,9 +42,10 @@ type PhotoColumns = {
 
 /** The photo_* columns as a PlayerPhoto, or null unless the image, its page and the credit are all there. */
 export function toPlayerPhoto(p: PhotoColumns): PlayerPhoto | null {
-  if (!p.photoThumbUrl || !p.photoPageUrl || !p.photoLicense) return null;
+  const thumbUrl = p.photoThumbUrl && photoUrl(p.slug, p.photoThumbUrl);
+  if (!thumbUrl || !p.photoPageUrl || !p.photoLicense) return null;
   return {
-    thumbUrl: p.photoThumbUrl,
+    thumbUrl,
     pageUrl: p.photoPageUrl,
     author: p.photoAuthor || "Unknown author",
     license: p.photoLicense,
@@ -401,6 +404,7 @@ async function loadPlayerSearch(q: string, limit = 8): Promise<{ hits: PlayerHit
 
 const photoOf = (r: Record<string, unknown>) =>
   toPlayerPhoto({
+    slug: r.slug as string,
     photoThumbUrl: r.photo_thumb_url as string | null,
     photoPageUrl: r.photo_page_url as string | null,
     photoAuthor: r.photo_author as string | null,
@@ -632,6 +636,13 @@ async function loadPlayerNames(slugs: string[]): Promise<{ slug: string; name: s
 export const getPlayerProfile = cached("getPlayerProfile", loadPlayerProfile);
 export const getPlayerSummary = cached("getPlayerSummary", loadPlayerSummary);
 export const getPlayerHeader = cached("getPlayerHeader", loadPlayerHeader);
+async function loadPhotoFile(slug: string): Promise<string | null> {
+  const [row] = await db.select({ url: players.photoThumbUrl }).from(players).where(eq(players.slug, slug)).limit(1);
+  return row?.url ?? null;
+}
+
+/** The file on Wikimedia Commons behind a player's photo, for /api/photo. */
+export const getPhotoFile = cached("getPhotoFile", loadPhotoFile);
 export const getCareerYears = cached("getCareerYears", loadCareerYears);
 export const getLatestMatches = cached("getLatestMatches", loadLatestMatches);
 export const getPlayerBreakdown = cached("getPlayerBreakdown", loadPlayerBreakdown);

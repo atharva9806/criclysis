@@ -8,7 +8,7 @@ export { getDatasetMeta } from "./meta";
 export { getWinModel, listWinModels, type WinModelSummary } from "./models";
 export { getLatestResults, getMatch, listMatches, listMatchYears, listReplayable } from "./matches";
 export { getReplay, getReplayContext } from "./replays";
-export { getCareerYears, getLeaderCards, getLeaders, getLatestMatches, getPlayerBreakdown, getPlayerHeader, getPlayerNames, getPlayerProfile, getPlayerSummary, listPlayers, searchPlayers } from "./players";
+export { getCareerYears, getLeaderCards, getLeaders, getLatestMatches, getPhotoFile, getPlayerBreakdown, getPlayerHeader, getPlayerNames, getPlayerProfile, getPlayerSummary, listPlayers, searchPlayers } from "./players";
 export { getFaceToFace, getRivals, type FaceToFace, type Rival, type Rivals } from "./duels";
 export { getHeadToHead, getTeam, getTeamAbout, getTeamLabels, listTeams } from "./teams";
 export type { LeaderCard } from "./players";

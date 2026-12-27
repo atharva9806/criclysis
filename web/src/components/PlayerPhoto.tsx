@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { PlayerPhoto as Photo } from "@/lib/contract/pipeline";
+import { smallPhoto } from "@/lib/photo";
 import { PhotoImage } from "./PhotoImage";
 
 export type PlayerPhotoSize = "xs" | "sm" | "md" | "lg" | "xl" | "fill";
@@ -29,11 +30,6 @@ export function initials(name: string): string {
   const first = Array.from(words[0])[0];
   const last = words.length > 1 ? Array.from(words[words.length - 1])[0] : "";
   return (first + last).toUpperCase();
-}
-
-/** The 120 px version of a Commons thumbnail (one of the sizes Commons keeps ready), for a list that shows many. */
-export function smallThumb(url: string): string {
-  return url.replace(/\/\d+px-(?=[^/]+$)/, "/120px-");
 }
 
 /** The credits of the photos in a list, which are too small to carry their own. Nothing when none has a photo. */
@@ -124,7 +120,7 @@ export function PlayerPhoto({
   if (!photo) return initialsBox(`${WIDTH[size]} shrink-0 ${className}`);
   const img = (
     <PhotoImage
-      sources={small ? [...new Set([smallThumb(photo.thumbUrl), photo.thumbUrl])] : [photo.thumbUrl]}
+      src={small ? smallPhoto(photo.thumbUrl) : photo.thumbUrl}
       alt={name}
       className={`${frame} block w-full object-cover object-top`}
       fallback={initialsBox("w-full")}

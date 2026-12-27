@@ -1,5 +1,5 @@
 /** Two players set against each other: which figures to compare, who leads on each, and the same situations side by side. */
-import { battingTotal, bowlingTotal, type Discipline, type FullCareerRow } from "./career";
+import { battingTotal, bowlingTotal, matchesTotal, type Discipline, type FullCareerRow } from "./career";
 import type { PlayerBreakdown } from "./contract/db";
 import type { Fmt } from "./contract/pipeline";
 import { DASH, int, num } from "./format";
@@ -25,13 +25,13 @@ function leader(a: number | null, b: number | null, better: Better, digits = 0):
   return x > y === (better === "more") ? "a" : "b";
 }
 
-type Spec<T> = { key: string; label: string; term?: TermKey; better: Better; digits?: number; field?: string; of: (t: T) => number | null };
+type Spec<T> = { key: string; label: string; term?: TermKey; better: Better; digits?: number; field?: string; of: (t: T) => number | null; text?: (t: T) => string };
 
 function compare<T extends { partial: ReadonlySet<string> }>(specs: Spec<T>[], a: T | null, b: T | null): Measure[] {
   const figure = (t: T | null, s: Spec<T>): Figure => {
     const value = t && s.of(t);
     if (value === null || value === undefined) return NONE;
-    return { value, text: `${s.digits ? num(value, s.digits) : int(value)}${t!.partial.has(s.field ?? s.key) ? DAGGER : ""}` };
+    return { value, text: `${s.text ? s.text(t!) : s.digits ? num(value, s.digits) : int(value)}${t!.partial.has(s.field ?? s.key) ? DAGGER : ""}` };
   };
   return specs
     .map((s) => {
@@ -51,7 +51,7 @@ const BATTING: Spec<NonNullable<ReturnType<typeof battingTotal>>>[] = [
   { key: "hundreds", label: "Hundreds", better: "more", of: (t) => t.hundreds },
   { key: "fifties", label: "Fifties", better: "more", of: (t) => t.fifties },
   { key: "perHundred", label: "Matches per hundred", better: "less", digits: 1, field: "hundreds", of: (t) => per(t.matches, t.hundreds) },
-  { key: "highest", label: "Highest score", better: "more", of: (t) => t.highest },
+  { key: "highest", label: "Highest score", better: "more", of: (t) => t.highest, text: (t) => `${t.highest}${t.highestNotOut ? "*" : ""}` },
   { key: "fours", label: "Fours", better: "more", of: (t) => t.fours },
   { key: "sixes", label: "Sixes", better: "more", of: (t) => t.sixes },
 ];
@@ -64,7 +64,8 @@ const BOWLING: Spec<NonNullable<ReturnType<typeof bowlingTotal>>>[] = [
   { key: "strikeRate", label: "Bowling strike rate", term: "bowlingStrikeRate", better: "less", digits: 1, of: (t) => t.strikeRate },
   { key: "perMatch", label: "Wickets per match", better: "more", digits: 2, field: "wickets", of: (t) => per(t.wickets, t.matches) },
   { key: "fiveWkts", label: "Five-wicket hauls", term: "fiveWickets", better: "more", of: (t) => t.fiveWkts },
-  { key: "best", label: "Most wickets in an innings", better: "more", of: (t) => t.best?.wickets ?? null },
+  // More wickets first, then fewer runs.
+  { key: "best", label: "Best figures", term: "bestFigures", better: "more", digits: 3, of: (t) => (t.best ? t.best.wickets - t.best.runs / 1000 : null), text: (t) => `${t.best!.wickets}/${t.best!.runs}` },
 ];
 
 /**
@@ -73,8 +74,10 @@ const BOWLING: Spec<NonNullable<ReturnType<typeof bowlingTotal>>>[] = [
  * without one has dashes, so their side is never read as a zero.
  */
 export function careerMeasures(a: FullCareerRow[], b: FullCareerRow[], d: Discipline): Measure[] {
-  if (d === "batting") return compare(BATTING, battingTotal(a), battingTotal(b));
-  return compare(BOWLING, bowlingTotal(a), bowlingTotal(b));
+  // Every match played, also those of a format without a record in this discipline.
+  const all = <T extends { matches: number | null }>(t: T | null, rows: FullCareerRow[]) => t && { ...t, matches: matchesTotal(rows) };
+  if (d === "batting") return compare(BATTING, all(battingTotal(a), a), all(battingTotal(b), b));
+  return compare(BOWLING, all(bowlingTotal(a), a), all(bowlingTotal(b), b));
 }
 
 export function tally(measures: readonly Pick<Measure, "lead">[]): { a: number; b: number } {

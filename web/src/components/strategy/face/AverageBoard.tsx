@@ -113,7 +113,7 @@ export function AverageBoard({ views, name, usual, group, fold, columns }: { vie
           Bar: <Term id="bowlingAverage">runs per wicket</Term>, long is good for the batting side
         </li>
         <li className="flex items-center gap-2">
-          <Diamond /> What to expect: {possessive(name)} record, spread as for <Similar group={group}>similar bowlers</Similar>
+          <Diamond className="shrink-0" /> <span>What to expect: {possessive(name)} record, spread as for <Similar group={group}>similar bowlers</Similar></span>
         </li>
       </ul>
       <div className={`grid grid-cols-1 gap-4 ${shown.length > 1 ? columns : "max-w-3xl"}`}>

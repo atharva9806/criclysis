@@ -135,7 +135,7 @@ async function Dossier({ o, t, problem, f, period, meta }: { o: TeamListRow; t?:
           </Section>
         ) : null}
         {v.bowlers.length ? (
-          <Section id="bowlers" title="Face their bowlers" sub="Those who bowl most come first. ▲ is good for your batters, ▼ a warning. Against every bowler the first 20 balls are the hardest, so that is left off the cards.">
+          <Section id="bowlers" title="Face their bowlers" sub={`Those who bowl most come first. ▲ is good for your batters, ▼ a warning.${v.hardStart ? " In this format a batter's first 20 balls are the hardest against every kind of bowler, so that is left off the cards." : ""}`}>
             <PlayerCards cards={v.bowlers} kind="face" fmt={f} team={side.team.name} matches={side.matches} typeLabel={typeLabel} />
           </Section>
         ) : null}

@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { int, plural } from "@/lib/format";
+import { possessive } from "@/lib/names";
 import { Label } from "../bits";
 import { COLOR, Diamond, LevelSign, Similar, type Level } from "../getout/marks";
 import type { StageView } from "./model";
@@ -135,7 +136,7 @@ export function StageBoard({ stages, name, family }: { stages: StageView[]; name
         <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted">
           <li>Column: {m === "runs" ? "runs an over, tall is good for the batting side" : "wickets per 100 balls, short is good for the batting side"}</li>
           <li className="flex items-center gap-2">
-            <Diamond /> What to expect: {name}&apos;s record, spread as for <Similar group={family}>similar bowlers</Similar>
+            <Diamond className="shrink-0" /> <span>What to expect: {possessive(name)} record, spread as for <Similar group={family}>similar bowlers</Similar></span>
           </li>
         </ul>
       </div>

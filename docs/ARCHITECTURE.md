@@ -757,6 +757,8 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 | `/compare?a&b&f` | B | Two players side by side, over every format or one (`f`): face to face with every meeting; batting and bowling, each with career figures, by format, by year and in the same situations; how they got out; percentiles in one format, batting and bowling apart, with a note when the genders differ (different cohorts); biodata. `a` and `b` are slugs or typed names; the form also sends `aid` and `bid`, the slugs behind the names it showed | `getPlayerSummary` ×2 (career_stats and profile_dimensions; twice more for the percentiles' format), `getFaceToFace`, `getPlayerBreakdown` ×2, `getCareerYears` ×2; `searchPlayers` for a typed name |
 | `/strategy?mode=player\|team&…` | B | Dossiers built only from traits, splits and team summaries; every line carries its number and sample size | `buildPlayerDossier(slug, fk)`, `buildMatchupPlan(teamId, oppId, fmt)` |
 | `/strategy?mode=out&p&f` | B | "Get a player out": what has got one batter out in one format. A plan in at most six steps, then grounds, bowling, moments of the innings, ways out, bowlers, countries and opponents, each beside similar batters. The rules are in `lib/getout.ts`: what counts as hard, and when a gap is called clear. `p` is a slug or a typed name. Not streamed, so it reads without JavaScript | `getGetOut(slug, fmt)`, `searchPlayers` for a typed name |
+| `/strategy?mode=face&p&f` | B | "Face a bowler", for the batting side: getting through the first 20 balls (from all similar bowlers), the phase to score in, the hand to send in, grounds, how the wickets come and who has done well. The rules are in `lib/face.ts`: every part is set against what similar bowlers do there, scaled to this bowler's record | `getFace(slug, fmt)`, `searchPlayers` for a typed name |
+| `/strategy?mode=beat&opp&team&f&period` | B | "Beat a team": one plan for a whole side from its present players' records added up (`lib/beat.ts`), a card per batter and per bowler with the top of their own plans, with `team` the meetings of both sides' players, and when the side wins. Prints as a handout. The side is everyone who batted or bowled in at least two of its last ten matches | `getSide(teamId, fmt)` ×1-2, `getSideMeetings` ×2, `getTeam` |
 | `/teams?gender` | B | Teams grouped by gender, with records per format | `listTeams`: `teams JOIN team_summaries` |
 | `/teams/[teamId]?f=` | B | About the team in every format (world titles, team facts, finals, most player-of-the-match awards), then every section of §1.7 plus recent results | `getTeam`: a team_summaries row plus `matches WHERE (team1_id=$1 OR team2_id=$1) AND format_key=$2 ORDER BY end_date DESC LIMIT 10`; `getTeamAbout` |
 | `/teams/[teamId]/vs/[oppId]?f=` | B | Head-to-head summary and every match between the two | `getHeadToHead` |
@@ -766,7 +768,21 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 | `/live/[matchId]` | C | Replay player: scoreboard, ball ticker, controls (play, pause, 1×/5×/20×, step ball or over, scrubber), win probability and curve so far, projected score with 80% band, par (venue par with match count, otherwise format par), required rate, matchup card, both XIs with their top strength and weakness | `getMatch`, `getReplay`, `getReplayContext` |
 | `/method` | E (copy from F) | Sources, Cricsheet credit, names, biodata and photos, thresholds, cohorts, percentiles, face to face, win-prob validation per formatKey, coverage | `getDatasetMeta`, `getWinModel` |
 
-Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-found.tsx`. `/strategy` has no `loading.tsx`: it streams its two older tabs itself, and sends "Get a player out" whole.
+Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-found.tsx`. `/strategy` has no `loading.tsx`: it streams its two older tabs itself, and sends the other three whole.
+
+**What was tested before the plans were allowed to say it** (27 Dec 2026, on the 348 players of the preview build; chi-squared over degrees of freedom of each player's dismissals against what similar players do, so luck alone gives 1):
+
+| Batters, records of 1,000 balls | | Bowlers, records of 1,000 balls and 20 wickets | |
+| --- | --- | --- | --- |
+| Balls faced so far | 1.31 | Kind of ground | 1.32 |
+| Pace or spin | 1.16 | Hand of the batter | 1.20 |
+| The ball before | 1.04 | How long the batter has been in | 1.03 |
+| Type of bowling | 1.03 | The ball before | 1.02 |
+| Ball of the over | 1.01 | Phase | 1.01 |
+| | | Over of the spell | 0.98 |
+| | | Ball of the over | 0.96 |
+
+Where the figure is close to 1, players differ only as much as luck would make them. The plans therefore never mark a ball of the over, or a stage at which one bowler takes more wickets; for bowlers those counts are not even exported. Runs are different: a bowler's economy by phase (2.4) and by hand (4.1) does differ from others', but it also swings about twice as much from innings to innings as ball-by-ball luck, so `lib/face.ts` doubles the variance (`SWING`).
 
 ### 4.2 API routes
 

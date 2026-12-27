@@ -131,7 +131,7 @@ export function worstOf(rows: readonly { label: string; r: Record5 | null | unde
   const known = rows.flatMap(({ label, r }) => (r && decided(r) >= 8 && r.winPct !== null ? [{ label, r, p: r.won / decided(r), n: decided(r) }] : []));
   if (known.length < 2) return null;
   const [bad, good] = [[...known].sort((a, b) => a.p - b.p)[0], [...known].sort((a, b) => b.p - a.p)[0]];
-  if (good.p - bad.p < 0.1) return null;
+  if (good.p - bad.p < 0.0999) return null;
   const pooled = (good.r.won + bad.r.won) / (good.n + bad.n);
   const z = (good.p - bad.p) / Math.sqrt(pooled * (1 - pooled) * (1 / good.n + 1 / bad.n) || 1);
   // The widest gap of a list: with two rows there is one pair, with three there are three.

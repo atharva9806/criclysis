@@ -10,6 +10,7 @@ import { ChartFrame } from "@/components/charts/Charts";
 import { Term } from "@/components/Term";
 import { EmptyState, Stat } from "@/components/ui";
 import { MIN_BALLS } from "@/lib/duel";
+import { FACE_BALLS } from "@/lib/face";
 import { RANK_BALLS, RANK_OUTS } from "@/lib/getout";
 
 export const metadata: Metadata = {
@@ -28,6 +29,8 @@ const TOC: [string, string][] = [
   ["percentiles", "Percentiles"],
   ["face-to-face", "Face to face"],
   ["get-out", "Get a player out"],
+  ["face-bowler", "Face a bowler"],
+  ["beat-a-team", "Beat a team"],
   ["grounds", "Grounds"],
   ["winprob", "Win probability"],
 ];
@@ -614,6 +617,55 @@ export default async function MethodPage() {
             <li>
               <strong>We know the result of each ball, not where it pitched.</strong> Bowled and lbw are the exception that helps: the ball hit the stumps, or was
               going to.
+            </li>
+          </ul>
+        </Prose>
+      </Section>
+
+      <Section
+        id="face-bowler"
+        title="Face a bowler: what is special to one bowler"
+        sub="Every bowler goes for more runs at the death, so a plain average would call the death overs everyone's weakness. We ask what is left over."
+      >
+        {/* The rules are lib/face.ts (FACE_BALLS, FACE_WICKETS, SWING) and the tests are written up in docs/ARCHITECTURE.md. */}
+        <Prose>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>What to expect.</strong> For each phase, hand and kind of ground we take what similar bowlers do there, pace or spin, and scale it to this
+              bowler&apos;s own record. The plan speaks only of the gap between that and what happened. Below {FACE_BALLS} balls a part is not judged.
+            </li>
+            <li>
+              <strong>Good and bad days.</strong> From one innings to the next a bowler&apos;s runs swing about twice as much as the balls alone would make them,
+              because the pitch and the batters change. A gap in the runs has to be wide enough to allow for that.
+            </li>
+            <li>
+              <strong>What we do not say.</strong> We tested whether some bowlers strike more in one phase, one over of a spell, on one ball of the over, or
+              against a new batter. They differ there only as much as luck would make them. So “Get through your first 20 balls” is said of all pace bowlers or all
+              spinners together, and only in a format where it holds: in Tests, for example, but not in T20 internationals.
+            </li>
+          </ul>
+        </Prose>
+      </Section>
+
+      <Section id="beat-a-team" title="Beat a team: adding up a side" sub="The plan is for the players a side has now, not for its name.">
+        {/* The rules are lib/beat.ts; who is in the side is lib/data/beat.ts (LAST_MATCHES, MIN_PLAYED). */}
+        <Prose>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>The side</strong> is everyone who batted or bowled in at least two of its last ten matches in the format. We do not know who is injured, rested
+              or newly picked. Their figures are from their whole careers in the format.
+            </li>
+            <li>
+              <strong>Never one pot.</strong> A side that sends its best batters against spin would look good against spin. So each player is compared with their own
+              record first, and only the differences are added up. “Their own records suggest 50” means: if every batter had done against this bowling what they do
+              overall.
+            </li>
+            <li>
+              <strong>Why a side&apos;s gaps are clearer.</strong> One batter has 30 dismissals against a type of bowling, a side has 100 or more. The rule for “clear
+              gap” is the same.
+            </li>
+            <li>
+              <strong>Match-ups</strong> use the rules of the <a href="#face-to-face" className="link">face to face</a>.
             </li>
           </ul>
         </Prose>

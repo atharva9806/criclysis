@@ -7,7 +7,7 @@ import type { SideMeetings, SidePlayer, SideRecord, TeamPage } from "@/lib/contr
 import type { Record5 } from "@/lib/contract/pipeline";
 import { battersAgainst, bowlersAgainst, chance, pickEasy, pickHard, pickPhase, runsByPhase, shareOf, worstOf, type Bowler, type Contrast, type Share, type SideRow } from "@/lib/beat";
 import { verdict, type Verdict } from "@/lib/duel";
-import { FACE_BALLS, FACE_WICKETS } from "@/lib/face";
+import { FACE_BALLS, FACE_WICKETS, hardStart, settling } from "@/lib/face";
 import { fmtOfKey } from "@/lib/data/rows";
 import { decided, splitLabel, type LabelContext } from "@/lib/format";
 import { RANK_BALLS, RANK_OUTS, sum, type Tally } from "@/lib/getout";
@@ -26,6 +26,8 @@ export type SideView = {
   batters: Card[];
   bowlers: Card[];
   results: { title: string; rows: { key: string; label: string; r: Record5 }[] }[];
+  /** Whether a new batter is in the most danger, against every one of the side's kinds of bowler. */
+  hardStart: boolean;
   /** "the last 2 years" or "every match in the data" */
   period: string;
   record: Record5 | null;
@@ -172,7 +174,8 @@ export function sideView(side: SideRecord, page: TeamPage | null, period: "recen
       ].filter((x) => x.rows.length > 1)
     : [];
 
-  return { name, steps, batters, bowlers, results, period: span, record: use?.record ?? null };
+  const kinds = Object.values(side.typical.bowling);
+  return { name, steps, batters, bowlers, results, hardStart: kinds.length > 0 && kinds.every((k) => hardStart(settling(k.splits.batterIn))), period: span, record: use?.record ?? null };
 }
 
 export type Cell = { balls: number; runs: number; outs: number; v: Verdict } | null;

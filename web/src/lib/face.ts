@@ -155,6 +155,9 @@ export function averageRows(parts: readonly SpellPart[], typical: Readonly<Recor
     .sort((a, b) => Number(a.few) - Number(b.few) || b.change - a.change || b.balls - a.balls);
 }
 
+/** Whether a batter's first 20 balls are harder than the later ones, by a tenth or more. True of all bowlers in Tests, of spinners in ODIs, of nobody in T20Is. */
+export const hardStart = (s: Settling | null): s is Settling => s !== null && s.later.balls / s.later.outs >= (1.1 * s.first.balls) / s.first.outs;
+
 export type Batter = Tally & { slug: string; name: string; team: string | null };
 /** Batters who faced the bowler for long enough, by the runs each dismissal cost, steadied at the bowler's own average. */
 export function masters<T extends Tally>(rows: readonly T[], usual: Tally, limit = 6): T[] {
@@ -219,26 +222,24 @@ export function facePlan(p: FacePlanInput): FaceStep[] {
 
   // Early wickets are the same for every bowler of a kind, so the step rests on all of them.
   const { own: mine, similar } = p.settling;
-  if (similar) {
+  if (hardStart(similar)) {
     const { first, later } = similar;
     const [early, late] = [first.balls / first.outs, later.balls / later.outs];
     const expected = ((first.outs + later.outs) * first.balls) / (first.balls + later.balls);
-    if (late >= 1.1 * early) {
-      const kind = `${p.kind[0].toUpperCase()}${p.kind.slice(1)}`;
-      steps.push({
-        id: "settle",
-        tone: "bad",
-        text: "Get through your first 20 balls",
-        why: `${kind} take a wicket every ${whole(early)} balls against a batter's first 20, and every ${whole(late)} after that.${mine ? ` ${p.name}: every ${whole(mine.first.balls / mine.first.outs)}, then every ${whole(mine.later.balls / mine.later.outs)}.` : ""}`,
-        aside: `This is true of nearly every one of them, not only of ${p.name}.`,
-        clear: tail((first.outs - expected) / Math.sqrt(expected)) < RARE,
-        figures: [
-          ...(mine ? [{ label: `${p.name}, first 20`, value: mine.first.balls / mine.first.outs, digits: 0, kind: "here" as const }, { label: `${p.name}, after`, value: mine.later.balls / mine.later.outs, digits: 0, kind: "overall" as const }] : []),
-          { label: "Similar bowlers, first 20", value: early, digits: 0, kind: "similar" },
-        ],
-        measure: "Balls per wicket",
-      });
-    }
+    const kind = `${p.kind[0].toUpperCase()}${p.kind.slice(1)}`;
+    steps.push({
+      id: "settle",
+      tone: "bad",
+      text: "Get through your first 20 balls",
+      why: `${kind} take a wicket every ${whole(early)} balls against a batter's first 20, and every ${whole(late)} after that.${mine ? ` ${p.name}: every ${whole(mine.first.balls / mine.first.outs)}, then every ${whole(mine.later.balls / mine.later.outs)}.` : ""}`,
+      aside: `It holds for this kind of bowler in general, not only for ${p.name}.`,
+      clear: tail((first.outs - expected) / Math.sqrt(expected)) < RARE,
+      figures: [
+        ...(mine ? [{ label: `${p.name}, first 20`, value: mine.first.balls / mine.first.outs, digits: 0, kind: "here" as const }, { label: `${p.name}, after`, value: mine.later.balls / mine.later.outs, digits: 0, kind: "overall" as const }] : []),
+        { label: "Similar bowlers, first 20", value: early, digits: 0, kind: "similar" },
+      ],
+      measure: "Balls per wicket",
+    });
   }
 
   const rate = (r: FaceRow): FaceStep["figures"] => [

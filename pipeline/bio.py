@@ -153,12 +153,41 @@ TITLES = {"male": {"wc": "World Cup", "wt20": "T20 World Cup", "wtc": "World Tes
 _BEST = (("champion", "won"), ("winner", "won"), ("runner", "final"))
 
 
+_FORMAT_WORDS = {"test": "test", "tests": "test", "odi": "odi", "odis": "odi", "t20": "t20i", "t20i": "t20i",
+                 "t20s": "t20i", "t20is": "t20i"}
+
+
+def _captains(read: Reader) -> dict[str, str]:
+    """Captain per format, or ``all`` when the article names one for the side.
+    'A (ODI), B (T20)' in the one field is read as two; anything else with
+    several names is left out."""
+    named = {fmt: name for fmt, name in (
+        ("test", read.text("testcaptain")), ("odi", read.text("odcaptain") or read.text("odicaptain")),
+        ("t20i", read.text("t20icaptain"))) if name}
+    parts = [re.fullmatch(r"([^()]+?)\s*(?:\(([^()]*)\))?", p) for p in re.split(r",\s*", read.text("captain"))]
+    if named or not all(parts):
+        return named
+    if len(parts) == 1:
+        return {"all": parts[0].group(1)}
+    found = {_FORMAT_WORDS.get((p.group(2) or "").lower()): p.group(1) for p in parts}
+    return {} if None in found or len(found) < len(parts) else found
+
+
+def _icc(read: Reader) -> tuple[str, int | None]:
+    """The side's status in the ICC and since when. Sides that were promoted
+    have a numbered pair of fields for each step; the last one stands."""
+    status, since = "", None
+    for n in ("", "2", "3"):
+        if text := read.text(f"iccstatus{n}"):
+            status, since = text, read.year(f"iccmemberyear{n}")
+    status = re.sub(r"(?i)\s*member(ship)?\b", " member", status).strip().capitalize()
+    return re.sub(r"\b(odi|t20i|test)\b", lambda m: m.group().upper().replace("TEST", "Test"), status), since
+
+
 def team_bio(box: dict[str, str], gender: str, plain, when) -> dict:
     """What an article says about a national side; only the keys it has."""
     read = Reader(box, plain, when)
-    captains = {fmt: name for fmt, name in (
-        ("test", read.text("testcaptain")), ("odi", read.text("odcaptain") or read.text("odicaptain")),
-        ("t20i", read.text("t20icaptain")), ("all", read.text("captain"))) if name}
+    icc_status, icc_since = _icc(read)
     tournaments: dict[str, dict] = {}
     for key, name in TITLES[gender].items():
         entries = read.number(f"{key}apps")
@@ -167,16 +196,18 @@ def team_bio(box: dict[str, str], gender: str, plain, when) -> dict:
         if not entries or name in tournaments or "\0" in words:
             continue
         result = next((r for word, r in _BEST if word in words.lower()), "")
-        years = sorted({int(y) for y in _YEAR.findall(re.sub(r"\d{4}[–-](?=\d{2,4})", "", words))})
+        # An edition over two years is named by the second: "2019–21" and "2019–2021" are 2021.
+        ends = re.sub(r"\b(\d\d)\d\d[–-](\d\d)\b", r"\1\2", re.sub(r"\d{4}[–-](?=\d{4})", "", words))
+        years = sorted({int(y) for y in _YEAR.findall(ends)})
         tournaments[name] = {"entries": entries, "best": re.sub(r"\s*\(.*", "", words),
                              **({"result": result, "years": years} if result and years else {})}
     out = {
-        "nicknames": [n for part in read.texts("nickname") for n in re.split(r",\s*", part)][:MAX_NICKNAMES],
+        "nicknames": [n for part in read.texts("nickname") for n in re.split(r",\s*|\s*/\s+", part)][:MAX_NICKNAMES],
         "association": read.text("association"),
-        "captains": captains,
+        "captains": _captains(read),
         "coach": "; ".join(read.texts("coach"))[:MAX_TEXT],
-        "iccStatus": re.sub(r"(?i)\s*member(ship)?$", " member", read.text("iccstatus")).strip().capitalize(),
-        "iccSince": read.year("iccmemberyear"),
+        "iccStatus": icc_status,
+        "iccSince": icc_since,
         "testSince": read.year("teststatusyear"),
         "tournaments": tournaments,
     }

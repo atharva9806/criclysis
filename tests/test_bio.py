@@ -109,6 +109,31 @@ class TeamBio(unittest.TestCase):
                 "T20 World Cup": {"entries": 10, "best": "Runners-up", "result": "final", "years": [2014]},
                 "World Test Championship": {"entries": 3, "best": "8th place"}}})
 
+    def read(self, **fields):
+        text = "{{Infobox cricket team\n" + "\n".join(f"| {k} = {v}" for k, v in fields.items()) + "\n}}"
+        return records.parse_team_article("Someland national cricket team", text, "Someland", "male")
+
+    def test_a_promoted_side_has_its_present_status(self):
+        side = self.read(icc_status="Associate Member", icc_member_year="1965", icc_status2="[[Members|Full Member]]",
+                         icc_member_year2="1981", icc_status3="", icc_member_year3="")
+        self.assertEqual((side["iccStatus"], side["iccSince"]), ("Full member", 1981))
+        side = self.read(icc_status="Affiliate", icc_member_year="2000", icc_status2="Associate Member with ODI status",
+                         icc_member_year2="2014")
+        self.assertEqual((side["iccStatus"], side["iccSince"]), ("Associate member with ODI status", 2014))
+
+    def test_captains_named_in_one_field(self):
+        def captains(text):
+            return (self.read(captain=text, coach="C Coach") or {}).get("captains")
+        self.assertEqual(captains("[[A Batter]]<ref>x</ref>"), {"all": "A Batter"})
+        self.assertEqual(captains("A Batter (2024)"), {"all": "A Batter"})
+        self.assertEqual(captains("[[A Batter]] (ODI)<br>B Bowler (T20)"), {"odi": "A Batter", "t20i": "B Bowler"})
+        self.assertIsNone(captains("A Batter, B Bowler"))
+
+    def test_an_edition_over_two_years(self):
+        for text in ("Champions ([[2021 World Test Championship final|2019–21]])", "Champions (2019–2021)"):
+            side = self.read(wtc_apps="4", wtc_best=text)
+            self.assertEqual(side["tournaments"]["World Test Championship"]["years"], [2021])
+
     def test_another_article_is_refused(self):
         for title, name, gender in [("Someland women's national cricket team", "Someland", "male"),
                                     ("Someland national cricket team", "Someland", "female"),

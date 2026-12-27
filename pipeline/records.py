@@ -51,7 +51,7 @@ ARTICLE_BASE = "https://en.wikipedia.org/wiki/"
 
 CACHE_FILE = CACHE_DIR / "records" / "records.json"
 #: refresh.yml puts this in the actions/cache key.
-CACHE_VERSION = 3
+CACHE_VERSION = 4
 #: A record younger than this is reused. Active players' articles change after
 #: every match; the others hardly ever.
 MAX_AGE_ACTIVE = timedelta(hours=20)

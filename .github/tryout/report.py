@@ -14,7 +14,7 @@ per = {}
 for f in (out / "players").glob("*.json"):
     p = json.loads(f.read_text()); all_players += 1
     if INIT.match(p["scorecardName"]): short += 1
-    if INIT.match(p["name"]): unres.append((p["id"], p["name"], p["meta"]["fullName"], p["meta"]["cricinfoId"]))
+    if INIT.match(p["name"]): unres.append((-sum(len(x["duels"]["faced"]) + len(x["duels"]["bowledTo"]) for x in p["formats"].values()), p["name"], p["meta"]["fullName"]))
     for fmt, x in p["formats"].items():
         for side in ("faced", "bowledTo"):
             b = json.dumps(x["duels"][side], separators=(",", ":")).encode()
@@ -23,7 +23,7 @@ for f in (out / "players").glob("*.json"):
     if p["id"] in ("ba607b88", "a343262c", "fe93fd9d"): per[p["id"]] = p
 print("SIZE rows", rows, "pairs", pairs, "innings", meet, "raw MB", raw / 1e6, "packed MB", packed / 1e6)
 print("NAMES players", all_players, "initials on scorecards", short, "left with initials", len(unres))
-print("NAMES unresolved", unres[:80])
+print("NAMES unresolved", sorted(unres)[:90])
 k = per["ba607b88"]
 index = json.loads((out / "players.json").read_text())["players"]
 zampa = next(r["id"] for r in index if r["scorecardName"] == "A Zampa")

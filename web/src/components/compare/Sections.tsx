@@ -50,7 +50,7 @@ function Years({ a, b, names, d, fmt }: { a: Compared; b: Compared; names: Names
   const unit = d === "batting" ? "runs" : "wickets";
   return (
     <div className="card p-4 sm:p-5">
-      <h4 className="sub-title">{capitalise(unit)} by year</h4>
+      <h3 className="sub-title">{capitalise(unit)} by year</h3>
       <p className="mt-0.5 text-xs text-muted">{fmt ? `${FORMAT_LABEL[fmt]}s` : "All formats added up"}, in the matches with ball-by-ball data. Early years can be missing.</p>
       <PairKey names={names} className="mb-3 mt-2" />
       <ChartFrame
@@ -98,7 +98,7 @@ function ByFormat({ a, b, names, d }: { a: Compared; b: Compared; names: Names; 
           return m ? [{ key: f, label: FORMAT_LABEL[f], a: m.a, b: m.b }] : [];
         });
         const label = by.flatMap(({ rows }) => rows).find((m) => m.key === key)?.label;
-        return rows.length ? <PairBars key={key} title={`${label} by format`} sub={low.includes(key) ? "Lower is better." : undefined} rows={rows} names={names} /> : null;
+        return rows.length ? <PairBars level="h3" key={key} title={`${label} by format`} sub={low.includes(key) ? "Lower is better." : undefined} rows={rows} names={names} /> : null;
       })}
     </div>
   );

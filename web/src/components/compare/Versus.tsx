@@ -80,11 +80,11 @@ export type PairRow = { key: string; label: ReactNode; a: PairValue; b: PairValu
 export type PairValue = { value: number | null; text: string; note?: string };
 
 /** Two bars per row from the same zero, each with its value and the sample behind it. */
-export function PairBars({ title, sub, rows, names, max }: { title: ReactNode; sub?: ReactNode; rows: PairRow[]; names: Names; max?: number }) {
+export function PairBars({ title, sub, rows, names, max, level: Heading = "h4" }: { title: ReactNode; sub?: ReactNode; rows: PairRow[]; names: Names; max?: number; level?: "h3" | "h4" }) {
   const top = max ?? (Math.max(...rows.flatMap((r) => [r.a.value ?? 0, r.b.value ?? 0])) || 1);
   return (
     <div className="card p-4 sm:p-5">
-      <h4 className="sub-title">{title}</h4>
+      <Heading className="sub-title">{title}</Heading>
       {sub ? <p className="mt-0.5 text-xs leading-relaxed text-muted">{sub}</p> : null}
       <PairKey names={names} className="mt-2" />
       <ul className="mt-3 space-y-3.5">

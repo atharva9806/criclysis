@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type MatchBar = {
   key: string;
@@ -29,10 +29,15 @@ export function niceTop(n: number): number {
  * One bar per innings, oldest on the left, and every bar is a link to its
  * match. Plain elements rather than a chart library, so the bars can be
  * tabbed to, opened in a new tab, and work without JavaScript. On narrow
- * screens a long run of bars scrolls sideways.
+ * screens a bar stays wide enough to tap (24 px), and the chart scrolls
+ * sideways, starting at the newest innings.
  */
 export function MatchBars({ data, color, average, hint = "Tap a bar to open that match." }: { data: MatchBar[]; color: string; average?: number | null; hint?: string }) {
   const [active, setActive] = useState<string | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
+  }, []);
   const shown = data.find((d) => d.key === active);
   const top = niceTop(Math.max(1, average ?? 0, ...data.map((d) => d.value)));
   const best = Math.max(...data.map((d) => d.value));
@@ -48,8 +53,8 @@ export function MatchBars({ data, color, average, hint = "Tap a bar to open that
           {top % 2 === 0 ? <span className="absolute right-0 top-[calc(50%+0.5rem)] -translate-y-1/2">{top / 2}</span> : null}
           <span className="absolute bottom-0 right-0">0</span>
         </div>
-        <div className="min-w-0 flex-1 overflow-x-auto" onPointerLeave={() => setActive(null)}>
-          <div className="relative h-52 pt-6" style={{ minWidth: data.length * 12 }}>
+        <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto" onPointerLeave={() => setActive(null)}>
+          <div className="relative h-52 pt-6" style={{ minWidth: data.length * 24 }}>
             <div aria-hidden="true" className="absolute inset-x-0 bottom-0 top-6 border-b border-t" style={{ borderColor: "var(--chart-grid)" }}>
               <div className="absolute inset-x-0 top-1/2 border-t" style={{ borderColor: "var(--chart-grid)" }} />
               {average != null ? <div className="absolute inset-x-0 border-t-2 border-dashed border-fg/60" style={{ bottom: `${(100 * average) / top}%` }} /> : null}

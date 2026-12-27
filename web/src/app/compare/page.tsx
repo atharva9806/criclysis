@@ -94,7 +94,7 @@ function FaceToFaceSection({ f, a, b, names, fmt }: { f: FaceToFace; a: PlayerSu
       : elsewhere
         ? `They have not met in ${FORMAT_LABEL[fmt!]}s, but they have in another format.`
         : shared
-          ? `${names.a} and ${names.b} both play for ${shared}, so neither has bowled to the other in an international.`
+          ? `${names.a} and ${names.b} have both played for ${shared}, and we have no record of either bowling to the other in an international.`
           : `We have no record of either bowling to the other in ${fmt ? `a ${FORMAT_LABEL[fmt]}` : "an international"}. A few balls between two players who both hardly played ${fmt ? "the" : "a"} format would not be kept.`;
   return (
     <Section id="face-to-face" title="Face to face" sub={duels.length ? "Only the balls one of them bowled to the other. Runs are off the bat." : undefined}>

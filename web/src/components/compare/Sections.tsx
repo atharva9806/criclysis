@@ -179,8 +179,13 @@ export function DisciplineSection({ d, a, b, names, fmt, ctx }: { d: Discipline;
   const played = FORMATS.filter((f) => [a, b].some((c) => c.careers.some((r) => r.format === f && hasRecord(r, d))));
   const scope = fmt ? `${FORMAT_LABEL[fmt]}s` : `${formatNames(played)}${played.length > 1 ? " added up" : ""}`;
   const missing = !has.a ? names.a : !has.b ? names.b : null;
+  // Added up, one player can have a format that the other does not.
+  const lacks = fmt || missing ? [] : ([["a", a], ["b", b]] as const).flatMap(([s, c]) => {
+    const without = played.filter((f) => !c.careers.some((r) => r.format === f && hasRecord(r, d)));
+    return without.length ? [`${names[s]} has no ${d} record in ${formatNames(without)} here.`] : [];
+  });
   return (
-    <Section id={d} title={capitalise(d)} sub={`${scope}. ${missing ? `${missing} has no ${d} record here.` : (leadLine(rows, names) ?? "")}`}>
+    <Section id={d} title={capitalise(d)} sub={`${scope}. ${missing ? `${missing} has no ${d} record here.` : [leadLine(rows, names), ...lacks].filter(Boolean).join(" ")}`}>
       <div className="space-y-6">
         <MeasureTable rows={rows} names={names} caption={`${capitalise(d)} figures of ${names.a} and ${names.b}`} />
         {missing ? null : (

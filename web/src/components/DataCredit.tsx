@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { getDatasetMeta } from "@/lib/data";
 import { date } from "@/lib/format";
 
 /**
- * "Data: Cricsheet (CC BY 4.0), matches up to <date>" (docs/ARCHITECTURE.md §4.4).
+ * "Data: Cricsheet (CC BY 4.0), matches up to <date>" (docs/ARCHITECTURE.md §4.4),
+ * and where to read about what is not Cricsheet's.
  * Renders without the date when the database is unreachable, so a static
  * shell (e.g. the 404 page at build time) never fails on it.
  */
@@ -29,6 +31,10 @@ export async function DataCredit({ className = "" }: { className?: string }) {
           , matches up to <time dateTime={asOf}>{date(asOf)}</time>
         </>
       ) : null}
+      . Player photos, biodata and many player names come from{" "}
+      <Link href="/method#people" className="link">
+        other sources
+      </Link>
       .
     </p>
   );

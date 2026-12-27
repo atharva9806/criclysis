@@ -36,7 +36,10 @@ export type DuelFormat = {
   everyone: Usual;
 };
 
-/** One batter against one bowler, formats in Test, ODI, T20I order and meetings oldest first. */
+/**
+ * One batter against one bowler, formats in Test, ODI, T20I order and meetings
+ * oldest first. A format can have totals and no meetings (lib/data/duels.ts).
+ */
 export type Duel = { formats: DuelFormat[]; meetings: DuelMeeting[] };
 
 export const EMPTY: Tally = { innings: 0, runs: 0, balls: 0, dots: 0, fours: 0, sixes: 0, outs: 0 };

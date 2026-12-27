@@ -48,8 +48,11 @@ function VerdictLine({ d, batter, bowler }: { d: Duel; batter: string; bowler: s
         </p>
         <details className="mt-1 text-xs leading-relaxed text-muted">
           <summary className="inline-flex min-h-8 items-center underline decoration-dotted underline-offset-[3px]">How this is worked out</summary>
-          Expected dismissals are the runs scored, divided by the average the pair would be expected to have: the batter&apos;s own average times the bowler&apos;s, divided by the average of everyone in that format. A quarter more or fewer than that puts one side on top.
-          Run-outs are never counted, because the bowler does not get them.
+          Expected dismissals are the runs scored, divided by the average the pair would be expected to have: the batter&apos;s own average times the bowler&apos;s, divided by the average of everyone in that format. When either number, expected or real, is at least a quarter bigger than the other, one side is on top. Short
+          records are pulled towards the format&apos;s average first, so that a few innings do not decide it. Run-outs are never counted, because the bowler does not get them.{" "}
+          <Link href="/method#face-to-face" className="link">
+            The full rule
+          </Link>
         </details>
       </div>
     </div>
@@ -68,6 +71,8 @@ export function DuelCard({ d, batter, bowler, heading }: { d: Duel; batter: stri
   const top = best(d.meetings);
   const how = howOut(d.meetings);
   const several = d.formats.length > 1;
+  // Formats with totals only: the batter has too short a record there for us to keep each innings.
+  const totalsOnly = d.formats.filter((f) => !d.meetings.some((m) => m.format === f.format));
   const figures = (x: Tally) => (
     <>
       <td className="num">{int(x.innings)}</td>
@@ -96,7 +101,7 @@ export function DuelCard({ d, batter, bowler, heading }: { d: Duel; batter: stri
       <div className="space-y-6 p-4 sm:p-5">
         <StatGrid className="lg:grid-cols-6">
           <Stat label="Runs" value={int(t.runs)} sample={`off ${plural(t.balls, "ball")}, in ${plural(t.innings, "innings", "innings")}`} />
-          <Stat label="Dismissals" value={int(t.outs)} sample={how.length ? how.map((h) => `${h.how} ${h.count}`).join(", ") : "not out to this bowler"} />
+          <Stat label="Dismissals" value={int(t.outs)} sample={how.length ? how.map((h) => `${h.how} ${h.count}`).join(", ") : t.outs ? "" : "not out to this bowler"} />
           <Stat label="Average" value={num(average(t))} sample="runs per dismissal" />
           <Stat label="Strike rate" value={num(strikeRate(t), 1)} sample="runs per 100 balls" />
           <Stat label="Fours / sixes" value={`${int(t.fours)} / ${int(t.sixes)}`} sample={`${pct(dotPct(t), 0)} dot balls`} />
@@ -113,16 +118,24 @@ export function DuelCard({ d, batter, bowler, heading }: { d: Duel; batter: stri
           />
         </StatGrid>
 
-        <div>
-          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h4 className="sub-title">Every meeting</h4>
-            <p className="inline-flex items-center gap-1.5 text-xs text-muted">
-              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-negative" /> {bowler} got {batter} out
-            </p>
+        {totalsOnly.length ? (
+          <p className="text-sm text-muted">
+            {batter} has faced too few balls in {totalsOnly.map((f) => `${FORMAT_LABEL[f.format]}s`).join(" and ")} for us to keep each innings, so there we have only the totals.
+          </p>
+        ) : null}
+
+        {d.meetings.length ? (
+          <div>
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h4 className="sub-title">Every meeting</h4>
+              <p className="inline-flex items-center gap-1.5 text-xs text-muted">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-negative" /> {bowler} got {batter} out
+              </p>
+            </div>
+            <p className="mb-2 text-xs text-muted">Runs off {bowler} in each innings, oldest on the left.</p>
+            <MatchBars data={bars} color="var(--chart-1)" />
           </div>
-          <p className="mb-2 text-xs text-muted">Runs off {bowler} in each innings, oldest on the left.</p>
-          <MatchBars data={bars} color="var(--chart-1)" />
-        </div>
+        ) : null}
 
         <TableWrap caption={`${batter} against ${bowler} by format`}>
           <thead>
@@ -161,46 +174,48 @@ export function DuelCard({ d, batter, bowler, heading }: { d: Duel; batter: stri
           </tbody>
         </TableWrap>
 
-        <details className="group">
-          <summary className="inline-flex min-h-9 items-center text-sm font-medium text-accent">
-            <span className="group-open:hidden">Show all {plural(d.meetings.length, "innings", "innings")} as a table</span>
-            <span className="hidden group-open:inline">Hide the table</span>
-          </summary>
-          <div className="mt-2">
-            <TableWrap caption={`Every innings of ${batter} against ${bowler}`}>
-              <thead>
-                <tr>
-                  <th scope="col">Match</th>
-                  <th scope="col">Format</th>
-                  <th scope="col" className="num">Runs</th>
-                  <th scope="col" className="num">Balls</th>
-                  <ColHead abbr="4s" term="Fours" />
-                  <ColHead abbr="6s" term="Sixes" />
-                  <th scope="col">Out to {bowler}?</th>
-                  <th scope="col">Venue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...d.meetings].reverse().map((m, i) => (
-                  <tr key={`${m.matchId}-${m.inningsNo}-${i}`}>
-                    <th scope="row" className="whitespace-nowrap !font-normal">
-                      <Link href={`/matches/${m.matchId}`} className="link">
-                        {date(m.date)}
-                      </Link>
-                    </th>
-                    <td>{FORMAT_LABEL[m.format]}</td>
-                    <td className="num font-semibold">{int(m.runs)}</td>
-                    <td className="num">{int(m.balls)}</td>
-                    <td className="num">{int(m.fours)}</td>
-                    <td className="num">{int(m.sixes)}</td>
-                    <td className="whitespace-nowrap">{m.out || "no"}</td>
-                    <td className="text-muted">{m.venue ?? DASH}</td>
+        {d.meetings.length ? (
+          <details className="group">
+            <summary className="inline-flex min-h-9 items-center text-sm font-medium text-accent">
+              <span className="group-open:hidden">Show all {plural(d.meetings.length, "innings", "innings")} as a table</span>
+              <span className="hidden group-open:inline">Hide the table</span>
+            </summary>
+            <div className="mt-2">
+              <TableWrap caption={`Every innings of ${batter} against ${bowler}`}>
+                <thead>
+                  <tr>
+                    <th scope="col">Match</th>
+                    <th scope="col">Format</th>
+                    <th scope="col" className="num">Runs</th>
+                    <th scope="col" className="num">Balls</th>
+                    <ColHead abbr="4s" term="Fours" />
+                    <ColHead abbr="6s" term="Sixes" />
+                    <th scope="col">Out to {bowler}?</th>
+                    <th scope="col">Venue</th>
                   </tr>
-                ))}
-              </tbody>
-            </TableWrap>
-          </div>
-        </details>
+                </thead>
+                <tbody>
+                  {[...d.meetings].reverse().map((m, i) => (
+                    <tr key={`${m.matchId}-${m.inningsNo}-${i}`}>
+                      <th scope="row" className="whitespace-nowrap !font-normal">
+                        <Link href={`/matches/${m.matchId}`} className="link">
+                          {date(m.date)}
+                        </Link>
+                      </th>
+                      <td>{FORMAT_LABEL[m.format]}</td>
+                      <td className="num font-semibold">{int(m.runs)}</td>
+                      <td className="num">{int(m.balls)}</td>
+                      <td className="num">{int(m.fours)}</td>
+                      <td className="num">{int(m.sixes)}</td>
+                      <td className="whitespace-nowrap">{m.out || "no"}</td>
+                      <td className="text-muted">{m.venue ?? DASH}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableWrap>
+            </div>
+          </details>
+        ) : null}
       </div>
     </article>
   );

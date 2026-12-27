@@ -8,7 +8,7 @@ Status: the design for the v2 build (men's and women's internationals, team anal
 |---|---|---|
 | D1 | Every player is keyed by **Cricsheet person id**, never by name. | Keying by name merges different people today (R1, verified). |
 | D2 | `formatKey = "<format>-<m\|w>"` (e.g. `odi-w`) keys cohorts, database rows, models and URLs. A player's gender is stored on the player. | Women are only compared with women, and the format key alone tells men's ODI from women's ODI. |
-| D3 | The pipeline computes every number and the web reads Postgres. The only maths in TypeScript is the win-probability port and the replay state, both tested against Python output. | One source of truth, covered by Python tests. |
+| D3 | The pipeline computes every number and the web reads Postgres. The maths in TypeScript is the win-probability port and the replay state, both tested against Python output, plus sums, rates and comparisons of stored counts (`metrics.ts`, `career.ts`, `compare.ts`, `duel.ts` in `web/src/lib/`), which have unit tests. | One source of truth, covered by Python tests. |
 | D4 | Player tables stay normalised (the proven design). Team summaries are JSONB. Replays are gzip `bytea`, for every international. | Fits in 0.5 GB, and any match can be replayed. |
 | D5 | A refresh is a set of hash-guarded upserts in small transactions, not a second full copy of the data. | Two copies plus Neon's write history do not fit the free tier (§6). |
 | D6 | "Live" means the latest results from a daily Cricsheet import, plus replays in the browser. | No score API and no scraping (CLAUDE.md). |
@@ -99,11 +99,14 @@ type Fingerprint = {                                  // sha256 over sorted (nam
 
 The `formats` keys stay `"test" | "odi" | "t20i"`. The gender comes from the player, so `formatKey = `${fmt}-${G(player.gender)}``.
 
-`photo` is matched by id only: the player's ESPNcricinfo ids from Cricsheet's people register, Wikidata's ESPNcricinfo player id (P2697, checked through its formatter URL) and image (P18), then Commons for the thumbnail and credit. Ambiguous ids get no photo. The UI must show "Photo: {author}, {license}" with the image (`web/src/components/PlayerPhoto.tsx`). See `DATA_SOURCES.md` §3.
+`name` is the name to show ("Joe Root") and `scorecardName` the one on Cricsheet's scorecards ("JE Root"). `pipeline/names.py` picks `name` in this order: the title of the player's English Wikipedia article without a note in brackets, the English label of their Wikidata item, the full name we hold, the scorecard name. The first two are matched by id and need `build --records`. The slug is made from `scorecardName`, so a page keeps its address when the shown name changes. Names inside other files (`vsBowler`, `vsBatter`, team leaders, `playerOfMatch`) are the shown ones. Replay files keep the scorecard names, and `getReplay` puts the shown ones in their place.
+
+`photo` is matched by id only: the player's ESPNcricinfo ids from Cricsheet's people register, then Wikidata's ESPNcricinfo player id (P2697, checked through its formatter URL). The candidates are the picture in the player's Wikipedia infobox (known only with `--records`) and Wikidata's image (P18), in that order. Commons gives each one's thumbnail, credit and shape. The first acceptable one that is not wide is used, else the least wide. Wide means a `ratio` (width over height) above 1.15; one of unknown shape counts as not wide. Ambiguous ids get no photo. The UI must show "Photo: {author}, {license}" with the image (`web/src/components/PlayerPhoto.tsx`). See `DATA_SOURCES.md` §3.
 
 ```ts
 type PlayersIndex = { players: Array<{
   id: PersonId; slug: string; name: string; fullName: string;
+  scorecardName: string;                              // the name on Cricsheet's scorecards
   gender: Gender;                                     // NEW
   teams: string[]; teamIds: TeamId[];                 // teamIds NEW
   country: string; role: string; battingHand: string; bowlingType: string; bowlingLabel: string;
@@ -120,12 +123,15 @@ type PlayersIndex = { players: Array<{
 
 type PlayerFile = {
   id: PersonId; slug: string; name: string;
+  scorecardName: string;                              // the name on Cricsheet's scorecards
   gender: Gender;                                     // NEW
   meta: { bowlingType: string; battingHand: string; role: string; country: string; cricinfoId: string;
           fullName: string; born: string; teams: string[]; teamIds: TeamId[] /* NEW */;
           debut: string; lastPlayed: string; gender: Gender /* NEW */;
           photo?: PlayerPhoto /* NEW, optional */ };
   formats: Partial<Record<Fmt, FormatPayload>>;
+  record?: CareerRecord;                              // only with `build --records`; see below
+  bio?: PlayerBio;                                    // the same
 };
 
 // Optional enrichment from Wikimedia Commons (pipeline/photos.py), only with `build --photos`.
@@ -137,13 +143,29 @@ type PlayerPhoto = {
   author: string;            // Commons "Artist", HTML stripped; "Unknown author" when empty
   license: string;           // Commons "LicenseShortName", e.g. "CC BY-SA 4.0", "Public domain"
   licenseUrl: string | null; // Commons "LicenseUrl"; null when there is none (public domain, usually)
+  ratio?: number;            // width over height of the original; absent when Commons does not say
 };
 
 // `record` on the player file (pipeline/records.py), only with `build --records`: each format's career
 // figures from the player's English Wikipedia article, with how they compare with ours
 // (DATA_SOURCES.md §4; the types are CareerRecord and RecordFigures in web/src/lib/contract/pipeline.ts).
 // The site lays them over career_stats for the statuses fuller, only and mixed (web/src/lib/career.ts).
-//
+
+// `bio` on the player file (pipeline/bio.py), only with `build --records`: who the player is, from the infobox of
+// the same article, plus awards from Wikidata (DATA_SOURCES.md §6). Every key but `source` is optional: a value that
+// cannot be read plainly is left out, and so is a date our own innings contradict (check_player_bio).
+type PlayerBio = {
+  source: BioSource;
+  fullName?: string; born?: string; birthPlace?: string; died?: string;      // dates are YYYY-MM-DD
+  heightCm?: number; nicknames?: string[]; role?: string; batting?: string; bowling?: string;
+  span?: string;                                                             // "2008–present"
+  debuts?: Partial<Record<Fmt, { date: string; against: string; cap?: number }>>;
+  last?: Partial<Record<Fmt, { date: string; against: string }>>;
+  clubs?: { name: string; years: string }[];                                 // at most 24
+  awards?: { name: string; years: number[] }[];                              // Wikidata "award received" (P166)
+};
+type BioSource = { title: string; url: string; revision: number; checked: string };   // the article, CC BY-SA 4.0
+
 // `manifest.quality` (pipeline/audit.py, `python -m pipeline audit`): the checks and their failures, official
 // matches held per formatKey, and every disagreement with Wikipedia. Shown on /fact-check.
 
@@ -153,6 +175,7 @@ type FormatPayload = {
   matches: number;                                    // NEW: appearances in info.players (XIs)
   strengths: Claim[]; weaknesses: Claim[];            // at most 12 each, ranked (unchanged)
   profile: Record<string, { label: string; value: number; percentile: number; discipline: "batting" | "bowling"; balls: number }>;
+  duels: Duels;                                       // everyone the player faced or bowled to in this format (§1.10)
   batting?: {
     overall: BatSplit;
     milestones: { fifties: number; hundreds: number; oneFifties: number; doubleHundreds: number;
@@ -167,7 +190,7 @@ type FormatPayload = {
     byHome: Rec<BatSplit>; byInningsNo: Rec<BatSplit>; byChase: Rec<BatSplit>; byPosition: Rec<BatSplit>;
     byYear: Rec<BatSplit>;
     dismissals: Rec<number>; dismissedByType: Rec<number>;
-    vsBowler: Record<PersonId, BatSplit & { name: string }>;   // CHANGED: keyed by id; gated; top 40 by balls
+    vsBowler: Record<PersonId, BatSplit & { name: string }>;   // CHANGED: keyed by id; gated; top 40 by balls; outs are that bowler's wickets
     innings: Array<{ m: MatchId; d: string; vs: string; g: string; c: string; r: number; b: number;
                      f4: number; f6: number; out: boolean; pos: number; inn: number; chase: boolean;
                      how: string; by: string; byId: PersonId | "" /* NEW */ }>;
@@ -186,6 +209,13 @@ type FormatPayload = {
     vsBatter: Record<PersonId, BowlSplit & { name: string }>;  // CHANGED
     innings: Array<{ m: MatchId; d: string; vs: string; g: string; c: string; b: number; r: number; w: number; md: number }>;
   };
+};
+// Not gated and not capped. By the opponent's person id, most balls first; a batter's meetings are oldest first.
+type Duels = {
+  faced: Record<PersonId, Array<[matchId: MatchId, inningsNo: number, runs: number, balls: number, dots: number,
+                                 fours: number, sixes: number, out: string]>>;   // out: how this bowler got them out, or ""
+  bowledTo: Record<PersonId, [innings: number, runs: number, balls: number, dots: number,
+                              fours: number, sixes: number, wickets: number]>;   // the innings are in the batter's file
 };
 type Rec<T> = Record<string, T>;
 type BatSplit = { balls: number; runs: number; outs: number; fours: number; sixes: number; dots: number; innings: number;
@@ -272,7 +302,19 @@ type TeamsIndex = { schemaVersion: 2; teams: Array<{
 }> };
 
 type TeamFile = { schemaVersion: 2; id: TeamId; name: string; gender: Gender; label: string;
-                  formats: Partial<Record<Fmt, TeamFormat>> };
+                  formats: Partial<Record<Fmt, TeamFormat>>;
+                  bio?: TeamBio };                            // only with `build --records`
+
+// From the infobox of the side's Wikipedia article (pipeline/bio.py). Every key but `source` is optional.
+type TeamBio = {
+  source: BioSource;                                          // §1.4
+  nicknames?: string[]; association?: string; coach?: string;
+  captains?: Partial<Record<Fmt | "all", string>>;            // `all`: the article names one captain for the side
+  iccStatus?: string; iccSince?: number;                      // the present status, and the year it was given
+  testSince?: number;                                         // the year of Test status, not of the first Test
+  tournaments?: Partial<Record<"World Cup" | "T20 World Cup" | "World Test Championship",
+    { entries: number; best: string; result?: "won" | "final"; years?: number[] }>>;   // years: titles won, or finals lost
+};
 type TeamFormat = {
   formatKey: FormatKey;
   span: { first: string; last: string };
@@ -311,6 +353,8 @@ type PhaseRow = { phase: string; label: string; innings: number; balls: number; 
 ```
 
 `slug` is null when the player is below the export gates and has no page.
+
+World titles are checked against the finals in `matches.json` (`check_team_bio`): a title that a final we hold gives to another side is dropped, and a final won that the article does not have yet is added. Each correction is a `biodata:` line in the build log.
 
 ### 1.8 `winprob.json` (CHANGED)
 
@@ -419,7 +463,14 @@ Examples (indexes illustrative):
   - Phases come from `config.PHASES`.
 - **Batting splits** come in two kinds.
   - About the match (`byOpposition`, `byCountry`, `byVenue`, `byGroundAssist`, `byGroundScoring`, `byHome`, `byInningsNo`, `byChase`, `byYear`, `byPosition`): every dismissal counts, as in `overall`.
-  - About the ball faced (`byType`, `byFamily`, `byPhase`, `byEntry`, `byTypePhase`, `vsBowler`): only dismissals while facing count. A run-out at the other end is in none of them, so their averages run slightly above the career average. Claims compare each kind with a career figure counted the same way.
+  - About the ball faced (`byType`, `byFamily`, `byPhase`, `byEntry`, `byTypePhase`, `vsBowler`): only dismissals while facing count. A run-out at the other end is in none of them, so their averages run slightly above the career average. Claims compare each kind with a career figure counted the same way. `vsBowler` is stricter: it counts only the wickets that bowler took.
+- **Face to face** (`Aggregator._add_meetings`, shown by `web/src/lib/duel.ts`).
+  - A meeting is one batter against one bowler in one innings. Super overs are left out, as everywhere.
+  - A ball faced is any ball but a wide; a no-ball counts. Runs are off the bat. A dot is a ball faced from which nobody scored, extras included.
+  - A wicket is one credited to the bowler, so never a run-out. A stumping off a wide counts, without a ball faced.
+  - `duels` is part of a format's payload, and a player has one only in a format where they faced 60 balls, bowled 240 or took 5 wickets. The site reads a pair from the batter's side. In a format where the batter has none, it takes the totals from the bowler's `bowledTo` (without the innings); where neither has one, the meetings are not shown.
+  - **Expected dismissals.** For each format, the runs scored divided by `batter average × bowler average ÷ format average`. The batter's average is against every bowler and the bowler's against every batter, both from `duels`. Each is steadied with 10 wickets at the format's average, which is batting runs over bowlers' wickets, summed over `career_stats` for the formatKey. The formats are then added up.
+  - **Who is on top.** Nobody below 60 balls. Otherwise `lead = (expected + 0.5) / (actual + 0.5)`: 1.25 or more puts the batter on top, 0.8 or less the bowler, anything between is even. The rate of scoring plays no part.
 - **Bowling-type rows.**
   - Only balls from bowlers whose type is known, and wickets credited to the bowler.
   - Batting (`battingVsType`): balls faced and the batter's runs. Bowling (`bowlingByType`): legal balls and the runs charged to the bowler.
@@ -469,12 +520,15 @@ enums  gender(male,female)  format(test,odi,t20i)  discipline(batting,bowling)
 
 players                                    PK id
   id serial | source_id text NOT NULL UNIQUE (Cricsheet person id) | slug text NOT NULL UNIQUE
-  name text NOT NULL | full_name text | gender gender NOT NULL | country text
+  name text NOT NULL (the name to show) | scorecard_name text NULL (Cricsheet's; migration 0003)
+  full_name text | gender gender NOT NULL | country text
   teams text[] NOT NULL default '{}' | team_ids text[] NOT NULL default '{}'
   role text | batting_hand text | bowling_type text | cricinfo_id text | born text
   debut date | last_played date | sample_balls int NOT NULL
   photo_thumb_url, photo_page_url, photo_author, photo_license, photo_license_url text NULL   -- §1.4 PlayerPhoto; migration 0001
+  photo_ratio real NULL                                -- width over height; migration 0003
   record jsonb NULL                                    -- §1.4 career record from Wikipedia; migration 0002
+  bio jsonb NULL                                       -- §1.4 PlayerBio; migration 0003
   overall_rating real NULL | form_index real NULL      -- reserved, unpopulated; never rendered
   content_hash text NOT NULL | updated_at timestamptz NOT NULL default now()
   idx (gender, last_played)
@@ -487,6 +541,11 @@ career_stats   -- one row per player x formatKey     PK (player_id, format_key)
   best_wickets int NULL | best_runs int NULL | bowl_avg real NULL | bowl_econ real NULL | bowl_sr real NULL
   strengths smallint | weaknesses smallint
   stats_hash text NOT NULL | analysis_hash text NOT NULL     -- drive incremental import (§3)
+
+duels          -- who faced whom (§1.4 Duels); migration 0003     PK (player_id, format_key)
+  player_id int FK players ON DELETE CASCADE | format_key format_key
+  faced json NOT NULL | bowled_to json NOT NULL          -- json, not jsonb: keeps the order, only read whole
+  content_hash text NOT NULL
 
 innings        -- no PK; replaced per (player_id, format_key)
   player_id int FK CASCADE | format_key | discipline | match_id text NOT NULL | played_on date NOT NULL
@@ -521,7 +580,7 @@ dismissal_counts                            idx (player_id, format_key)
 
 teams                                       PK id
   id text ('india-w') | name text | gender gender | label text | first_match date | last_match date
-  matches int | content_hash text           idx (gender, name)
+  matches int | bio jsonb NULL (§1.7 TeamBio; migration 0003) | content_hash text           idx (gender, name)
 
 team_summaries                              PK (team_id, format_key)
   team_id text FK teams CASCADE | format_key | matches, won, lost, tied, drawn, no_result int | win_pct real NULL
@@ -563,10 +622,11 @@ dataset_meta   -- one row per import run; the "active" dataset is the latest sta
 
 | Source | Tables | Key | Replace unit |
 |---|---|---|---|
-| `players.json` and `players/<slug>.json` `.meta` (including `photo`) | players | source_id | row when `content_hash` differs |
-| `formats.<fmt>` without strengths, weaknesses and profile | career_stats, innings, yearly_stats, splits, dismissal_counts | (player_id, format_key) | all five when `stats_hash` differs |
+| `players.json` and `players/<slug>.json` `.meta` (including `photo`), `.record` and `.bio` | players | source_id | row when `content_hash` differs |
+| `formats.<fmt>` without duels, strengths, weaknesses and profile | career_stats, innings, yearly_stats, splits, dismissal_counts | (player_id, format_key) | all five when `stats_hash` differs |
 | `formats.<fmt>` strengths, weaknesses and profile | traits, profile_dimensions | (player_id, format_key) | both when `analysis_hash` differs |
-| `teams/index.json` and `teams/*.json` | teams, team_summaries | id; (team_id, format_key) | row hash |
+| `formats.<fmt>.duels` | duels | (player_id, format_key) | row when `content_hash` differs |
+| `teams/index.json` and `teams/*.json` (including `bio`) | teams, team_summaries | id; (team_id, format_key) | row hash |
 | `venues.json` | venues | key | row hash |
 | `matches.json` and `replays/index.json` | matches (featured_rank) | id | row hash |
 | `replays/<id>.json.gz` | match_replays | match_id | sha256 of the file |
@@ -574,7 +634,7 @@ dataset_meta   -- one row per import run; the "active" dataset is the latest sta
 | `manifest.json` and `cohorts.json` | dataset_meta | new row per run | |
 
 Field details:
-- **players.photo_\*:** from `meta.photo` (or the index row's `photo`). A player without a photo has no `photo_*` keys in the hashed row, so their `content_hash` is the same as before photos existed; a new, changed or removed photo changes it.
+- **players.photo_\*:** from `meta.photo` (or the index row's `photo`). A player without a photo has no `photo_*` keys in the hashed row, so their `content_hash` is the same as before photos existed; a new, changed or removed photo changes it. `bio` and `record` are left out in the same way.
 - **innings:**
   - `m`→match_id, `d`→played_on, `vs`→opponent, `inn`→innings_no.
   - Batting: `r`→runs, `b`→balls_faced, `f4`, `f6`, `out`, `pos`, `chase`, `how`→dismissal (`""`→null), `byId`→dismissed_by_id.
@@ -598,10 +658,15 @@ The step numbers below are the ones the comments in `refresh.yml` cite. Steps 4 
 3. `python -m pipeline fingerprint --out data/out/fingerprint.json`.
 4. `npm run check-fingerprint -- ../data/out/fingerprint.json` compares against the latest complete `dataset_meta.source_fingerprint` and prints `changed` or `unchanged`. If unchanged, steps 5 to 8 are skipped and the run ends successfully with an "Unchanged, skipped" notice. The check is skipped (so everything is rebuilt) when `force=true`, when `import=false`, or when `DATABASE_URL` is missing.
 5. Build, then check the replays in Python:
-   - `python -m pipeline build --genders male female --photos --records`. `--photos` adds player photos (§1.4, `DATA_SOURCES.md` §3) with one Wikidata query and about one Commons call per 50 photos. The answers are cached in `.cache/photos/photos.json` for six days; `actions/cache` keeps that directory under the key `player-photos-v<cache version>-<ISO week>` (restore-keys `player-photos-v<cache version>-`), restored before the build and saved after it, both allowed to fail. The first run of a week starts from the newest earlier cache, refreshes it and saves it; later runs that week reuse it and make no requests. An outage means cached photos or none, never a failed build. The build log has two summary lines, copied to the run summary, and any Wikidata or Commons failure also becomes a warning:
-     - `photos: N players with a cricinfo id, M matched on Wikidata, I with an image, K accepted (licences: CC BY-SA 4.0 n, …), J rejected (GFDL n, file missing on Commons n [File:…; up to 3 examples], …)[, U without Commons metadata]`. Reasons other than a licence (file missing, invalid title, no thumbnail, no licence given) name up to 3 example files. Commons calls count every request, including the repeats for files answered without a thumbnail.
+   - `python -m pipeline build --genders male female --photos --records`. Whatever the order of the flags, the records step runs before the photos step, because an infobox also names the picture it shows. `--photos` adds player photos (§1.4, `DATA_SOURCES.md` §3) with one Wikidata query and about one Commons call per 50 files, at most two files a player. The answers are cached in `.cache/photos/photos.json` for six days; `actions/cache` keeps that directory under the key `player-photos-v<cache version>-<ISO week>` (restore-keys `player-photos-v<cache version>-`), restored before the build and saved after it, both allowed to fail. The first run of a week starts from the newest earlier cache, refreshes it and saves it; later runs that week reuse it and make no requests. An outage means cached photos or none, never a failed build. The build log has two summary lines for photos, copied to the run summary, and any Wikidata or Commons failure also becomes a warning:
+     - `photos: N players with a cricinfo id, M matched on Wikidata, I with an image, K accepted (licences: CC BY-SA 4.0 n, …), W of them wide, J rejected (GFDL n, file missing on Commons n [File:…; up to 3 examples], …)[, U without Commons metadata]`. Reasons other than a licence (file missing, invalid title, no thumbnail, no licence given) name up to 3 example files. Commons calls count every request, including the repeats for files answered without a thumbnail.
      - `photos: wikidata <queried, n ESPNcricinfo ids | cached from <date> | unavailable (…)>; commons C calls (F failed), X files fetched, Y from the cache[ (Z older than 6 days)][; skipped: …]`
-     - `--records` adds the career records (`DATA_SOURCES.md` §4) with one Wikidata query and one Wikipedia call per 50 articles. The answers are cached in `.cache/records/records.json`: 20 hours for players active in the last 120 days, six days for the rest. `actions/cache` keeps the directory under `career-records-v<cache version>-<date>`, with restore-keys as for the photos. Its `records:` lines go to the run summary.
+     - `--records` adds the career records (`DATA_SOURCES.md` §4), the shown names, the biodata of players and teams and the awards (`DATA_SOURCES.md` §6), with two Wikidata queries and one Wikipedia call per 50 articles. The answers are cached in `.cache/records/records.json`: 20 hours for national sides and for players active in the last 120 days, six days for the other players and the Wikidata lists. `actions/cache` keeps the directory under `career-records-v<cache version>-<date>`, with restore-keys as for the photos. Its `records:` lines go to the run summary:
+       - `records: N players, M matched to a Wikipedia article, K with international figures in the infobox[; skipped: …]`
+       - `records: wikidata <queried, n players | cached from <date> | unavailable, …>; C calls (F failed), A articles read, the rest cached`
+       - `records: biodata of P players and S of T sides; awards of W players`
+       - `records: N players compared; formats: fuller n, agrees n, …`, then one line for each of the first 40 disagreements.
+     - The cache versions are `CACHE_VERSION` in `pipeline/photos.py` (3) and `pipeline/records.py` (5). They are part of the cache keys, so raising one starts an empty cache and the next build asks for everything again.
    - `python -m pipeline winprob --genders male female`
    - `python -m pipeline replays --all --genders male female`
    - `python -m pipeline verify-replays --data data/out` checks every replay against the rest of the build (§1.9): innings totals, wickets, legal balls and penalty runs against `matches.json`, bowler figures against the player files, and team top bowlers against the replays summed. It lists the first mismatches and fails the run.
@@ -634,6 +699,7 @@ If any step fails, the import never starts or stops at a batch boundary, and the
    - For each player-format whose `stats_hash` differs: delete and re-insert innings, yearly_stats, splits and dismissal_counts.
    - For each whose `analysis_hash` differs: delete and re-insert traits and profile_dimensions.
    - Then upsert `career_stats`.
+   - Upsert the `duels` row where its own `content_hash` differs (also preloaded), so a change in the match-ups rewrites nothing else.
    - Inserts are multi-row, at most 1,000 rows per statement, which keeps well under Postgres's 65,535 bind-parameter limit.
    - After every 1,000 changed player-formats, run `VACUUM (ANALYZE)` on the churned tables outside a transaction, so freed space is reused and peak bloat stays near 1.2x.
    - Hashes are sha1 of stable-stringified JSON (keys sorted).
@@ -676,18 +742,18 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 | Route | Owner (phase 1) | Shows | Queries (all indexed) |
 |---|---|---|---|
 | `/` | B | Coverage per formatKey, latest 8 results, featured replays, run and wicket leaders with a Men/Women toggle | `getDatasetMeta`, `getLatestResults({limit:8})`, `listReplayable({featured:true})`, `getLeaders(fk, metric, 8)`: `career_stats JOIN players WHERE format_key=$1 ORDER BY runs DESC LIMIT 8` |
-| `/players?q&gender&format&team&role&sort&page` | B | Paginated table (50 rows) | `listPlayers`: `players JOIN career_stats` filtered, `ORDER BY <sort> LIMIT 50 OFFSET n`, `count(*) OVER()`. "All formats" uses `SUM … GROUP BY p.id`. Innings are never loaded. |
-| `/players/[slug]?f=odi` | B | Header (gender, teams, debut and last match, "since <first date>" coverage note); overall career (batting and bowling totals over every format from summed counts, `lib/career.ts`, with a row per format and runs or wickets per year); strengths and weaknesses with value, baseline, cohort median, percentile and balls; percentile radar; matchups by type, family, phase, type×phase and stage of innings; opposition, venue, country, home, chase and position tables; head-to-heads; career by year; recent innings and form; dismissals | `getPlayerProfile`: 1 + 7 parallel queries `WHERE player_id=$1 [AND format_key=$2]`; innings `JOIN matches` for venue. `getCareerYears`: `yearly_stats` for all formats, only when a chart needs it |
-| `/compare?a&b&f` | B | Two players side by side, with a note when the genders differ (different cohorts) | `getPlayerSummary` ×2 (career_stats and profile_dimensions) |
+| `/players?q&gender&format&team&role&sort&page` | B | Paginated table (50 rows); a search accepts either name, then near ones (§4.3) | `listPlayers`: `players JOIN career_stats` filtered, `ORDER BY <sort> LIMIT 50 OFFSET n`, `count(*) OVER()`. "All formats" uses `SUM … GROUP BY p.id`. Innings are never loaded. |
+| `/players/[slug]?f=odi` | B | Header (gender, teams, debut and last match, "since <first date>" coverage note); overall career (batting and bowling totals over every format from summed counts, `lib/career.ts`, with a row per format and runs or wickets per year); in every format: the latest matches, biodata and awards, and the opponents met most, each opening the face to face; strengths and weaknesses with value, baseline, cohort median, percentile and balls; percentiles, batting and bowling apart; matchups by type, family, phase, type×phase and stage of innings; opposition, venue, country, home, chase and position tables; head-to-heads; career by year; recent innings, each linking its match, and form; dismissals | `getPlayerProfile`: 1 + 7 parallel queries `WHERE player_id=$1 [AND format_key=$2]`; innings `JOIN matches` for venue. `getCareerYears`: `yearly_stats` for all formats, only when a chart needs it. `getLatestMatches`, `getPlayerBreakdown`, `getRivals` |
+| `/compare?a&b&f` | B | Two players side by side, over every format or one (`f`): face to face with every meeting; batting and bowling, each with career figures, by format, by year and in the same situations; how they got out; percentiles in one format, batting and bowling apart, with a note when the genders differ (different cohorts); biodata. `a` and `b` are slugs or typed names; the form also sends `aid` and `bid`, the slugs behind the names it showed | `getPlayerSummary` ×2 (career_stats and profile_dimensions; twice more for the percentiles' format), `getFaceToFace`, `getPlayerBreakdown` ×2, `getCareerYears` ×2; `searchPlayers` for a typed name |
 | `/strategy?mode=player\|team&…` | B | Dossiers built only from traits, splits and team summaries; every line carries its number and sample size | `buildPlayerDossier(slug, fk)`, `buildMatchupPlan(teamId, oppId, fmt)` |
 | `/teams?gender` | B | Teams grouped by gender, with records per format | `listTeams`: `teams JOIN team_summaries` |
-| `/teams/[teamId]?f=` | B | Every section of §1.7 plus recent results | `getTeam`: a team_summaries row plus `matches WHERE (team1_id=$1 OR team2_id=$1) AND format_key=$2 ORDER BY end_date DESC LIMIT 10` |
+| `/teams/[teamId]?f=` | B | About the team in every format (world titles, team facts, finals, most player-of-the-match awards), then every section of §1.7 plus recent results | `getTeam`: a team_summaries row plus `matches WHERE (team1_id=$1 OR team2_id=$1) AND format_key=$2 ORDER BY end_date DESC LIMIT 10`; `getTeamAbout` |
 | `/teams/[teamId]/vs/[oppId]?f=` | B | Head-to-head summary and every match between the two | `getHeadToHead` |
 | `/matches?gender&format&team&year&page` | B | Index of all matches | `listMatches` (index on format_key, end_date) |
 | `/matches/[id]` | C | Header, result, toss, player of the match, innings totals, full scorecard and worm built from the replay, win-probability curve when eligible, link to the replay | `getMatch`, `getReplay`, `getWinModel` |
 | `/live` | C | Latest 12 results (filter chips); "Replay a match" (featured plus recent limited-overs); an explanation of what "live" means here and the date the data runs to | `getLatestResults`, `listReplayable`, `getDatasetMeta` |
 | `/live/[matchId]` | C | Replay player: scoreboard, ball ticker, controls (play, pause, 1×/5×/20×, step ball or over, scrubber), win probability and curve so far, projected score with 80% band, par (venue par with match count, otherwise format par), required rate, matchup card, both XIs with their top strength and weakness | `getMatch`, `getReplay`, `getReplayContext` |
-| `/method` | E (copy from F) | Sources, Cricsheet credit, thresholds, cohorts, win-prob validation per formatKey, coverage | `getDatasetMeta`, `getWinModel` |
+| `/method` | E (copy from F) | Sources, Cricsheet credit, names, biodata and photos, thresholds, cohorts, percentiles, face to face, win-prob validation per formatKey, coverage | `getDatasetMeta`, `getWinModel` |
 
 Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-found.tsx`.
 
@@ -698,6 +764,8 @@ Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-f
 | `GET /api/health` | B | `{ ok, dataset: { buildId, generatedAt, importedAt, ageHours, stale: ageHours > 72 } }` |
 | `GET /api/meta` | B | Public subset of the active `dataset_meta` row |
 | `GET /api/players`, `/api/players/[slug]` | B | `listPlayers`, `getPlayerProfile` |
+| `GET /api/players/search?q=` | B | `searchPlayers`: `{ hits, loose }`, at most 8 players, for the search box. Nothing below 2 characters. The CDN keeps an answer for a day |
+| `GET /api/photo/[slug]?v=&s=` | B | The player's photo, fetched from Wikimedia Commons (`web/src/lib/photo.ts`), because Commons answers some browsers with HTTP 429. Only files stored for our players, and only from Wikimedia's hosts, so it is no open proxy. `v` is a fingerprint of the file, so a new photo gets a new address; `s=120` asks for the 120 px size. The CDN keeps a photo for 30 days and browsers for 7. When Commons refuses, times out (8 seconds) or sends no usable image: a 302 to the file itself, not cached. No photo: 404 |
 | `GET /api/teams`, `/api/teams/[teamId]` | B | `listTeams`, `getTeam` |
 | `GET /api/matches`, `/api/matches/[id]` | B | `listMatches`, `getMatch` |
 | `POST /api/revalidate` | B | Checks the `x-revalidate-secret` header, then revalidates (§3.5) |
@@ -712,13 +780,20 @@ Deleted: `/api/live`, `/api/sync`, `/api/strategy`, `lib/live.ts`, `lib/seed.ts`
 ```ts
 listPlayers(q: { search?: string; gender?: Gender; format?: Fmt; teamId?: string; role?: string;
                  sort?: "runs"|"wickets"|"batAvg"|"batSr"|"bowlAvg"|"econ"|"name"; page?: number; pageSize?: number })
-  : Promise<{ rows: PlayerListRow[]; total: number; page: number; pageSize: number }>;
+  : Promise<{ rows: PlayerListRow[]; total: number; page: number; pageSize: number; minBalls: number | null; loose: boolean }>;
+searchPlayers(q: string, limit?: number): Promise<{ hits: PlayerHit[]; loose: boolean }>;     // 8 unless asked
 getPlayerProfile(slug: string, fmt?: Fmt): Promise<PlayerProfile | null>;
 getPlayerSummary(slug: string, fmt?: Fmt): Promise<PlayerSummary | null>;
 getCareerYears(slug: string): Promise<CareerYearRow[]>;        // runs and wickets per year, every format
+getLatestMatches(slug: string, limit?: number): Promise<PlayerMatchRow[]>;                   // 6 unless asked, any format
+getPlayerBreakdown(slug: string): Promise<PlayerBreakdown | null>;   // splits, dismissals and awards for Compare
+getFaceToFace(slugA: string, slugB: string): Promise<FaceToFace>;    // { ready, aBatting, bBatting }
+getRivals(slug: string, fmt?: Fmt): Promise<Rivals | null>;          // the opponents met most, by balls
+getPhotoFile(slug: string): Promise<string | null>;                  // the file on Commons, for /api/photo
 getLeaders(fk: FormatKey, metric: "runs" | "wickets", limit: number): Promise<LeaderRow[]>;
 listTeams(gender?: Gender): Promise<TeamListRow[]>;
 getTeam(teamId: string, fmt?: Fmt): Promise<TeamPage | null>;
+getTeamAbout(teamId: string): Promise<TeamAbout | null>;            // biodata, finals, player-of-the-match awards
 getHeadToHead(teamId: string, oppId: string, fmt: Fmt): Promise<{ summary: H2HRow | null; matches: MatchRow[] }>;
 listMatches(q: { gender?: Gender; format?: Fmt; teamId?: string; year?: number; page?: number; pageSize?: number })
   : Promise<{ rows: MatchRow[]; total: number }>;
@@ -742,6 +817,10 @@ type ReplayContext = {
 };
 ```
 
+**Searching for a player** (`searchSteps`) tries three things and stops at the first that finds anyone: every word typed appears in the shown name, the scorecard name, the full name or the title of the Wikipedia article; the surname with the same first letter before it ("Joy Root" finds Joe Root); the surname alone. `loose` says that one of the last two was needed.
+
+**Before the first import with match-ups**, `getFaceToFace` returns `ready: false` and `getRivals` null when the `duels` table does not exist yet, and the pages say that the meetings come with the next refresh. The other new columns have no such guard: the migration must run before the new site serves pages.
+
 The `MatchRow`, `PlayerProfile` and other row types live in `web/src/lib/contract/db.ts`, created in Phase 0. The JSON types from §1 live in `web/src/lib/contract/pipeline.ts`.
 
 ### 4.4 Display rules (every stream)
@@ -750,6 +829,8 @@ The `MatchRow`, `PlayerProfile` and other row types live in `web/src/lib/contrac
 - Team win percentages are hidden below `teamMinMatches`; venue averages below `venueMinInnings`.
 - Every claim shows its sample size.
 - Cricsheet (CC BY 4.0) is credited in the footer and on every data view, together with the "data as of" date.
+- Biodata links its Wikipedia article and licence (CC BY-SA 4.0) and gives the day it was read. A list of small photos ends with the credits of every photo in it; the search box, which has no room for them, points to each player's page.
+- A wide photo is shown whole, never cropped to the upright frame.
 - Team lists come from Cricsheet `teams`. The `country` metadata is secondary.
 - A player's main side is the national side they represented most often in the format and gender shown (over every format on the profile header), counted from the matches in which they have a stored batting or bowling innings. Composite sides (Asia XI, Africa XI, ICC World XI) always come after national ones. The pipeline's `teams` is alphabetical; the data layer orders it (`web/src/lib/teams/order.ts`), so `teams[0]` is the side to show.
 - Win probability, projected score and par are shown only for `odi`/`t20i` matches whose `method` is null and whose scheduled and target overs are the full format. Otherwise the UI states why they are missing.
@@ -971,6 +1052,7 @@ Branches: `feat/pipeline-v2`, `feat/db-importer`, `feat/replay-engine`, `ci/refr
 - Assumption, as given: women's adds 35 to 50% of men's volume.
 - Data total: about 123 to 137 MB. With Postgres and Neon fixed overhead (catalogs; estimated at 10 to 30 MB, unverified): **≈ 135 to 170 MB**.
 - Ground ratings, the new splits and claims, and the teams' recent window add about 8 MB. That is worked out from the full build of 26 Dec 2026: 54,658 more split rows and 3,455 more claims at the row sizes measured on a 143-player import (105 and 428 bytes, indexes included), plus 1.2 MB measured for teams and venues.
+- **Measured:** the import of 26 Dec 2026 (GitHub Actions run 51992672241) left a database of 170.8 MB, before the match-ups. In the full build of 27 Dec 2026 the match-ups are 7,711 `duels` rows holding 29.4 MB of JSON, which a rough test (zlib, fastest level) packed into 15.5 MB. Their size in Postgres, and that of the biodata, is in the size report of the first import that has them.
 - A naive port (every exported row, derived columns stored, venue text kept in innings) would be about 115 MB for men's, or about 175 to 210 MB in total.
 
 **Peak headroom on the 0.5 GB (about 512 MB) cap.**

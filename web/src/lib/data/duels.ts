@@ -2,7 +2,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { careerStats, matches, players } from "@/db/schema";
 import type { BowledTo, Fmt, FormatKey, Gender, Meeting, PersonId, PlayerPhoto } from "@/lib/contract/pipeline";
-import { add, tallyOf, type Duel, type DuelMeeting, type Tally, type Usual } from "@/lib/duel";
+import { add, tallyOf, EMPTY, type Duel, type DuelMeeting, type Tally, type Usual } from "@/lib/duel";
 import { cached } from "./cache";
 import { toPlayerPhoto } from "./players";
 import { isCompositeSide } from "@/lib/teams/order";
@@ -35,7 +35,16 @@ const getFormatTotals = cached("getFormatTotals", loadFormatTotals);
 
 type Person = { id: number; sourceId: string };
 
-/** Every innings of the batter against the bowler. Null when they never met. */
+const tallyFrom = (t: BowledTo): Tally => {
+  const [innings, runs, balls, dots, fours, sixes, outs] = t.map(Number);
+  return { innings, runs, balls, dots, fours, sixes, outs };
+};
+
+/**
+ * Every innings of the batter against the bowler. Null when they never met.
+ * A player has a row only in a format they have a record in, so where the
+ * batter has none the bowler's row gives the totals, without the innings.
+ */
 async function duel(batter: Person, bowler: Person, everyone: Partial<Record<FormatKey, Usual>>): Promise<Duel | null> {
   const [bat, bowl] = await Promise.all([
     db.execute<{ fk: FormatKey; met: Meeting[] | null; usual: Usual }>(sql`
@@ -43,16 +52,19 @@ async function duel(batter: Person, bowler: Person, everyone: Partial<Record<For
         SELECT json_build_object('runs', sum((m->>2)::int), 'balls', sum((m->>3)::int), 'outs', count(*) FILTER (WHERE m->>7 <> ''))
         FROM json_each(d.faced) e, json_array_elements(e.value) m) AS usual
       FROM duels d WHERE d.player_id = ${batter.id} AND d.faced->${bowler.sourceId}::text IS NOT NULL`),
-    db.execute<{ fk: FormatKey; usual: Usual }>(sql`
-      SELECT d.format_key AS fk, (
+    db.execute<{ fk: FormatKey; met: BowledTo | null; usual: Usual }>(sql`
+      SELECT d.format_key AS fk, d.bowled_to->${batter.sourceId}::text AS met, (
         SELECT json_build_object('runs', sum((e.value->>1)::int), 'balls', sum((e.value->>2)::int), 'outs', sum((e.value->>6)::int))
         FROM json_each(d.bowled_to) e) AS usual
       FROM duels d WHERE d.player_id = ${bowler.id}`),
   ]);
   const rows = bat.rows.filter((r) => r.met?.length);
-  if (!rows.length) return null;
+  const totalsOnly = bowl.rows.filter((b) => b.met && !rows.some((r) => r.fk === b.fk));
+  if (!rows.length && !totalsOnly.length) return null;
   const ids = [...new Set(rows.flatMap((r) => r.met!.map((m) => m[0])))];
-  const played = await db.select({ id: matches.id, date: matches.startDate, venue: matches.venue, event: matches.eventName }).from(matches).where(inArray(matches.id, ids));
+  const played = ids.length
+    ? await db.select({ id: matches.id, date: matches.startDate, venue: matches.venue, event: matches.eventName }).from(matches).where(inArray(matches.id, ids))
+    : [];
   const match = new Map(played.map((m) => [m.id, m]));
   const meetings: DuelMeeting[] = rows
     .flatMap((r) =>
@@ -62,14 +74,11 @@ async function duel(batter: Person, bowler: Person, everyone: Partial<Record<For
       }),
     )
     .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.matchId.localeCompare(b.matchId) || a.inningsNo - b.inningsNo);
-  const formats = rows
-    .map((r) => ({
-      format: fmtOfKey(r.fk),
-      tally: tallyOf(meetings.filter((m) => m.format === fmtOfKey(r.fk))),
-      batter: usual(r.usual),
-      bowler: usual(bowl.rows.find((b) => b.fk === r.fk)?.usual ?? null),
-      everyone: usual(everyone[r.fk] ?? null),
-    }))
+  const formats = [
+    ...rows.map((r) => ({ fk: r.fk, tally: tallyOf(meetings.filter((m) => m.format === fmtOfKey(r.fk))), batter: usual(r.usual) })),
+    ...totalsOnly.map((b) => ({ fk: b.fk, tally: b.met ? tallyFrom(b.met) : EMPTY, batter: usual(null) })),
+  ]
+    .map(({ fk, ...f }) => ({ format: fmtOfKey(fk), ...f, bowler: usual(bowl.rows.find((b) => b.fk === fk)?.usual ?? null), everyone: usual(everyone[fk] ?? null) }))
     .sort((a, b) => ORDER[a.format] - ORDER[b.format]);
   return { formats, meetings };
 }
@@ -119,9 +128,8 @@ async function loadRivals(slug: string, fmt?: Fmt): Promise<Rivals | null> {
   const sum = (found: { fk: FormatKey; id: PersonId; t: BowledTo }[]) => {
     const by = new Map<PersonId, { tally: Tally; formats: Fmt[] }>();
     for (const { fk, id, t } of found) {
-      const [innings, runs, balls, dots, fours, sixes, outs] = t.map(Number);
       const old = by.get(id);
-      const tally = { innings, runs, balls, dots, fours, sixes, outs };
+      const tally = tallyFrom(t);
       by.set(id, { tally: old ? add(old.tally, tally) : tally, formats: [...(old?.formats ?? []), fmtOfKey(fk)].sort((a, b) => ORDER[a] - ORDER[b]) });
     }
     return [...by].sort(([, a], [, b]) => b.tally.balls - a.tally.balls || b.tally.runs - a.tally.runs).slice(0, TOP);

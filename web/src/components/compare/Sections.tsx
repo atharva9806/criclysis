@@ -299,7 +299,7 @@ export function BioSection({ a, b, names, styles, today }: { a: Compared; b: Com
               <BioCredit source={s} />
             </span>
           ))}
-          . Player-of-the-match awards are counted from Cricsheet, in the matches in our data.
+          . Other awards are from Wikidata (CC0). Player-of-the-match awards are counted from Cricsheet, in the matches in our data.
         </p>
       ) : null}
     </Section>

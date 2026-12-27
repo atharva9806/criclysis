@@ -36,8 +36,8 @@ export function teamFacts(bio: TeamBio | null): Fact[] {
     captains ? { key: "captain", label: captains.includes(";") ? "Captains" : "Captain", value: captains } : null,
     bio.coach ? { key: "coach", label: "Coach", value: bio.coach } : null,
     bio.association ? { key: "association", label: "Run by", value: bio.association } : null,
-    bio.iccStatus ? { key: "icc", label: "ICC status", value: bio.iccStatus, note: bio.iccSince ? `ICC member since ${bio.iccSince}` : undefined } : null,
-    bio.testSince ? { key: "test", label: "First Test", value: String(bio.testSince) } : null,
+    bio.iccStatus ? { key: "icc", label: "ICC status", value: bio.iccStatus, note: bio.iccSince ? `since ${bio.iccSince}` : undefined } : null,
+    bio.testSince ? { key: "test", label: "Test status", value: `Since ${bio.testSince}` } : null,
   ];
   return all.filter((f) => f !== null);
 }

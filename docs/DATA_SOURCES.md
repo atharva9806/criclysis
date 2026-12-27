@@ -2,25 +2,28 @@
 
 This file records where every field on Criclysis comes from, under what
 licence, and what the data does *not* cover. Counts are from the 9 Nov 2026
-build (GitHub Actions run 42620030605); the data is refreshed every 6 hours.
+build (GitHub Actions run 42620030605) unless another date is given; the data
+is refreshed every 6 hours.
 
 In short:
 
 | Source | What it provides | Licence |
 |---|---|---|
 | [Cricsheet](https://cricsheet.org) JSON archives | Every ball of every match: batter, bowler, runs, extras, wickets, plus match info | CC BY 4.0 |
-| Cricsheet people register (`register/people.csv`) | A link from ESPNcricinfo player ids to Cricsheet person ids, used to attach bowling styles and photos | CC BY 4.0 |
+| Cricsheet people register (`register/people.csv`) | A link from ESPNcricinfo player ids to Cricsheet person ids, used to attach bowling styles, career records, names, biodata and photos | CC BY 4.0 |
 | `data/player_styles.csv` | Bowling style, batting hand, role and country | Not open data; see section 2 |
 | `data/styles.csv` | 72 hand-curated corrections | Part of this repository |
-| [Wikidata](https://www.wikidata.org) and [Wikimedia Commons](https://commons.wikimedia.org) | Player photos, each with its author and licence; never a number | Per image: CC0, public domain, CC BY, CC BY-SA or GODL-India; see section 3 |
-
-| [English Wikipedia](https://en.wikipedia.org) career tables | Career totals where Cricsheet lacks matches, and a check on every other career | CC BY-SA 4.0; see section 4 |
+| [Wikimedia Commons](https://commons.wikimedia.org) | Player photos, each with its author and licence; never a number | Per image: CC0, public domain, CC BY, CC BY-SA or GODL-India; see section 3 |
+| [Wikidata](https://www.wikidata.org) | The link from a player's ESPNcricinfo id to their article and image; awards; the name of players without an article | CC0; see sections 3 and 6 |
+| [English Wikipedia](https://en.wikipedia.org) articles | Career totals where Cricsheet lacks matches, and a check on every other career (section 4); the names players are shown by, and biodata of players and teams (section 6) | CC BY-SA 4.0 |
 
 Nothing else is used. There is no live-score API, no scraping and no paid
 feed. The pipeline uses the network in three places: `python -m pipeline
 fetch`, which downloads Cricsheet's files; `build --photos`, which asks
 Wikidata and Commons for photos (section 3); and `build --records`, which asks
-Wikidata and Wikipedia for career records (section 4).
+Wikidata and Wikipedia for career records (section 4), names, biodata and
+awards (section 6). The website itself fetches one thing: the photo files,
+from Commons.
 
 ## 1. Ball-by-ball match data: Cricsheet
 
@@ -165,7 +168,7 @@ The Method page shows the same per-format count from the current build.
 
 ## 3. Player photos: Wikidata and Wikimedia Commons
 
-Photos are optional decoration on the player page, never data. `build
+Photos are optional decoration, never data. `build
 --photos` (`pipeline/photos.py`), which the data refresh runs, finds them by
 id only:
 
@@ -175,10 +178,20 @@ id only:
    ESPNcricinfo player id (property P2697) and its image (P18). The same
    query reads P2697's formatter URL, and the join is refused unless it
    points at espncricinfo.com.
-3. The Commons API, 50 files per call, gives each image's 480px thumbnail,
-   author (`Artist`, as plain text) and licence (`LicenseShortName`,
-   `LicenseUrl`).
+3. The player's Wikipedia infobox can name a picture too. The career-records
+   step (section 4) reads it from the article that the same Wikidata item
+   leads to. It is usually a closer portrait than Wikidata's image, so it is
+   tried first. Pictures that the article crops with a template are skipped,
+   because the site could not show the same part.
+4. The Commons API, 50 files per call, gives each image's 480px thumbnail,
+   author (`Artist`, as plain text), licence (`LicenseShortName`,
+   `LicenseUrl`), and width and height.
 
+- **Which one is shown.** The first acceptable image that is not wide, else
+  the least wide. Wide means more than 1.15 times as wide as it is high: in an
+  upright frame, the middle of a wide action shot can be the crowd instead of
+  the player. The site shows wide photos whole. In the full build of 27 Dec
+  2026, 983 of 5,399 players have a photo, and 138 of those are wide.
 - **Licences.** Only CC0, public domain, CC BY and CC BY-SA (any version) and
   the Government Open Data Licence – India (GODL-India, reuse with
   attribution; many Indian government photos) are kept. Everything else
@@ -196,15 +209,24 @@ id only:
   mobile host), all as https; anything else is refused, so the site never
   hotlinks from another host. Without a thumbnail, the original on
   `upload.wikimedia.org` is scaled with `Special:FilePath/<name>?width=480`.
-- **Credit.** Every photo is shown with "Photo: author, licence", linked to
-  the file's Commons page and the licence. The Method page explains the
+- **How the site serves them.** Pages point at the site's own address,
+  `/api/photo/<slug>`. It fetches the file from Commons and lets the CDN (the
+  network of servers in front of the site) keep it for 30 days, because
+  Commons answers some browsers with HTTP 429, "too many requests". It serves
+  only files stored for our own players. When Commons refuses the site as
+  well, the browser is sent to the file on Commons.
+- **Credit.** Large photos carry "Photo: author, licence", linked to
+  the file's Commons page and the licence. On cards the credit opens from a
+  "©" link on the photo, and a list of small photos ends with the credits of
+  every photo in it. The search box says that each player's page has the
+  credit. The Method page explains the
   source. Nothing comes from Cricbuzz, ESPNcricinfo or photo agencies.
 - **Nothing guessed.** An ESPNcricinfo id claimed by two Wikidata items, a
   player whose ids lead to two items, and an item two players lead to all
   get no photo.
 - **Politeness.** A User-Agent naming the project and its repository, two
   seconds between requests, `maxlag`, and few calls: one query and about one
-  Commons call per 50 photos, then nothing for six days (the answers are
+  Commons call per 50 files (at most two files a player), then nothing for six days (the answers are
   cached in `.cache/photos/photos.json`, which the refresh keeps between runs).
   `pipeline/net.py` exempts exactly the two API endpoints from its
   `robots.txt` check: Wikimedia's `robots.txt` addresses crawlers, and these
@@ -254,7 +276,9 @@ Wikipedia:
   was read.
 - **Politeness and outages.** As for photos: a User-Agent naming the project,
   two seconds between requests, `maxlag`, about 60 calls for everyone and then
-  only what may have changed (daily for active players, weekly for the rest).
+  only what may have changed (daily for active players and national sides,
+  weekly for the rest). The full build of 27 Dec 2026 started from an empty
+  cache and read 3,066 articles in 62 calls.
   An outage means cached records.
 - **Limits.** Wikipedia is written by volunteers. It can lag, and it can be
   wrong in ways these checks do not catch.
@@ -264,11 +288,78 @@ Wikipedia:
 `python -m pipeline audit` (`pipeline/audit.py`) runs in every refresh, before
 the import. It works every career total, yearly record, rate, player list and
 team record out again from the innings and matches, and checks that the career
-tables were read in full. One wrong sum stops the refresh, and the site keeps
-its last good data. It also compares Cricsheet with itself (match totals
+tables were read in full. It also checks every batter v bowler match-up: the
+bowlers a batter faced in an innings must account for all of its balls, runs,
+fours and sixes, only the bowler on the scorecard may have the wicket, and the
+batter's file and the bowler's file must say the same. In the full build of
+27 Dec 2026 none of those 649,058 comparisons failed. One wrong sum stops the
+refresh, and the site keeps its last good data. It also compares Cricsheet with itself (match totals
 against the stated result and target); the few matches that disagree are
 listed, not corrected. The outcome is stored in `manifest.json` (`quality`)
 and shown on the site's `/fact-check` page.
+
+## 6. Names, biodata and awards: Wikipedia and Wikidata
+
+`build --records` reads these from the articles it already has for section 4,
+so the player is found by id in the same way. None of it is used in any
+figure.
+
+### The name a player is shown by
+
+Cricsheet names most players as a scorecard does: "JE Root". The site shows
+the name people use (`pipeline/names.py`), the first of these that exists:
+
+1. the title of the player's English Wikipedia article, without a note in
+   brackets: "Steve Smith (cricketer)" becomes "Steve Smith";
+2. the English name on the player's Wikidata entry;
+3. the full name in `data/player_styles.csv` (section 2), shortened to first
+   name and surname when the scorecard has one initial and the same surname. A
+   full name of more than four words is taken for a legal one and not shown;
+4. the scorecard name.
+
+The scorecard name is kept as `scorecardName`. It still makes the page
+address, and search accepts either name. In the full build of 27 Dec 2026,
+3,882 of 5,399 players have initials on the scorecard, and 424 are still shown
+with them.
+
+### Biodata
+
+- **Players.** Full name, birth date and birthplace, date of death, height,
+  nicknames, role, batting and bowling style, the years of the international
+  career, first and last match in each format with cap number, and domestic
+  and league teams. Where the article has no full name, role or style, the
+  site shows the one from section 2.
+- **Teams.** Nicknames, governing body, captains, coach, ICC status, the year
+  of Test status, and entries and best result in the World Cup, the T20 World
+  Cup and the World Test Championship.
+- **Licence and credit.** CC BY-SA 4.0. Every biodata section links the
+  article and the licence, and gives the day the article was read.
+- **How much there is.** In the full build of 27 Dec 2026: 2,749 of 5,399
+  players, and 198 of the 199 national sides (all but Swaziland's men). The
+  three composite sides, such as the ICC World XI, are not looked up. Not
+  every article has every fact: 2,719 players have a birth date, 767 a height.
+- **Left out.** A value that cannot be read plainly. A debut dated after the
+  player's first innings here in that format, or a last match dated before
+  their latest one: the article is wrong or behind. A birth date that would
+  put the first match before the age of 10 or after 60, and a date of death
+  before the last match here. For teams, a world title that a final we hold
+  gives to another side; a final won that the article does not have yet is
+  added.
+- **Limits.** Everything else is as the article says. Volunteers write it, it
+  can be wrong or out of date, and our match data cannot check a height, a
+  birthplace, a captain or a coach. World titles from before our coverage are
+  not checked either.
+
+### Awards
+
+Awards such as "Wisden Cricketer of the Year", with their years, are the
+player's "award received" entries (P166) on Wikidata, whose data is CC0. They
+include honours from outside cricket. Wikidata does not list every award, so a
+player without one may still have won it. In the full build of 27 Dec 2026, 182
+players have any.
+
+Player-of-the-match awards are not from there: they are counted from
+Cricsheet's match files, so they cover only the matches we hold.
 
 ## What is not in the data
 
@@ -285,6 +376,10 @@ and shown on the site's `/fact-check` page.
 - **Partial careers** for players whose careers began before ball-by-ball
   coverage (see Coverage above): only their career totals are complete, and
   only when Wikipedia has their record (section 4).
+- **Missing meetings.** The face to face lists a pair's meetings in a format
+  only when the batter has a record here in that format: 60 balls faced, 240
+  balls bowled or 5 wickets. Where only the bowler has one, it shows the
+  totals without the innings. Where neither has one, it shows nothing.
 - **One person id, two people.** Four Cricsheet person ids appear in both
   men's and women's matches. In each case Cricsheet's registry gives one id
   to two different people:

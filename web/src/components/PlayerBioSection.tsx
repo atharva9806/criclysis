@@ -104,7 +104,17 @@ export function PlayerBioSection({
       </div>
       {bio ? (
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          Biodata from <BioCredit source={bio.source} />. Dates that disagree with our match data are left out. Player-of-the-match awards are counted from Cricsheet.
+          Biodata from <BioCredit source={bio.source} />. Dates that disagree with our match data are left out. Player-of-the-match awards are counted from Cricsheet
+          {awards.length ? (
+            <>
+              ; the other awards are from{" "}
+              <a href="https://www.wikidata.org/" className="link">
+                Wikidata
+              </a>{" "}
+              (CC0)
+            </>
+          ) : null}
+          .
         </p>
       ) : null}
     </Section>

@@ -37,7 +37,7 @@ describe("teamFacts", () => {
   it("words one and several, and says since when only where it is known", () => {
     const of = (b: Partial<TeamBio>) => teamFacts(bio(b)).map((f) => [f.label, f.value, f.note]);
     expect(of({ nicknames: ["Men in Blue"], captains: { all: "A" }, iccStatus: "Full member", iccSince: 1926, testSince: 1932 })).toEqual([
-      ["Nickname", "Men in Blue", undefined], ["Captain", "A", undefined], ["ICC status", "Full member", "ICC member since 1926"], ["First Test", "1932", undefined],
+      ["Nickname", "Men in Blue", undefined], ["Captain", "A", undefined], ["ICC status", "Full member", "since 1926"], ["Test status", "Since 1932", undefined],
     ]);
     expect(of({ nicknames: ["Baggy Greens", "Aussies"], captains: { test: "A", odi: "B" }, iccStatus: "Associate member" })).toEqual([
       ["Nicknames", "Baggy Greens, Aussies", undefined], ["Captains", "A (Test); B (ODI)", undefined], ["ICC status", "Associate member", undefined],

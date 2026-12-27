@@ -11,6 +11,13 @@ describe("GLOSSARY", () => {
   });
 });
 
+describe("face to face", () => {
+  it("says which balls and which dismissals count", () => {
+    expect(GLOSSARY.ballFaced.meaning).toMatch(/except a wide.*no-ball counts/);
+    expect(GLOSSARY.faceToFace.meaning).toMatch(/run-outs are not counted/);
+  });
+});
+
 describe("metricTerm", () => {
   it("tells a batting strike rate from a bowling one", () => {
     expect(metricTerm("batting", "strike_rate")).toBe("strikeRate");

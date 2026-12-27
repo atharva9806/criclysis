@@ -59,9 +59,14 @@ async function loadSearch(typed: string, more = false): Promise<SearchAnswer> {
     }
   }
 
-  // Names of teams and events are no names of players; "Kohli" is no name of a match.
-  const wantsPlayers = q.words.length > 0 && names.length === 0 && !q.year;
-  const people = wantsPlayers ? await searchPlayers(q.words.join(" "), more ? 20 : 6) : { hits: [], loose: false };
+  // "Kohli" is no name of a match. A team can be part of a player's name, though (Chris Jordan, and Sam Curran, whose
+  // first name is Samoa's code), so with a team named a player needs every word as a whole word of their name.
+  const wantsPlayers = q.words.length > 0 && !q.year;
+  const most = more ? 20 : 6;
+  let people = wantsPlayers ? await searchPlayers(q.words.join(" "), most, names.length > 0) : { hits: [], loose: false };
+  // "Sam Curran" with a slip, or "India Kohli".
+  const unknown = wantsPlayers && names.length > 0 && rest.length > 0 && !people.hits.length && !(await matchHits(q, names, rest, 1)).length;
+  if (unknown) people = await searchPlayers(q.words.join(" "), most);
   const exact = people.hits.length > 0 && !people.loose;
   // A slip in a team's name should not bring players with a similar surname, nor the other way round.
   const showTeams = !(found.loose && exact);

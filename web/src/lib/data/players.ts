@@ -384,6 +384,12 @@ export function searchSteps(q: string): SQL[] {
   return [every, sql`${surname} AND ${initial}`, surname];
 }
 
+/** Every word typed as a whole word of the player's name. Letters and digits only, so nothing in it is a pattern. */
+function wholeWords(q: string): SQL[] {
+  const words = q.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).slice(0, 6);
+  return words.length ? [sql.join(words.map((w) => sql`concat_ws(' ', p.name, p.record->>'title') ~* ${`\\m${w}\\M`}`), sql` AND `)] : [];
+}
+
 /** Every player's names, for spellings that no part of a name contains. */
 async function loadNameIndex(): Promise<[id: number, names: string, balls: number][]> {
   const rows = await db.select({ id: players.id, name: players.name, card: players.scorecardName, balls: players.sampleBalls }).from(players);
@@ -402,11 +408,15 @@ async function nearNames(q: string, limit: number): Promise<number[]> {
   return near.sort((a, b) => a.n - b.n || b.balls - a.balls).slice(0, limit).map((x) => x.id);
 }
 
-/** Players for a search box, the ones with the most cricket first. `loose` when only a near name was found. */
-async function loadPlayerSearch(typed: string, limit = 8): Promise<{ hits: PlayerHit[]; loose: boolean }> {
+/**
+ * Players for a search box, the ones with the most cricket first. `loose` when
+ * only a near name was found. With `whole`, only players who have every word
+ * typed as a whole word of their name: "Sam" finds Sam Curran, not Samson.
+ */
+async function loadPlayerSearch(typed: string, limit = 8, whole = false): Promise<{ hits: PlayerHit[]; loose: boolean }> {
   const q = typed.replace(/\p{Cc}+/gu, " "); // Postgres refuses a null byte
-  const steps = searchSteps(q);
-  for (let step = 0; step <= steps.length; step++) {
+  const steps = whole ? wholeWords(q) : searchSteps(q);
+  for (let step = 0; step < steps.length + (whole ? 0 : 1); step++) {
     let where = steps[step];
     let order = sql`(lower(p.name) = lower(${q.trim()})) DESC, p.sample_balls DESC, p.id ASC`;
     if (!where) {

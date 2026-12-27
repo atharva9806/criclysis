@@ -64,7 +64,7 @@ function handSplits(handHow: Readonly<Record<string, number>>): Split[] {
 
 const rateOf = (t: { balls: number; outs: number } | null) => (t && t.balls ? t.outs / t.balls : 0);
 
-export function faceView(record: Pick<FaceRecord, "player" | "formatKey" | "bowling" | "masters">, labels: LabelContext): FaceView | null {
+export function faceView(record: Pick<FaceRecord, "formatKey" | "bowling" | "masters"> & { player: Pick<FaceRecord["player"], "scorecardName"> }, labels: LabelContext): FaceView | null {
   const b = record.bowling;
   if (!b) return null;
   const name = shortName(record.player.scorecardName);

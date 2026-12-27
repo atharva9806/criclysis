@@ -45,7 +45,7 @@ function Figures({ s }: { s: PlanStep }) {
 const OTHERS = { hard: "Similar batters find it harder than usual too.", even: "For similar batters it makes little difference.", easy: "Similar batters find it easier than usual." };
 
 /** "Similar batters ..." beside a step, worded for whether they agree with it. */
-export function othersText(s: Pick<StepView, "id" | "others">): string | null {
+export function othersText(s: { id: string; others: StepView["others"] }): string | null {
   if (!s.others) return null;
   return s.id === "avoid" && s.others !== "even" ? (s.others === "easy" ? "Similar batters find it easier than usual too." : "Similar batters find it harder than usual.") : OTHERS[s.others];
 }
@@ -78,10 +78,10 @@ export function StepList({ steps, note, none }: { steps: PlanStep[]; note: strin
           <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">{note}</p>
           <ol className="card mt-4 overflow-hidden">
             {steps.map((s, i) => (
-              <li key={s.id} className="grid grid-cols-[2.75rem_1fr] gap-x-3 border-t border-line px-4 py-5 first:border-t-0 sm:grid-cols-[4rem_1fr] sm:px-6 lg:grid-cols-[4.5rem_1fr_minmax(0,25rem)] lg:items-center lg:gap-x-6">
-                <span aria-hidden="true" className="score text-[3rem] text-accent sm:text-[3.75rem]">{i + 1}</span>
+              <li key={s.id} className="grid grid-cols-[2.75rem_1fr] gap-x-3 border-t border-line px-4 py-5 first:border-t-0 sm:grid-cols-[4rem_1fr] sm:px-6 lg:grid-cols-[4.5rem_1fr_minmax(0,25rem)] lg:items-center lg:gap-x-6 print:grid-cols-[2rem_1fr_16rem] print:items-center print:py-2">
+                <span aria-hidden="true" className="score text-[3rem] text-accent sm:text-[3.75rem] print:text-[2rem]">{i + 1}</span>
                 <div className="min-w-0">
-                  <h3 className="font-display text-[1.625rem] font-extrabold uppercase leading-[1.02] text-balance sm:text-[2rem]">{s.text}</h3>
+                  <h3 className="font-display text-[1.625rem] font-extrabold uppercase leading-[1.02] text-balance sm:text-[2rem] print:text-xl">{s.text}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed">
                     {s.why} {s.aside ? <span className="text-muted">{s.aside}</span> : null}
                   </p>
@@ -89,7 +89,7 @@ export function StepList({ steps, note, none }: { steps: PlanStep[]; note: strin
                     <LuckMark clear={s.clear} />
                   </p>
                 </div>
-                <div className="col-span-2 mt-4 sm:col-span-1 sm:col-start-2 lg:col-start-3 lg:mt-0">
+                <div className="col-span-2 mt-4 sm:col-span-1 sm:col-start-2 lg:col-start-3 lg:mt-0 print:col-span-1 print:col-start-3 print:mt-0">
                   <Figures s={s} />
                 </div>
               </li>

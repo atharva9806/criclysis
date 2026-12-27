@@ -79,8 +79,9 @@ export async function battingOf(ids: readonly number[], fk: FormatKey): Promise<
     const group: Group = 2 * above >= all ? "top" : "lower";
     const counts = (kind: string) => Object.fromEntries(outs.filter((o) => o.playerId === career.id && o.kind === kind).map((o) => [o.subject, o.count]));
     // Dismissals while facing, when they are kept; else every dismissal, a run-out at the other end included.
-    const usual = rest.ballInOver ? sum(Object.values(rest.ballInOver)) : { balls: career.balls, runs: career.runs ?? 0, outs: career.outs ?? 0 };
-    out.set(career.id, { usual, parts: rest, how: counts("how"), familyHow: counts("familyHow"), group, typical: typical[group] });
+    const every = { balls: career.balls, runs: career.runs ?? 0, outs: career.outs ?? 0 };
+    const usual = rest.ballInOver ? sum(Object.values(rest.ballInOver)) : every;
+    out.set(career.id, { usual, every, parts: rest, how: counts("how"), familyHow: counts("familyHow"), group, typical: typical[group] });
   }
   return out;
 }

@@ -5,6 +5,7 @@ import { fmtParam, str, type SearchParams } from "@/lib/params";
 import { PageHeader } from "@/components/data";
 import { SectionSkeleton } from "@/components/Loading";
 import { GetOutMode } from "@/components/strategy/getout/GetOutMode";
+import { BeatMode } from "@/components/strategy/beat/BeatMode";
 import { FaceMode } from "@/components/strategy/face/FaceMode";
 import { PlayerMode } from "@/components/strategy/PlayerMode";
 import { TeamMode } from "@/components/strategy/TeamMode";
@@ -12,7 +13,7 @@ import { TeamMode } from "@/components/strategy/TeamMode";
 export default async function StrategyPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const asked = str(sp.mode);
-  const mode = asked === "team" || asked === "out" || asked === "face" ? asked : "player";
+  const mode = asked === "team" || asked === "out" || asked === "face" || asked === "beat" ? asked : "player";
   const fmt = fmtParam(sp.f);
   const meta = await getDatasetMeta();
 
@@ -22,17 +23,20 @@ export default async function StrategyPage({ searchParams }: { searchParams: Pro
         eyebrow="Strategy"
         title="Game plans from the record."
         // With a plan on the page, the plan comes first; its own "How this plan is made" says the same.
-        sub={(mode === "team" ? str(sp.team) && str(sp.opp) : str(sp.p)) ? undefined : "Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."}
+        sub={(mode === "team" ? str(sp.team) && str(sp.opp) : mode === "beat" ? str(sp.opp) : str(sp.p)) ? undefined : "Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."}
       />
-      <nav className="segmented max-sm:grid max-sm:grid-cols-2 max-sm:text-center max-sm:[&>a]:px-1.5 max-sm:[&>a]:leading-tight" aria-label="Mode">
+      <nav className="segmented print:hidden max-sm:grid max-sm:grid-cols-2 max-sm:text-center max-sm:[&>a]:px-1.5 max-sm:[&>a]:leading-tight" aria-label="Mode">
         <Link href="/strategy?mode=player" aria-current={mode === "player" ? "true" : undefined}>Plan for a player</Link>
         <Link href="/strategy?mode=out" aria-current={mode === "out" ? "true" : undefined}>Get a player out</Link>
         <Link href="/strategy?mode=face" aria-current={mode === "face" ? "true" : undefined}>Face a bowler</Link>
+        <Link href="/strategy?mode=beat" aria-current={mode === "beat" ? "true" : undefined}>Beat a team</Link>
         <Link href="/strategy?mode=team" aria-current={mode === "team" ? "true" : undefined}>Plan for a match</Link>
       </nav>
       {mode === "out" ? (
         // Not streamed, and no loading.tsx beside this page: a streamed plan would stay hidden without JavaScript.
         <GetOutMode p={str(sp.p)} fmt={fmt} meta={meta} />
+      ) : mode === "beat" ? (
+        <BeatMode opp={str(sp.opp)} team={str(sp.team)} fmt={fmt} period={str(sp.period) === "all" ? "all" : "recent"} meta={meta} />
       ) : mode === "face" ? (
         <FaceMode p={str(sp.p)} fmt={fmt} meta={meta} />
       ) : (

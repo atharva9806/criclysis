@@ -16,3 +16,4 @@ export { buildPlayerDossier } from "./strategy-player";
 export { buildMatchupPlan } from "./strategy-team";
 export { getGetOut } from "./getout";
 export { getFace } from "./face";
+export { getSide, getSideMeetings } from "./beat";

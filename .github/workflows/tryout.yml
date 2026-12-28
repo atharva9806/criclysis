@@ -1,0 +1,55 @@
+name: Styles try-out (temporary)
+
+# Temporary, on feat/open-styles only: what each open source knows about
+# every player's batting and bowling style. Runs only when this file
+# changes. No secrets, no import, no database, nothing pushed.
+# Run: 1
+
+on:
+  push:
+    branches: [feat/open-styles]
+    paths: [".github/workflows/tryout.yml"]
+
+concurrency:
+  group: styles-tryout
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUNBUFFERED: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Cached archives
+        id: archives
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/raw
+          key: tryout-archives-1
+      - name: Fetch the Cricsheet archives
+        if: steps.archives.outputs.cache-hit != 'true'
+        run: python -m pipeline fetch --refresh --no-mirror --formats test odi t20i
+      - name: Cache the archives
+        if: steps.archives.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/raw
+          key: tryout-archives-1
+      - name: Records cached by the refresh
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/records
+          key: career-records-v6-none
+          restore-keys: career-records-v6-
+      - name: Measure
+        run: python .github/tryout/measure.py 2>&1

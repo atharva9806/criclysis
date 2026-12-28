@@ -3,13 +3,16 @@ import type { SearchHit } from "@/lib/search";
 import { Flag } from "./broadcast/Flag";
 import { PlayerPhoto } from "./PlayerPhoto";
 
-function Mark({ h }: { h: SearchHit }) {
+/** Where the image of a flag is, from its code (lib/teams/flags.ts). */
+export type FlagAt = (code: string | null | undefined) => string | null;
+
+function Mark({ h, flagAt }: { h: SearchHit; flagAt: FlagAt }) {
   if (h.kind === "player") return <PlayerPhoto photo={h.photo ?? null} name={h.title} team={h.team ?? null} size="xs" credit="list" />;
   if (h.marks?.length)
     return (
       <span className="flex w-10 shrink-0 items-center justify-center gap-1">
         {h.marks.slice(0, 2).map((m) => (
-          <Flag key={m.name} mark={m} size={h.marks!.length > 1 ? "xs" : "sm"} />
+          <Flag key={m.name} mark={{ ...m, flagSrc: flagAt(m.flag) }} size={h.marks!.length > 1 ? "xs" : "sm"} />
         ))}
       </span>
     );
@@ -22,10 +25,10 @@ function Mark({ h }: { h: SearchHit }) {
   );
 }
 
-export function HitRow({ h }: { h: SearchHit }) {
+export function HitRow({ h, flagAt }: { h: SearchHit; flagAt: FlagAt }) {
   return (
     <span className="flex min-h-9 items-center gap-3">
-      <Mark h={h} />
+      <Mark h={h} flagAt={flagAt} />
       <span className="min-w-0">
         <span className="block truncate text-sm font-semibold">{h.title}</span>
         {h.sub ? <span className="block truncate text-xs text-muted">{h.sub}</span> : null}

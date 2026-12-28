@@ -2,7 +2,9 @@
  * Flag images from flag-icons (MIT, (c) 2013 Panayiotis Lipiridis), 4:3 SVGs.
  * Each is a static import, so Next copies it to /_next/static/media with a
  * content hash and a browser fetches only the flags a page shows.
- * Server-only by convention: client components get the URL as a prop.
+ * Client components get the URL as a prop. Where only an API's answer names the
+ * side (the search box), they load this module on demand instead: in a route
+ * handler an import's address is the server's own, which no browser can open.
  */
 import f_ae from "flag-icons/flags/4x3/ae.svg";
 import f_af from "flag-icons/flags/4x3/af.svg";
@@ -233,10 +235,7 @@ export type TeamMark = TeamIdentity & { flagSrc: string | null };
 export function flagSrc(code: string | null | undefined): string | null {
   const asset = code ? FLAGS[code] : undefined;
   if (!asset) return null;
-  const src = typeof asset === "string" ? asset : (asset.src ?? null);
-  // In a route handler the import names a file of the server ("/server/assets/in.<hash>.svg"). The pages put
-  // the same file, under the same name, where browsers can fetch it.
-  return src?.replace(/^\/server\/assets\//, "/_next/static/media/") ?? null;
+  return typeof asset === "string" ? asset : (asset.src ?? null);
 }
 
 export function teamMark(name: string | null | undefined, identity: TeamIdentity = teamIdentity(name)): TeamMark {

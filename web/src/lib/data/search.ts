@@ -1,8 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { date, FORMAT_LABEL } from "@/lib/format";
-import { matchList, matchPages, matchTeams, readQuery, teamsNamed, type Query, type SearchAnswer, type SearchHit, type TeamName } from "@/lib/search";
-import { teamMark } from "@/lib/teams/flags";
+import { matchList, matchPages, matchTeams, namesPage, readQuery, teamsNamed, type Query, type SearchAnswer, type SearchHit, type TeamName } from "@/lib/search";
+import { teamIdentity } from "@/lib/teams/colors";
 import { cached } from "./cache";
 import { fmtOfKey } from "./rows";
 import { searchPlayers } from "./players";
@@ -34,7 +34,7 @@ async function matchHits(q: Query, names: readonly string[], rest: readonly stri
     title: `${m.team1} v ${m.team2}`,
     sub: [`${m.format_key.endsWith("-w") ? "Women's " : ""}${FORMAT_LABEL[fmtOfKey(m.format_key)]}`, date(m.end_date), [m.event_name, m.event_stage].filter(Boolean).join(", ") || m.venue].join(" · "),
     href: `/matches/${m.id}`,
-    marks: [teamMark(m.team1), teamMark(m.team2)],
+    marks: [teamIdentity(m.team1), teamIdentity(m.team2)],
   }));
 }
 
@@ -45,7 +45,7 @@ async function matchHits(q: Query, names: readonly string[], rest: readonly stri
 async function loadSearch(typed: string, more = false): Promise<SearchAnswer> {
   const text = typed.replace(/\p{Cc}+/gu, " ").trim();
   const q = readQuery(text);
-  const teams: TeamName[] = (await listTeams()).map((t) => ({ id: t.id, name: t.name, label: t.label, gender: t.gender, matches: t.matches, code: teamMark(t.name).code }));
+  const teams: TeamName[] = (await listTeams()).map((t) => ({ id: t.id, name: t.name, label: t.label, gender: t.gender, matches: t.matches, code: teamIdentity(t.name).code }));
   const { names, rest } = teamsNamed(q.words, teams);
   const found = names.length < 2 && !rest.length || names.length === 0 ? matchTeams(q, teams, more ? 12 : 4) : { teams: [], loose: false };
 
@@ -55,7 +55,7 @@ async function loadSearch(typed: string, more = false): Promise<SearchAnswer> {
     for (const gender of ["male", "female"] as const) {
       if (q.gender && q.gender !== gender) continue;
       const [x, y] = [a, b].map((n) => teams.find((t) => t.name === n && t.gender === gender));
-      if (x && y) pairs.push({ kind: "pair", key: `pair-${x.id}-${y.id}`, title: `${x.label} v ${y.label}`, sub: "Every match between the two", href: `/teams/${x.id}/vs/${y.id}`, marks: [teamMark(x.name), teamMark(y.name)] });
+      if (x && y) pairs.push({ kind: "pair", key: `pair-${x.id}-${y.id}`, title: `${x.label} v ${y.label}`, sub: "Every match between the two", href: `/teams/${x.id}/vs/${y.id}`, marks: [teamIdentity(x.name), teamIdentity(y.name)] });
     }
   }
 
@@ -85,12 +85,16 @@ async function loadSearch(typed: string, more = false): Promise<SearchAnswer> {
     ...matchPages(text, 5),
   ];
 
+  const pages = next.map((p): SearchHit => ({ kind: "page", key: `page-${p.href}`, title: p.title, sub: p.sub, href: p.href }));
+  const pagesFirst = namesPage(text);
+
   const hits: SearchHit[] = [
+    ...(pagesFirst ? pages : []),
     ...pairs,
-    ...(showTeams ? found.teams.map((t): SearchHit => ({ kind: "team", key: `team-${t.id}`, title: t.label, sub: `${t.matches.toLocaleString("en-GB")} matches`, href: `/teams/${t.id}`, marks: [teamMark(t.name)] })) : []),
+    ...(showTeams ? found.teams.map((t): SearchHit => ({ kind: "team", key: `team-${t.id}`, title: t.label, sub: `${t.matches.toLocaleString("en-GB")} matches`, href: `/teams/${t.id}`, marks: [teamIdentity(t.name)] })) : []),
     ...(showPeople ? people.hits.map((p): SearchHit => ({ kind: "player", key: `player-${p.slug}`, title: p.name, sub: [p.team, p.gender === "female" ? "Women" : null, p.role].filter(Boolean).join(" · "), href: `/players/${p.slug}`, photo: p.photo, team: p.team })) : []),
     ...matches,
-    ...next.map((p): SearchHit => ({ kind: "page", key: `page-${p.href}`, title: p.title, sub: p.sub, href: p.href })),
+    ...(pagesFirst ? [] : pages),
   ];
   const strict = hits.some((h) => h.kind === "pair" || h.kind === "match") || next.length > 0 || (found.teams.length > 0 && !found.loose) || exact;
   return { hits, loose: hits.length > 0 && !strict };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { distance, nearness, wordsOf } from "./fuzzy";
-import { matchList, matchPages, matchTeams, readQuery, teamsNamed, type TeamName } from "./search";
+import { namesPage, matchList, matchPages, matchTeams, readQuery, teamsNamed, type TeamName } from "./search";
 
 const team = (name: string, code: string, matches: number, gender: TeamName["gender"] = "male"): TeamName => ({ id: `${name}-${gender}`, name, label: gender === "female" ? `${name} Women` : name, gender, matches, code });
 const TEAMS = [team("India", "IND", 900), team("India", "IND", 300, "female"), team("Australia", "AUS", 950), team("Austria", "AUT", 60), team("New Zealand", "NZ", 700), team("South Africa", "SA", 700), team("Indonesia", "INA", 80), team("Isle of Man", "IOM", 40)];
@@ -59,5 +59,12 @@ describe("matchList", () => {
   });
   it("knows grounds by their letters", () => {
     expect(readQuery("MCG final").words).toEqual(["melbourne", "cricket", "ground", "final"]);
+  });
+});
+
+describe("namesPage", () => {
+  it("knows the name of a page, also half typed, but not a player's", () => {
+    expect(["beat a team", "Beat a", "fact check", "compare"].map(namesPage)).toEqual([true, true, true, true]);
+    expect(["kohli", "beaton", "all", "sam curran"].map(namesPage)).toEqual([false, false, false, false]);
   });
 });

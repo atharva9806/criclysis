@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { HIT_LABEL, type SearchAnswer, type SearchHit } from "@/lib/search";
-import { HitRow } from "./SearchHits";
+import { HitRow, type FlagAt } from "./SearchHits";
 import { useSuggest } from "./useSuggest";
 
+const noFlag: FlagAt = () => null;
 /** Height of a usual list of suggestions, in px. */
 const ROOM = 400;
 
@@ -18,6 +19,8 @@ export function SiteSearch({ variant, autoFocus = false, onDone }: { variant: "b
   const router = useRouter();
   const [opening, start] = useTransition();
   const field = useRef<HTMLInputElement>(null);
+  // The addresses of the flags, loaded once someone is about to search. Until then a side shows its colours and code.
+  const [flags, setFlags] = useState<{ at: FlagAt } | null>(null);
   const { box, text, setText, hits, answer, settled, active, pick, close, list, optionId, input } = useSuggest<SearchAnswer>({
     url: "/api/search?q=",
     onPick: (hit) => {
@@ -47,7 +50,9 @@ export function SiteSearch({ variant, autoFocus = false, onDone }: { variant: "b
 
   const big = variant === "big";
   /** Low on the screen the suggestions would open below its edge, so the box moves up first. */
-  const makeRoom = () => {
+  const onFocus = () => {
+    if (!flags) import("@/lib/teams/flags").then((m) => setFlags({ at: m.flagSrc }), () => {});
+    if (!big) return;
     const at = box.current?.getBoundingClientRect();
     if (at && window.innerHeight - at.bottom < ROOM) box.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
@@ -72,7 +77,7 @@ export function SiteSearch({ variant, autoFocus = false, onDone }: { variant: "b
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-4-4" />
         </svg>
-        <input {...input} ref={field} onFocus={big ? makeRoom : undefined} name="q" maxLength={80} aria-label="Search players, teams and matches" placeholder={big ? "Search a player, a team, India v Australia…" : "Search"} className={`input w-full ${big ? "min-h-14 pl-12 text-base sm:text-lg" : "min-h-10 pl-9 text-sm"}`} />
+        <input {...input} ref={field} onFocus={onFocus} name="q" maxLength={80} aria-label="Search players, teams and matches" placeholder={big ? "Search a player, a team, India v Australia…" : "Search"} className={`input w-full ${big ? "min-h-14 pl-12 text-base sm:text-lg" : "min-h-10 pl-9 text-sm"}`} />
         <ul id={list} role="listbox" aria-label="Search results" hidden={!hits.length} className={`absolute top-full z-50 mt-1.5 max-h-[min(32rem,70vh)] overflow-y-auto rounded-card border border-line-strong bg-surface p-1.5 text-left font-sans normal-case tracking-normal text-fg shadow-pop ${big ? "inset-x-0" : "inset-x-0 lg:left-auto lg:w-[26rem]"}`}>
           {answer?.loose && hits.length ? (
             <li role="presentation" className="px-2 py-1.5 text-xs text-muted">Nothing is spelt like that. Did you mean:</li>
@@ -94,7 +99,7 @@ export function SiteSearch({ variant, autoFocus = false, onDone }: { variant: "b
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => pick(h)}
               >
-                <HitRow h={h} />
+                <HitRow h={h} flagAt={flags?.at ?? noFlag} />
               </li>,
             ];
           })}

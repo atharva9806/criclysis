@@ -17,3 +17,4 @@ export { buildMatchupPlan } from "./strategy-team";
 export { getGetOut } from "./getout";
 export { getFace } from "./face";
 export { getSide, getSideMeetings } from "./beat";
+export { searchSite } from "./search";

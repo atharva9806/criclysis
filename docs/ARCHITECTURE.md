@@ -766,6 +766,7 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 | `/matches/[id]` | C | Header, result, toss, player of the match, innings totals, full scorecard and worm built from the replay, win-probability curve when eligible, link to the replay | `getMatch`, `getReplay`, `getWinModel` |
 | `/live` | C | Latest 12 results (filter chips); "Replay a match" (featured plus recent limited-overs); an explanation of what "live" means here and the date the data runs to | `getLatestResults`, `listReplayable`, `getDatasetMeta` |
 | `/live/[matchId]` | C | Replay player: scoreboard, ball ticker, controls (play, pause, 1×/5×/20×, step ball or over, scrubber), win probability and curve so far, projected score with 80% band, par (venue par with match count, otherwise format par), required rate, matchup card, both XIs with their top strength and weakness | `getMatch`, `getReplay`, `getReplayContext` |
+| `/search?q` | B | Everything a search finds, grouped: two teams together, teams, players, matches and pages of the site. The box in the header (and on the home page) suggests the same from `/api/search` and leads here on Enter or without JavaScript. How the words are read is in `lib/search.ts`; near spellings ("kholi") in `lib/fuzzy.ts` | `searchSite(q)` |
 | `/method` | E (copy from F) | Sources, Cricsheet credit, names, biodata and photos, thresholds, cohorts, percentiles, face to face, win-prob validation per formatKey, coverage | `getDatasetMeta`, `getWinModel` |
 
 Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-found.tsx`. `/strategy` has no `loading.tsx`: it streams its two older tabs itself, and sends the other three whole.
@@ -792,6 +793,7 @@ Where the figure is close to 1, players differ only as much as luck would make t
 | `GET /api/meta` | B | Public subset of the active `dataset_meta` row |
 | `GET /api/players`, `/api/players/[slug]` | B | `listPlayers`, `getPlayerProfile` |
 | `GET /api/players/search?q=` | B | `searchPlayers`: `{ hits, loose }`, at most 8 players, for the search box. Nothing below 2 characters. The CDN keeps an answer for a day |
+| `GET /api/search?q=` | B | `searchSite`: `{ hits, loose }` for the search box in the header: teams, players, matches and pages; cached by the CDN for a day |
 | `GET /api/photo/[slug]?v=&s=` | B | The player's photo, fetched from Wikimedia Commons (`web/src/lib/photo.ts`), because Commons answers some browsers with HTTP 429. Only files stored for our players, and only from Wikimedia's hosts, so it is no open proxy. `v` is a fingerprint of the file, so a new photo gets a new address; `s=120` asks for the 120 px size. The CDN keeps a photo for 30 days and browsers for 7. When Commons refuses, times out (8 seconds) or sends no usable image: a 302 to the file itself, not cached. No photo: 404 |
 | `GET /api/teams`, `/api/teams/[teamId]` | B | `listTeams`, `getTeam` |
 | `GET /api/matches`, `/api/matches/[id]` | B | `listMatches`, `getMatch` |

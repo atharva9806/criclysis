@@ -9,6 +9,7 @@ import { FormatTabs, GenderToggle, MatchGrid, NoGenderData, ReplayGrid, Section,
 import { CardGridSkeleton, SectionSkeleton } from "@/components/Loading";
 import { PhotoCredits, PlayerPhoto } from "@/components/PlayerPhoto";
 import { Flag } from "@/components/broadcast/Flag";
+import { SiteSearch } from "@/components/SiteSearch";
 import { Ground } from "@/components/broadcast/Ground";
 import { PlayerCard } from "@/components/broadcast/PlayerCard";
 import { EmptyState } from "@/components/ui";
@@ -158,8 +159,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   return (
     <>
       {/* A night match in both themes: theme-dark resolves every token inside to its dark value. */}
-      <section aria-labelledby="hero-title" className="relative isolate overflow-hidden border-b border-line bg-bg text-fg theme-dark">
-        <Ground variant="hero" id="hero-ground" shift={260} />
+      <section aria-labelledby="hero-title" className="relative isolate z-10 border-b border-line bg-bg text-fg theme-dark">
+        {/* Clipped on its own: the list under the search box may hang over the edge of the hero. */}
+        <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
+          <Ground variant="hero" id="hero-ground" shift={260} />
+        </div>
         {/* A scrim behind the text, so floodlight glow never lowers its contrast. */}
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-bg/95 via-bg/75 to-transparent max-lg:via-bg/85 lg:via-40% lg:to-65%" />
         <div className="relative mx-auto grid max-w-page grid-cols-1 gap-8 px-4 pb-12 pt-10 sm:px-6 md:pb-20 md:pt-16 lg:grid-cols-[1.55fr_1fr] lg:items-start lg:pb-28 lg:pt-20">
@@ -180,7 +184,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               Criclysis turns Cricsheet&apos;s open ball-by-ball records into team records, player strengths and weaknesses against comparable players,
               every result, and replays of real matches. Nothing is simulated or estimated by hand.
             </p>
-            <div className="rise rise-3 mt-7 flex flex-wrap gap-2">
+            <div className="rise rise-2 relative z-20 mt-7 max-w-xl">
+              <SiteSearch variant="big" />
+            </div>
+            <div className="rise rise-3 mt-4 flex flex-wrap gap-2">
               <Link href={genderHref("/players", gender)} className="btn-primary">
                 Explore players
               </Link>
@@ -207,11 +214,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                 <dl className="mt-4 grid grid-cols-2 divide-x divide-line">
                   <div className="pr-4">
                     <dt className="label">{word} matches</dt>
-                    <dd className="score mt-1 text-[2.75rem] text-fg sm:text-[3.25rem]">{int(totals.matches)}</dd>
+                    <dd className="score mt-1 text-[2.375rem] text-fg sm:text-[2.75rem]">{int(totals.matches)}</dd>
                   </div>
                   <div className="pl-4">
                     <dt className="label">Deliveries</dt>
-                    <dd className="score mt-1 text-[2.75rem] text-fg sm:text-[3.25rem]">{int(totals.deliveries)}</dd>
+                    <dd className="score mt-1 text-[2.375rem] text-fg sm:text-[2.75rem]">{int(totals.deliveries)}</dd>
                   </div>
                 </dl>
                 {mine.length ? (

@@ -24,6 +24,7 @@ import { FORMAT_KEYS, formatKey as toFormatKey, type Fmt, type FormatKey, type G
 import { batRates, bowlRates, toSplitRow } from "@/lib/metrics";
 import { photoUrl } from "@/lib/photo";
 import { orderTeams, type SideCount } from "@/lib/teams/order";
+import { allowed, nearness, wordsOf } from "@/lib/fuzzy";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
 import { fmtOfKey, formatKeysFor, toTraitRow } from "./rows";
@@ -383,14 +384,52 @@ export function searchSteps(q: string): SQL[] {
   return [every, sql`${surname} AND ${initial}`, surname];
 }
 
-/** Players for a search box, the ones with the most cricket first. `loose` when only a near name was found. */
-async function loadPlayerSearch(typed: string, limit = 8): Promise<{ hits: PlayerHit[]; loose: boolean }> {
+/** Every word typed as a whole word of the player's name. Letters and digits only, so nothing in it is a pattern. */
+function wholeWords(q: string): SQL[] {
+  const words = q.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).slice(0, 6);
+  return words.length ? [sql.join(words.map((w) => sql`concat_ws(' ', p.name, p.record->>'title') ~* ${`\\m${w}\\M`}`), sql` AND `)] : [];
+}
+
+/** Every player's names, for spellings that no part of a name contains. */
+async function loadNameIndex(): Promise<[id: number, names: string, balls: number][]> {
+  const rows = await db.select({ id: players.id, name: players.name, card: players.scorecardName, balls: players.sampleBalls }).from(players);
+  return rows.map((r) => [r.id, r.card && r.card !== r.name ? `${r.name} ${r.card}` : r.name, r.balls ?? 0]);
+}
+const getNameIndex = cached("getNameIndex", loadNameIndex);
+
+/** The players whose names are nearest to a misspelt one ("kholi"), the fewest slips first, then the most cricket. */
+async function nearNames(q: string, limit: number): Promise<number[]> {
+  const typed = wordsOf(q).slice(0, 4);
+  if (!typed.some((w) => allowed(w) > 0)) return [];
+  const near = (await getNameIndex()).flatMap(([id, names, balls]) => {
+    const n = nearness(typed, wordsOf(names));
+    return n === null ? [] : [{ id, n, balls }];
+  });
+  return near.sort((a, b) => a.n - b.n || b.balls - a.balls).slice(0, limit).map((x) => x.id);
+}
+
+/**
+ * Players for a search box, the ones with the most cricket first. `loose` when
+ * only a near name was found. With `whole`, only players who have every word
+ * typed as a whole word of their name: "Sam" finds Sam Curran, not Samson.
+ */
+async function loadPlayerSearch(typed: string, limit = 8, whole = false): Promise<{ hits: PlayerHit[]; loose: boolean }> {
   const q = typed.replace(/\p{Cc}+/gu, " "); // Postgres refuses a null byte
-  for (const [step, where] of searchSteps(q).entries()) {
+  const steps = whole ? wholeWords(q) : searchSteps(q);
+  for (let step = 0; step < steps.length + (whole ? 0 : 1); step++) {
+    let where = steps[step];
+    let order = sql`(lower(p.name) = lower(${q.trim()})) DESC, p.sample_balls DESC, p.id ASC`;
+    if (!where) {
+      const ids = await nearNames(q, Math.min(Math.max(limit, 1), 20));
+      if (!ids.length) break;
+      const list = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+      where = sql`p.id IN (${list})`;
+      order = sql`array_position(ARRAY[${list}]::int[], p.id)`;
+    }
     const res = await db.execute<Record<string, unknown>>(sql`
       SELECT p.id, p.slug, p.name, p.gender, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio
       FROM players p WHERE ${where}
-      ORDER BY (lower(p.name) = lower(${q.trim()})) DESC, p.sample_balls DESC, p.id ASC LIMIT ${Math.min(Math.max(limit, 1), 20)}`);
+      ORDER BY ${order} LIMIT ${Math.min(Math.max(limit, 1), 20)}`);
     if (!res.rows.length) continue;
     const found = await withMainTeamFirst(res.rows.map((r) => ({ ...r, id: r.id as number, teams: (r.teams as string[] | null) ?? [] })), FORMAT_KEYS);
     return {

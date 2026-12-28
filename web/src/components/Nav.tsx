@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { genderParam } from "@/lib/params";
+import { SiteSearch } from "./SiteSearch";
 import { ThemeToggle } from "./theme";
 
 /** `gendered` sections carry the Men/Women choice from the URL to the next page. */
@@ -78,18 +79,20 @@ export default function Nav() {
   // The menu belongs to the page it was opened on, so it closes on navigation.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;
+  const [searchOn, setSearchOn] = useState<string | null>(null);
+  const searching = searchOn === path;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !searching) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpenOn(null);
-        document.getElementById("menu-button")?.focus();
-      }
+      if (e.key !== "Escape") return;
+      setOpenOn(null);
+      setSearchOn(null);
+      document.getElementById(open ? "menu-button" : "search-button")?.focus();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, searching]);
 
   return (
     // A dark broadcast strip in both themes (theme-dark resolves the tokens dark).
@@ -101,6 +104,30 @@ export default function Nav() {
           <NavLinks path={path} variant="bar" />
         </nav>
         <div className="ml-auto flex items-center gap-1">
+          <div className="mr-1 hidden w-40 lg:block xl:w-60">
+            <SiteSearch variant="bar" />
+          </div>
+          {/* A link to the search page until the script has loaded, then a button that opens the box right here. */}
+          <Link
+            id="search-button"
+            href="/search"
+            prefetch={false}
+            className="icon-btn lg:hidden"
+            role="button"
+            aria-expanded={searching}
+            aria-controls="mobile-search"
+            onClick={(e) => {
+              e.preventDefault();
+              setOpenOn(null);
+              setSearchOn(searching ? null : path);
+            }}
+          >
+            <span className="sr-only">Search</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-4-4" />
+            </svg>
+          </Link>
           <ThemeToggle />
           <button
             id="menu-button"
@@ -108,7 +135,10 @@ export default function Nav() {
             className="icon-btn lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
-            onClick={() => setOpenOn(open ? null : path)}
+            onClick={() => {
+              setSearchOn(null);
+              setOpenOn(open ? null : path);
+            }}
           >
             <span className="sr-only">Menu</span>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -116,6 +146,9 @@ export default function Nav() {
             </svg>
           </button>
         </div>
+      </div>
+      <div id="mobile-search" hidden={!searching} className="border-t border-line bg-bg px-4 py-3 sm:px-6 lg:hidden">
+        {searching ? <SiteSearch variant="big" autoFocus onDone={() => setSearchOn(null)} /> : null}
       </div>
       <nav id="mobile-menu" aria-label="Main" hidden={!open} className="border-t border-line bg-bg lg:hidden">
         <div className="mx-auto max-w-page px-2 sm:px-4">

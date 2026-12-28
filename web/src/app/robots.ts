@@ -13,12 +13,12 @@ import type { MetadataRoute } from "next";
  * pages, /live, /method, /fact-check). Blocked for every crawler:
  * - query-string variants (sorting, filters, format and gender tabs, paging):
  *   they multiply into an unbounded URL space with no new content to index;
- * - /compare and /strategy, which take any pair of players or teams;
+ * - /compare, /strategy and /search, which take any players, teams or words;
  * - /live/<match>, the interactive replays (the scorecard is /matches/<id>);
  * - /api/.
  * AI-training crawlers are blocked from the whole site.
  */
-export const DISALLOWED_FOR_ALL = ["/api/", "/compare", "/strategy", "/live/", "/*?"];
+export const DISALLOWED_FOR_ALL = ["/api/", "/compare", "/strategy", "/search", "/live/", "/*?"];
 
 export const AI_TRAINING_CRAWLERS = [
   "GPTBot",

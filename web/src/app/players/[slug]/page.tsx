@@ -10,6 +10,7 @@ import { fullName } from "@/lib/bio";
 import { leadDiscipline, withFullRecord, type Discipline, type FullCareerRow } from "@/lib/career";
 import { DASH, FORMAT_LABEL, capitalise, date, dismissalLabel, formatKeyLabel, genderWord, int, num, plural, splitLabel, type LabelContext } from "@/lib/format";
 import { batRates, bowlRates, oversNotation } from "@/lib/metrics";
+import { overMap } from "@/lib/overs";
 import { shortName } from "@/lib/names";
 import { fmtParam, qs, type SearchParams } from "@/lib/params";
 import { teamMark } from "@/lib/teams/flags";
@@ -23,6 +24,7 @@ import { ChartFrame, YearBars } from "@/components/charts/Charts";
 import { MatchBars } from "@/components/charts/MatchBars";
 import { ordinal } from "@/components/numbers";
 import { SectionSkeleton, TableSkeleton } from "@/components/Loading";
+import { OverHeat } from "@/components/player/OverHeat";
 import { PlayerBioSection } from "@/components/PlayerBioSection";
 import { PlayerPhoto } from "@/components/PlayerPhoto";
 import { LatestMatches } from "@/components/player/LatestMatches";
@@ -264,6 +266,7 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
   // The form and yearly charts show the player's main discipline in this format: wickets for a bowler who also bats.
   const batLead = career ? leadDiscipline(p.player.role, [career]) !== "bowling" : batted;
   const primary = batLead ? "runs" : "wickets";
+  const maps = (batLead ? (["batting", "bowling"] as const) : (["bowling", "batting"] as const)).flatMap((d) => overMap(p.splits, d, fmt) ?? []);
   const yearData = p.yearly.map((y) => ({ year: y.year, value: (batLead ? y.runs : y.wickets) ?? 0, innings: batLead ? y.batInnings : y.bowlInnings }));
   // Recent innings, oldest first, for the form chart.
   const recent: InningsRow[] = (batLead ? p.recentBatting : p.recentBowling).filter((i) => (batLead ? i.runs : i.wickets) !== null).reverse();
@@ -400,6 +403,20 @@ async function Analysis({ slug, fmt, gender, teamCode }: { slug: string; fmt: Fm
             <Claims who={who} title="Weaknesses" kind="weakness" claims={p.weaknesses} empty="None in this format: no split clears the sample and percentile thresholds." />
           </div>
         </Section>
+
+        {maps.length ? (
+          <Section
+            id="overs"
+            title="Over by over"
+            sub={`Every ball ${who} has ${maps.map((m) => (m.discipline === "batting" ? "faced" : "bowled")).join(" or ")} in ${FORMAT_LABEL[fmt]}s in our data, by the over of the innings. The stronger the blue, the more. It shows when, not where: our data does not record where a ball pitched or where it was hit. Tap a column for its figures.`}
+          >
+            <div className="grid grid-cols-1 gap-6">
+              {maps.map((m) => (
+                <OverHeat key={m.discipline} m={m} name={who} />
+              ))}
+            </div>
+          </Section>
+        ) : null}
 
         <Section id="form" title={`${FORMAT_LABEL[fmt]} form`} sub={`The last ${plural(recent.length, "innings", "innings")} in ${FORMAT_LABEL[fmt]}s, oldest on the left, next to the ${FORMAT_LABEL[fmt]} career figures.`}>
           {p.form.batting || p.form.bowling ? (

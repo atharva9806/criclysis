@@ -72,6 +72,7 @@ const BAT_DIMS = [
   ["type", "byType"],
   ["family", "byFamily"],
   ["phase", "byPhase"],
+  ["over", "byOver"],
   ["entry", "byEntry"],
   ["typePhase", "byTypePhase"],
   ["opposition", "byOpposition"],
@@ -89,12 +90,13 @@ const BAT_DIMS = [
   ["ballsFaced", "byBallsFaced"],
   ["ballBefore", "byBallBefore"],
 ];
-const KEPT_WHOLE = new Set(["ballInOver", "ballsFaced", "ballBefore", "batterIn"]);
+const KEPT_WHOLE = new Set(["over", "ballInOver", "ballsFaced", "ballBefore", "batterIn"]);
 const BOWL_DIMS = [
   ["hand", "byHand"],
   ["handPhase", "byHandPhase"],
   ["batOrder", "byBatOrder"],
   ["phase", "byPhase"],
+  ["over", "byOver"],
   ["opposition", "byOpposition"],
   ["country", "byCountry"],
   ["venue", "byVenue"],

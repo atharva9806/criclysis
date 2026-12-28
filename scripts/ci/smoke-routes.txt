@@ -20,6 +20,7 @@
 /players?gender=male&format=odi&sort=runs&page=1       | Players     | web/src/app/players/page.tsx
 /players/v-kohli-ba607b88                              | Kohli       | web/src/app/players/[slug]/page.tsx
 /players/v-kohli-ba607b88?f=odi                        | Kohli       | web/src/app/players/[slug]/page.tsx
+/players/je-root-a343262c?f=test                        | Over by over | web/src/components/player/OverHeat.tsx fixtures/data-out/manifest.json
 /compare?a=v-kohli-ba607b88&b=rg-sharma-740742ef&f=odi | Compare     | web/src/app/compare/page.tsx
 /compare?a=je-root-a343262c&b=ma-starc-3fb19989&f=test | Face to face | web/src/app/compare/page.tsx fixtures/data-out/manifest.json
 /strategy                                              | Strategy    | web/src/app/strategy/page.tsx

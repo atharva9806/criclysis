@@ -4,6 +4,7 @@ from __future__ import annotations
 import unittest
 
 from pipeline.aggregate import Aggregator, balls_faced_band, entry_phase
+from pipeline.metrics.player import over_band
 from pipeline.sources.cricsheet import parse_match
 from tests.fixtures import HANDS, STYLES, maiden_over_match, simple_t20
 
@@ -148,6 +149,20 @@ class TestMoments(unittest.TestCase):
                 for what in ("balls", "runs", "fours", "sixes", "dots", "outs"):
                     self.assertEqual(sum(getattr(s, what) for s in parts.values()),
                                      getattr(p.bat_per_ball, what), (pid, what))
+
+    def test_every_ball_belongs_to_an_over_of_the_innings(self):
+        for pid in ("p-rohit", "p-kohli", "p-starc", "p-zampa"):
+            p = self.agg.players[pid]
+            self.assertEqual(sum(s.runs for s in p.bat_by_over.values()), p.bat_per_ball.runs)
+            self.assertEqual(sum(s.outs for s in p.bat_by_over.values()), p.bat_per_ball.outs)
+            self.assertEqual(sum(s.wickets for s in p.bowl_by_over.values()), p.bowl_overall.wickets)
+        self.assertEqual(set(self.agg.players["p-starc"].bowl_by_over), {"1"})
+        self.assertEqual(set(self.agg.players["p-zampa"].bowl_by_over), {"2"})
+
+    def test_bands_of_overs(self):
+        self.assertEqual([over_band("t20i", n) for n in (0, 5, 19)], ["1", "6", "20"])
+        self.assertEqual([over_band("odi", n) for n in (0, 4, 5, 49)], ["1-5", "1-5", "6-10", "46-50"])
+        self.assertEqual([over_band("test", n) for n in (0, 9, 10, 79, 80, 150)], ["1-10", "1-10", "11-20", "71-80", "81+", "81+"])
 
     def test_the_ball_of_the_over_leaves_out_wides(self):
         rohit = self.agg.players["p-rohit"].bat_by_ball_in_over

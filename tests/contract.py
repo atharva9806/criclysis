@@ -275,7 +275,7 @@ BATTING = Obj({
                        "doubleHundreds": Int(), "notOuts": Int(), "highest": Int(),
                        "highestNotOut": Bool()}),
     **{k: Map(BAT_SPLIT) for k in (
-        "byType", "byFamily", "byPhase", "byEntry", "byTypePhase", "byOpposition", "byCountry",
+        "byType", "byFamily", "byPhase", "byOver", "byEntry", "byTypePhase", "byOpposition", "byCountry",
         "byVenue", "byHome", "byInningsNo", "byChase", "byPosition", "byYear")},
     "byGroundAssist": Map(BAT_SPLIT, allowed=GROUND_ASSIST),
     "byGroundScoring": Map(BAT_SPLIT, allowed=GROUND_SCORING),
@@ -293,7 +293,7 @@ BOWLING = Obj({
     "milestones": Obj({"best": Null(Obj({"wickets": Int(), "runs": Int()})),
                        "fiveWickets": Int(), "fourWickets": Int()}),
     **{k: Map(BOWL_SPLIT) for k in (
-        "byHand", "byPhase", "byOpposition", "byCountry", "byVenue", "byHome", "byInningsNo",
+        "byHand", "byPhase", "byOver", "byOpposition", "byCountry", "byVenue", "byHome", "byInningsNo",
         "byYear")},
     "byHandPhase": Map(BOWL_SPLIT, keys=r"(right|left)\|[a-z_]+"),
     "byBatOrder": Map(BOWL_SPLIT, allowed=("top", "middle", "tail")),

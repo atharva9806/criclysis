@@ -5,7 +5,7 @@
 import type { PlayerPhoto } from "@/lib/contract/pipeline";
 import type { Fmt, Gender } from "@/lib/contract/pipeline";
 import { FORMAT_LABEL } from "@/lib/format";
-import type { TeamMark } from "@/lib/teams/flags";
+import type { TeamIdentity } from "@/lib/teams/colors";
 import { distance, allowed, wordsOf } from "@/lib/fuzzy";
 
 export type HitKind = "player" | "team" | "pair" | "match" | "page";
@@ -16,8 +16,8 @@ export type SearchHit = {
   title: string;
   sub: string;
   href: string;
-  /** Whose flag to show; two for a match or a pair. Whole marks, so the browser needs no list of flags. */
-  marks?: TeamMark[];
+  /** Whose flag to show; two for a match or a pair. Without the flag's address: whoever draws it asks for that (HitRow). */
+  marks?: TeamIdentity[];
   /** A player's team, for the initials shown without a photo. */
   team?: string | null;
   photo?: PlayerPhoto | null;
@@ -113,6 +113,12 @@ const PAGES: Page[] = [
   { title: "Method", sub: "Where the data comes from and how it is worked out", href: "/method", words: "method data source sources how licence percentiles" },
   { title: "Fact check", sub: "What the last check of the figures found", href: "/fact-check", words: "fact check errors accuracy quality wrong" },
 ];
+
+/** "beat a team": the text is the name of a page, or the start of one, so the page goes before players and matches. */
+export const namesPage = (q: string): boolean => {
+  const typed = wordsOf(q).join(" ");
+  return typed.length > 3 && PAGES.some((p) => wordsOf(p.title).join(" ").startsWith(typed));
+};
 
 /** Pages of the site whose title or subject has every typed word. */
 export function matchPages(q: string, limit: number): Page[] {

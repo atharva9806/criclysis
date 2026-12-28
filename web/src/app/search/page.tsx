@@ -4,6 +4,7 @@ import Link from "next/link";
 import { searchSite } from "@/lib/data";
 import { str, type SearchParams } from "@/lib/params";
 import { HIT_LABEL, type SearchHit } from "@/lib/search";
+import { flagSrc } from "@/lib/teams/flags";
 import { Muted, PageHeader } from "@/components/data";
 import { PhotoCredits } from "@/components/PlayerPhoto";
 import { HitRow } from "@/components/SearchHits";
@@ -46,7 +47,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             {g.map((h) => (
               <li key={h.key} className="min-w-0">
                 <Link href={h.href} prefetch={false} className="card card-link block p-3">
-                  <HitRow h={h} />
+                  <HitRow h={h} flagAt={flagSrc} />
                 </Link>
               </li>
             ))}

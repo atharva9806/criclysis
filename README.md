@@ -125,7 +125,7 @@ How the models work, and how well: [docs/WINPROB.md](docs/WINPROB.md).
 
 ```mermaid
 flowchart LR
-    A["Cricsheet<br/>ball-by-ball JSON<br/>(CC BY 4.0)"] -->|"every 6 hours"| B
+    A["Cricsheet<br/>ball-by-ball JSON<br/>(ODC-By 1.0)"] -->|"every 6 hours"| B
     subgraph B["GitHub Actions: data refresh"]
         direction TB
         B1["Python pipeline (standard library only):<br/>fetch and build"] --> B2["Fit the four<br/>win-probability models"]
@@ -270,7 +270,7 @@ to do when it fails: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 ## Data credit
 
 Ball-by-ball data is from [Cricsheet](https://cricsheet.org), licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The site credits
+[ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). The site credits
 Cricsheet on every data view. Bowling styles and batting hands come from a
 separate player-metadata file that is not Cricsheet data and is not open
 data; its provenance and caveats are in
@@ -279,5 +279,5 @@ data; its provenance and caveats are in
 ## Licence
 
 The source code is MIT-licensed; see [LICENSE](LICENSE). The licence covers
-the code only. Cricsheet's data stays under CC BY 4.0, and any deployment must
+the code only. Cricsheet's data stays under ODC-By 1.0, and any deployment must
 credit Cricsheet.

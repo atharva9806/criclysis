@@ -687,7 +687,7 @@ def build(formats: tuple[str, ...] = LIMITED_FORMATS, out_dir: Path | None = Non
         from .corpus import scan
         venue_key = scan(archives=archives).venues.key
     result: dict = {"schemaVersion": SCHEMA_VERSION,
-                    "generatedFrom": "Cricsheet ball-by-ball (CC BY 4.0)", "holdoutFrom": holdout_from,
+                    "generatedFrom": "Cricsheet ball-by-ball (ODC-By 1.0)", "holdoutFrom": holdout_from,
                     "formats": {}}
     models: dict[str, dict] = {}
     for fmt in formats:

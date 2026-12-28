@@ -256,8 +256,8 @@ export default function ReplayPlayer({ replay, model: modelJson, context = null,
               Cricsheet
             </a>
             , licensed under{" "}
-            <a href="https://creativecommons.org/licenses/by/4.0/" className="link">
-              CC BY 4.0
+            <a href="https://opendatacommons.org/licenses/by/1-0/" className="link">
+              ODC-By 1.0
             </a>
             {asOf ? `. Data as of ${formatDate(asOf)}.` : "."} Win probability, projected score and par come from a model fitted to Cricsheet history; see the method notes.
           </p>

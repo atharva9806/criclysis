@@ -226,8 +226,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                 ) : null}
                 <p className="mt-4 text-xs text-muted">
                   Refreshed from Cricsheet every 6 hours (
-                  <a href="https://creativecommons.org/licenses/by/4.0/" className="link">
-                    CC BY 4.0
+                  <a href="https://opendatacommons.org/licenses/by/1-0/" className="link">
+                    ODC-By 1.0
                   </a>
                   ).
                 </p>

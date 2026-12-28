@@ -27,8 +27,8 @@ DATA NOTICE
 This licence covers the source code in this repository only.
 
 Ball-by-ball data produced by the pipeline originates from Cricsheet
-(https://cricsheet.org) and is licensed CC BY 4.0
-(https://creativecommons.org/licenses/by/4.0/). Any deployment that uses it must
+(https://cricsheet.org) and is licensed ODC-By 1.0
+(https://opendatacommons.org/licenses/by/1-0/). Any deployment that uses it must
 credit Cricsheet; the website does so in its footer and on its Method page.
 
 The repository contains no simulated or fictional data. The committed fixture

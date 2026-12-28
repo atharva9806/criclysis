@@ -169,7 +169,7 @@ SOURCES = {
     "cricsheet": {
         "name": "Cricsheet",
         "base": "https://cricsheet.org",
-        "licence": "CC BY 4.0",
+        "licence": "ODC-By 1.0",
         "role": "Ball-by-ball match data (primary source for every split on this site)",
         "bulk": True,
     },

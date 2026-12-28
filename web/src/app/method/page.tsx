@@ -218,8 +218,8 @@ export default async function MethodPage() {
               Cricsheet
             </a>
             : the batter, bowler, runs, extras and dismissal for every ball of every international in its archive. Cricsheet publishes it under the{" "}
-            <a href="https://creativecommons.org/licenses/by/4.0/" className="link">
-              Creative Commons Attribution 4.0 licence (CC BY 4.0)
+            <a href="https://opendatacommons.org/licenses/by/1-0/" className="link">
+              Open Data Commons Attribution Licence (ODC-By 1.0)
             </a>
             , which is why every data view on this site credits it.
           </p>

@@ -2,7 +2,7 @@
 
 Why simulate rather than ship a snapshot of real data?
 
-* Cricsheet data is CC BY 4.0 but it is ~200 MB of archives - too much to
+* Cricsheet data is ODC-By 1.0 but it is ~200 MB of archives - too much to
   commit, and stale the moment it lands.
 * Inventing summary numbers and attributing them to real cricketers would put
   false statistics about identifiable people on a public site.

@@ -9,7 +9,7 @@ The replay pages show three numbers at every ball of a limited-overs match:
   even chance, adjusted for the ground.
 
 All three come from models learned from Cricsheet ball-by-ball history
-(CC BY 4.0). Nothing is hand-tuned. The code is
+(ODC-By 1.0). Nothing is hand-tuned. The code is
 [`pipeline/winprob.py`](../pipeline/winprob.py) (Python standard library only).
 The site evaluates the same exported model through a TypeScript port,
 [`web/src/lib/winprob/model.ts`](../web/src/lib/winprob/model.ts).

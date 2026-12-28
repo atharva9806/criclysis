@@ -3,7 +3,7 @@ name: Styles try-out (temporary)
 # Temporary, on feat/open-styles only: what each open source knows about
 # every player's batting and bowling style. Runs only when this file
 # changes. No secrets, no import, no database, nothing pushed.
-# Run: 2
+# Run: 3
 
 on:
   push:
@@ -30,5 +30,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Name variants
-        run: python .github/tryout/names.py 2>&1
+      - name: Cached archives
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/raw
+          key: tryout-archives-1
+      - name: Lists
+        run: python .github/tryout/lists.py 2>&1

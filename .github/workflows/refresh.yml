@@ -34,8 +34,8 @@ name: Data refresh
 #
 # Inactivity (§7 R6): GitHub automatically disables scheduled workflows in a
 # public repository after 60 days without repository activity. The site then
-# keeps serving its last import, /api/health reports `stale` once the data is
-# more than 72 hours old, and the "data as of" date stops moving. To resume,
+# keeps serving its last import, /api/health reports `stale` once the last
+# check is more than 72 hours old, and "Last checked" stops moving. To resume,
 # open Actions > Data refresh, choose "Enable workflow", then
 # "Run workflow" once to catch up. workflow_dispatch also runs a refresh at
 # any time.
@@ -149,7 +149,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          out=$(npm run --silent check-fingerprint -- ../data/out/fingerprint.json)
+          out=$(npm run --silent check-fingerprint -- ../data/out/fingerprint.json --record)
           printf '%s\n' "$out"
           if [[ $'\n'$out$'\n' == *$'\n'unchanged$'\n'* ]]; then
             echo "unchanged=true" >> "$GITHUB_OUTPUT"
@@ -159,6 +159,18 @@ jobs:
           else
             echo "unchanged=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Shows the new "Last checked" time. Only that is dropped from the site's
+      # caches, and a failure is a warning: the data itself is up to date.
+      - name: Update the site's "Last checked" time
+        if: steps.check.outputs.unchanged == 'true' && steps.plan.outputs.revalidate == 'true'
+        env:
+          REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+        run: |
+          curl -fsS --retry 3 --retry-all-errors --max-time 60 \
+            -X POST "${SITE_URL%/}/api/revalidate?only=check" \
+            -H "x-revalidate-secret: $REVALIDATE_SECRET" \
+            || echo "::warning title=Last checked::The site could not be told about this check, so it may show an older time for up to a day."
 
       # Player photos (§3.1 step 5). The build asks Wikidata and Wikimedia
       # Commons for freely licensed photos and caches the answers in

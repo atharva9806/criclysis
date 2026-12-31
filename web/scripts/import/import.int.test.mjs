@@ -295,6 +295,24 @@ describe.skipIf(!DB_URL)("importer, check-fingerprint and data layer against Pos
     expect((await data.getDatasetMeta()).buildId).toBe("build-b");
   });
 
+  it("records when a refresh last found Cricsheet unchanged, on the active import only", async () => {
+    const status = () => data.readImportStatus();
+    const imported = await status();
+    expect(Date.parse(imported.checkedAt)).toBe(Date.parse(imported.importedAt));
+    const [{ counts }] = await q(`SELECT counts FROM dataset_meta WHERE status = 'complete' ORDER BY id DESC LIMIT 1`);
+
+    // Neither a plain comparison nor changed files count as a check.
+    run(CHECK, [join(tmp, "b", "fingerprint.json")]);
+    expect(run(CHECK, [join(tmp, "a", "fingerprint.json"), "--record"]).out).toBe("changed\n");
+    expect(await status()).toEqual(imported);
+
+    expect(run(CHECK, [join(tmp, "b", "fingerprint.json"), "--record"]).out).toBe("unchanged\n");
+    const checked = await status();
+    expect(Date.parse(checked.checkedAt)).toBeGreaterThan(Date.parse(imported.checkedAt));
+    expect(checked.importedAt).toBe(imported.importedAt);
+    expect(await q(`SELECT counts - 'sourceCheckedAt' AS counts FROM dataset_meta WHERE counts ? 'sourceCheckedAt'`)).toEqual([{ counts }]);
+  });
+
   it("reports the true total for a page past the end of the player list", async () => {
     const all = await data.listPlayers({ pageSize: 50 });
     expect(all.total).toBe(6);

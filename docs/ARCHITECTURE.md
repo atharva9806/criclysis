@@ -742,6 +742,7 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 - **Caching (Next 16 without Cache Components; checked against the bundled docs).**
   - Data functions are wrapped in `unstable_cache(fn, key, { tags: ["dataset"], revalidate: 86400 })`. Every key ends with `SHAPE` (`lib/data/cache.ts`), which is raised when a cached result changes shape: the cache outlives a deployment.
   - Pages without search params set `export const revalidate = 86400`.
+  - The "Last checked" time has its own tag, `source-check`. A refresh that finds Cricsheet unchanged records the time in `dataset_meta.counts.sourceCheckedAt` and calls `POST /api/revalidate?only=check`, which drops only that tag.
   - `POST /api/revalidate` calls `revalidateTag("dataset", "max")` (Next 16's two-argument form) and `revalidatePath("/", "layout")`.
 
 ---
@@ -790,7 +791,7 @@ Where the figure is close to 1, players differ only as much as luck would make t
 
 | Route | Owner | Returns |
 |---|---|---|
-| `GET /api/health` | B | `{ ok, dataset: { buildId, generatedAt, importedAt, ageHours, stale: ageHours > 72 } }` |
+| `GET /api/health` | B | `{ ok, dataset: { buildId, generatedAt, importedAt, checkedAt, ageHours, stale } }`; `stale` when `checkedAt` is over 72 hours old |
 | `GET /api/meta` | B | Public subset of the active `dataset_meta` row |
 | `GET /api/players`, `/api/players/[slug]` | B | `listPlayers`, `getPlayerProfile` |
 | `GET /api/players/search?q=` | B | `searchPlayers`: `{ hits, loose }`, at most 8 players, for the search box. Nothing below 2 characters. The CDN keeps an answer for a day |

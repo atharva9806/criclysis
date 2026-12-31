@@ -3,8 +3,9 @@
  * Postgres through Drizzle and is cached under the "dataset" tag; results are
  * plain JSON-serialisable rows from lib/contract/db.ts.
  */
-export { DATASET_TAG } from "./cache";
+export { CHECK_TAG, DATASET_TAG } from "./cache";
 export { getDatasetMeta } from "./meta";
+export { getLastChecked, readImportStatus } from "./check";
 export { getWinModel, listWinModels, type WinModelSummary } from "./models";
 export { getLatestResults, getMatch, listMatches, listMatchYears, listReplayable } from "./matches";
 export { getReplay, getReplayContext } from "./replays";

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
-import { getDatasetMeta, getLatestResults, getLeaderCards, listReplayable, type LeaderCard } from "@/lib/data";
-import { FORMAT_LABEL, date, formatKeyLabel, int } from "@/lib/format";
+import { getDatasetMeta, getLastChecked, getLatestResults, getLeaderCards, listReplayable, type LeaderCard } from "@/lib/data";
+import { FORMAT_LABEL, date, dateTimeUtc, formatKeyLabel, int } from "@/lib/format";
 import { fmtParam, genderParam, type SearchParams } from "@/lib/params";
 import { teamMark } from "@/lib/teams/flags";
 import { FormatTabs, GenderToggle, MatchGrid, NoGenderData, ReplayGrid, Section, genderHref } from "@/components/data";
@@ -140,7 +140,7 @@ const ENTRIES = [
 export default async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const gender = genderParam(sp.gender ?? sp.g) ?? "male";
-  const meta = await getDatasetMeta();
+  const [meta, checkedAt] = await Promise.all([getDatasetMeta(), getLastChecked()]);
   const all = Object.values(meta?.formats ?? {});
   const mine = all.filter((f) => f.gender === gender).sort((a, b) => FMT_ORDER.indexOf(a.format) - FMT_ORDER.indexOf(b.format));
   const fmts = mine.map((f) => f.format);
@@ -183,6 +183,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                     <time dateTime={meta.dataAsOf} className="font-medium text-fg">
                       {date(meta.dataAsOf)}
                     </time>
+                    {checkedAt ? (
+                      <span className="block text-xs">
+                        Last checked <time dateTime={checkedAt}>{dateTimeUtc(checkedAt)}</time>
+                      </span>
+                    ) : null}
                   </p>
                 ) : (
                   <p className="text-sm text-muted">No dataset has been imported yet.</p>

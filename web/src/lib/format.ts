@@ -35,6 +35,14 @@ export function date(d: string | null | undefined): string {
   return Number.isNaN(t) ? d : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
+/** "30 Dec 2026, 23:35 UTC", from a timestamp with a zone. */
+export function dateTimeUtc(t: string | null | undefined): string {
+  const ms = t ? Date.parse(t) : NaN;
+  if (Number.isNaN(ms)) return DASH;
+  const iso = new Date(ms).toISOString();
+  return `${date(iso)}, ${iso.slice(11, 16)} UTC`;
+}
+
 export function year(d: string | null | undefined): string {
   return d ? d.slice(0, 4) : DASH;
 }

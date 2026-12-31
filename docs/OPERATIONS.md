@@ -141,7 +141,7 @@ Then:
 | 2 | Migrate the database | `npm run db:migrate`. Safe to repeat, so it runs even when nothing else will | import is off, or the `DATABASE_URL` secret is missing |
 | 3 | Fetch the Cricsheet archives | `python -m pipeline fetch --refresh --no-mirror --formats test odi t20i`: three zips plus the people register, from cricsheet.org only | never |
 | 4 | Fingerprint the archives | `python -m pipeline fingerprint`: a checksum of the downloaded files | never |
-| 5 | Compare with the last import | `npm run check-fingerprint`: prints `changed` or `unchanged` against the last complete import | import is off, force is on, or no `DATABASE_URL` |
+| 5 | Compare with the last import | `npm run check-fingerprint -- … --record`: prints `changed` or `unchanged` against the last complete import. When unchanged, it records the time, and a follow-up step has the site show it as "Last checked" | import is off, force is on, or no `DATABASE_URL` |
 | 6 | Build men's and women's data | `python -m pipeline build --genders male female --photos --records`, between restoring and saving the weekly player-photo cache (`.cache/photos`) and the daily cache of Wikipedia articles (`.cache/records`: career records, names, biodata, awards). Counts and any Wikidata, Commons or Wikipedia failure go to the run summary; an outage never fails the step | the files are unchanged |
 | 7 | Fit the win-probability models | `python -m pipeline winprob --genders male female` | unchanged |
 | 8 | Export replays | `python -m pipeline replays --all --genders male female` | unchanged |
@@ -292,21 +292,18 @@ Open `<your site>/api/health`. It is never cached.
 | Response | Meaning |
 |---|---|
 | `{"ok":true,"dataset":{…,"stale":false}}` | Healthy |
-| `{"ok":true,"dataset":{…,"stale":true}}` | The last complete import finished more than 72 hours ago |
+| `{"ok":true,"dataset":{…,"stale":true}}` | No refresh has confirmed the data against Cricsheet for more than 72 hours |
 | `{"ok":true,"dataset":null}` | The database is reachable but has never had a complete import |
 | HTTP 500 with `{"ok":false}` | The site can't read the database |
 
 `dataset` also holds `buildId`, `generatedAt` (when the build was made),
-`importedAt` (when its import finished) and `ageHours` (hours since then).
+`importedAt` (when its import finished), `ageHours` (hours since then) and
+`checkedAt` (when a refresh last found the data up to date with Cricsheet; the
+home and Live pages show it as "Last checked").
 
-`stale` is based on the last **import**, and an import only happens when
-Cricsheet's files change. So `stale: true` has two possible causes:
-
-- refreshes are failing or not running (see section 5); or
-- Cricsheet has published nothing new for three days.
-
-The Actions run history tells you which: green runs with the notice
-"Unchanged, skipped" mean the second.
+`stale` is based on the last **check**, not the last import. So `stale: true`
+means refreshes are failing or not running (see section 5). A quiet spell at
+Cricsheet does not cause it: `ageHours` grows, but `checkedAt` keeps moving.
 
 A free uptime monitor pointed at `/api/health` can alert you when `ok` is
 false or `stale` is true.

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Fmt, Gender } from "@/lib/contract/pipeline";
-import { getDatasetMeta, getLatestResults, listReplayable } from "@/lib/data";
-import { FORMAT_LABEL, date } from "@/lib/format";
+import { getDatasetMeta, getLastChecked, getLatestResults, listReplayable } from "@/lib/data";
+import { FORMAT_LABEL, date, dateTimeUtc } from "@/lib/format";
 import { fmtParam, genderParam, type SearchParams } from "@/lib/params";
 import { GenderToggle, MatchGrid, NoGenderData, PageHeader, ReplayGrid, Section, genderHref } from "@/components/data";
 import { CardGridSkeleton } from "@/components/Loading";
@@ -67,7 +67,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const gender = genderParam(sp.gender) ?? "male";
   const format = fmtParam(sp.format);
-  const meta = await getDatasetMeta();
+  const [meta, checkedAt] = await Promise.all([getDatasetMeta(), getLastChecked()]);
   const word = gender === "female" ? "women's" : "men's";
 
   return (
@@ -89,7 +89,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
         <Section
           id="results"
           title={`Latest ${word} ${format ? `${FORMAT_LABEL[format]} ` : ""}results`}
-          sub={meta ? `The data runs to ${date(meta.dataAsOf)}.` : "No dataset has been imported yet."}
+          sub={meta ? `The data runs to ${date(meta.dataAsOf)}. Cricsheet was last checked on ${dateTimeUtc(checkedAt)}.` : "No dataset has been imported yet."}
           actions={
             <SegmentedLinks
               label="Format"

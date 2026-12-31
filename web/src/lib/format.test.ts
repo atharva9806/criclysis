@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, decided, identityNote, planUnavailable, record, splitLabel, tossWinPcts, winPct } from "./format";
+import { DASH, dateTimeUtc, decided, identityNote, planUnavailable, record, splitLabel, tossWinPcts, winPct } from "./format";
 
 const r5 = (matches: number, won: number, lost: number, tied = 0, drawn = 0) => {
   const d = won + lost + tied + drawn;
@@ -102,5 +102,13 @@ describe("splitLabel", () => {
       "After runs without a boundary",
       "After a boundary",
     ]);
+  });
+});
+
+describe("dateTimeUtc", () => {
+  it("gives the UTC day and time whatever zone the stamp is in", () => {
+    expect(dateTimeUtc("2026-12-30T23:35:06.8+00:00")).toBe("30 Dec 2026, 23:35 UTC");
+    expect(dateTimeUtc("2026-12-31T05:05:06+05:30")).toBe("30 Dec 2026, 23:35 UTC");
+    expect(dateTimeUtc(null)).toBe(DASH);
   });
 });

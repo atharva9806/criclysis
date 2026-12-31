@@ -13,6 +13,7 @@ generated ``manifest.json`` carries that credit and the Method page renders it.
 from __future__ import annotations
 
 import csv
+import io
 import json
 import logging
 import zipfile
@@ -198,9 +199,32 @@ def register_path() -> Path:
     return RAW_DIR / "cricsheet" / "people.csv"
 
 
+def archive_problem(raw: bytes) -> str | None:
+    """Why ``raw`` is not a Cricsheet archive, or None when it is one.
+
+    A zip's directory is at its end, so a download cut short fails here too.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            if any(n.endswith(".json") for n in zf.namelist()):
+                return None
+    except zipfile.BadZipFile:
+        return "not a zip file"
+    return "a zip with no match files"
+
+
+def register_problem(raw: bytes) -> str | None:
+    """Why ``raw`` is not the people register, or None when it is."""
+    rows = csv.reader(io.StringIO(raw.decode("utf-8", "replace")))
+    if "identifier" not in next(rows, []):
+        return "not the people register"
+    return None if next(rows, None) else "a people register with no people"
+
+
 def download_register(*, use_cache: bool = True) -> Path:
     """Fetch Cricsheet's people register (cricsheet.org only)."""
-    return net.download(REGISTER_URL, register_path(), use_cache=use_cache)
+    return net.download(REGISTER_URL, register_path(), use_cache=use_cache,
+                        check=register_problem)
 
 
 def load_register(path: Path | None = None) -> dict[str, str]:
@@ -245,7 +269,7 @@ def download_archive(fmt: str, *, use_cache: bool = True,
     for source, url in attempts:
         try:
             log.info("fetching %s from %s", fmt, source)
-            path = net.download(url, dest, use_cache=False)
+            path = net.download(url, dest, use_cache=False, check=archive_problem)
             log.info("  got %s (%.1f MB) from %s", dest.name,
                      path.stat().st_size / 1e6, source)
             return path

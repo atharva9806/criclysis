@@ -85,7 +85,7 @@ function bowlingFigures(t: BowlingTotal, lead: boolean): Figure[] {
 function Headline({ items, prominent }: { items: Figure[]; prominent: boolean }) {
   if (prominent) {
     return (
-      <StatGrid accent="var(--team-line)" className="sm:grid-cols-3 lg:grid-cols-6 sm:[&_.score]:text-[2.75rem]">
+      <StatGrid className="sm:grid-cols-3 lg:grid-cols-6 sm:[&_.score]:text-[2.75rem]">
         {items.map((x) => (
           <Stat key={x.key} label={x.label} value={x.value} sample={x.sample || undefined} />
         ))}
@@ -368,9 +368,9 @@ function DisciplineBlock({ d, prominent, careers, slug }: { d: Discipline; promi
   const tableId = `overall-${d}`;
   return (
     <div className="mt-8 first:mt-0">
-      <h3 className="mb-3 flex flex-wrap items-baseline gap-x-3 font-display text-xl font-bold uppercase tracking-[0.03em]">
+      <h3 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-xl font-semibold">
         {capitalise(d)}
-        {careers.length > 1 ? <span className="font-sans text-sm font-normal normal-case tracking-normal text-muted">{formatList(total.formats)}{several ? " combined" : " only"}</span> : null}
+        {careers.length > 1 ? <span className="text-sm font-normal text-muted">{formatList(total.formats)}{several ? " combined" : " only"}</span> : null}
       </h3>
       <Headline prominent={prominent} items={bat ? battingFigures(bat, prominent) : bowlingFigures(bowl!, prominent)} />
       <CareerTable id={tableId} careers={careers} d={d} />

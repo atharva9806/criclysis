@@ -45,7 +45,7 @@ export function PlayerCards({ cards, kind, fmt, team, matches, typeLabel }: { ca
               <div className="flex items-start gap-3.5">
                 <PlayerPhoto photo={p.photo} name={p.name} team={team} size="sm" credit="list" className="print:hidden" />
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-display text-xl font-bold uppercase leading-[1.05] tracking-[0.01em]">{p.name}</h3>
+                  <h3 className="text-xl font-semibold leading-[1.05]">{p.name}</h3>
                   <p className="mt-1 text-xs leading-snug text-muted">{about.filter(Boolean).join(" · ")}</p>
                   <p className="mt-1 text-sm leading-snug">{form} <span className="text-muted">in 2 years</span></p>
                 </div>

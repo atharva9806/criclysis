@@ -32,7 +32,7 @@ function Figures({ s }: { s: PlanStep }) {
           <div key={f.kind} className="grid grid-cols-[7.75rem_1fr_2.75rem] items-center gap-x-3 text-sm">
             <dt className={`leading-tight ${f.kind === "here" ? "font-semibold" : "text-muted"}`}>{f.label}</dt>
             <dd aria-hidden="true">
-              <span className="wipe block h-2.5 min-w-1 rounded-r-[4px]" style={{ width: `${(100 * f.value) / max}%`, background: f.kind === "here" ? here : FILL[f.kind] }} />
+              <span className="block h-2.5 min-w-1 rounded-r-[4px]" style={{ width: `${(100 * f.value) / max}%`, background: f.kind === "here" ? here : FILL[f.kind] }} />
             </dd>
             <dd className={`text-right ${f.kind === "here" ? "score text-xl" : "text-muted"}`}>{f.text}</dd>
           </div>
@@ -79,9 +79,9 @@ export function StepList({ steps, note, none }: { steps: PlanStep[]; note: strin
           <ol className="card mt-4 overflow-hidden">
             {steps.map((s, i) => (
               <li key={s.id} className="grid grid-cols-[2.75rem_1fr] gap-x-3 border-t border-line px-4 py-5 first:border-t-0 sm:grid-cols-[4rem_1fr] sm:px-6 lg:grid-cols-[4.5rem_1fr_minmax(0,25rem)] lg:items-center lg:gap-x-6 print:grid-cols-[2rem_1fr_16rem] print:items-center print:py-2">
-                <span aria-hidden="true" className="score text-[3rem] text-accent sm:text-[3.75rem] print:text-[2rem]">{i + 1}</span>
+                <span aria-hidden="true" className="score text-[2rem] text-muted sm:text-[2.5rem] print:text-[2rem]">{i + 1}</span>
                 <div className="min-w-0">
-                  <h3 className="font-display text-[1.625rem] font-extrabold uppercase leading-[1.02] text-balance sm:text-[2rem] print:text-xl">{s.text}</h3>
+                  <h3 className="text-[1.625rem] font-semibold leading-[1.02] text-balance sm:text-[2rem] print:text-xl">{s.text}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed">
                     {s.why} {s.aside ? <span className="text-muted">{s.aside}</span> : null}
                   </p>

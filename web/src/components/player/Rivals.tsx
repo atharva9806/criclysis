@@ -32,7 +32,7 @@ function RivalCard({ slug, who, r, side, most }: { slug: string; who: string; r:
           </span>
           <span className="sr-only">{`: ${side === "bowler" ? `${who} scored` : "scored"} ${plural(runs, "run")} off ${plural(balls, "ball")}, out ${plural(outs, "time")}. See the face to face.`}</span>
           <span className="mt-2 block h-1.5 rounded-full bg-surface-3" aria-hidden="true">
-            <span className="wipe block h-1.5 rounded-full" style={{ width: `${(100 * balls) / most}%`, background: "var(--team-line)" }} />
+            <span className="block h-1.5 rounded-full" style={{ width: `${(100 * balls) / most}%`, background: "var(--team-line)" }} />
           </span>
           <span className="mt-1 block text-xs text-muted" aria-hidden="true">
             {plural(balls, "ball")}

@@ -1,7 +1,7 @@
 /**
- * The two sides of a match as broadcast score rows: a colour bar, the flag
- * (or colour badge), the code and name, and each innings total in batting
- * order. Server component: it looks the sides up by name.
+ * The two sides of a match as scorebook lines: the flag, the name and each
+ * innings total, in batting order. Server component: it looks the sides up
+ * by name.
  */
 import type { MatchRow } from "@/lib/contract/db";
 import { teamMark } from "@/lib/teams/flags";
@@ -26,14 +26,10 @@ export function ScoreRows({ m, size = "md" }: { m: Pick<MatchRow, "team1" | "tea
         const won = m.result.winner === s.team;
         const lost = Boolean(m.result.winner) && !won;
         return (
-          <span key={s.team} className={`relative flex items-center gap-2.5 overflow-hidden rounded-[0.375rem] bg-surface-2 py-1.5 pl-3 pr-2.5 ${won ? "ring-1 ring-inset ring-line-strong" : ""}`}>
-            <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ background: `light-dark(${mark.lineLight}, ${mark.lineDark})` }} />
+          <span key={s.team} className="flex items-center gap-2.5">
             <Flag mark={mark} size="sm" />
-            <span className={`min-w-0 flex-1 truncate ${size === "lg" ? "text-base" : "text-sm"} ${won ? "font-semibold text-fg" : lost ? "text-muted" : "font-medium"}`}>
-              <span aria-hidden="true" className="mr-1.5 font-display font-bold uppercase tracking-[0.04em]">
-                {mark.code}
-              </span>
-              <span className="text-xs sm:text-sm">{s.team}</span>
+            <span className={`min-w-0 flex-1 truncate ${size === "lg" ? "text-base" : "text-sm"} ${won ? "font-semibold" : lost ? "text-muted" : "font-medium"}`}>
+              {s.team}
               {won ? <span className="sr-only"> (won)</span> : null}
             </span>
             <span className="shrink-0 text-right">

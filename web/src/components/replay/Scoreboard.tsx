@@ -1,9 +1,10 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Replay } from "@/lib/contract/pipeline";
 import { currentPartnership, outcomeOf, type InningsCard, type MatchState, type Timeline } from "@/lib/replay/engine";
 import { Flag } from "../broadcast/Flag";
+import Counter from "../reactbits/Counter";
 import { fixed, plural } from "./format";
 import { useMark } from "./marks";
 
@@ -14,7 +15,7 @@ function Batter({ name, row, striker }: { name: string; row?: { runs: number; ba
         {name}
         {striker && (
           <>
-            <span aria-hidden="true" className="ml-1 text-accent">
+            <span aria-hidden="true" className="ml-1">
               *
             </span>
             <span className="sr-only"> (on strike)</span>
@@ -29,12 +30,15 @@ function Batter({ name, row, striker }: { name: string; row?: { runs: number; ba
   );
 }
 
-/** One figure of the bug's lower strip. */
+/** A plate turning: short, no overshoot, no blur, and still on load. */
+const ROLL = { fontSize: "1em", duration: 0.35, bounce: 0, stagger: 0, fade: 0.08, motionBlur: false, intro: false } as const;
+
+/** One figure of the lower strip. */
 function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 px-4 py-2.5 sm:px-5">
       <dt className="label">{label}</dt>
-      <dd className="score mt-1 text-[1.75rem]">{children}</dd>
+      <dd className="score mt-1 text-2xl">{children}</dd>
     </div>
   );
 }
@@ -44,10 +48,9 @@ function PrevFlag({ team }: { team: string }) {
 }
 
 /**
- * The score bug, drawn like a TV graphic: the batting side's colours, flag
- * and code, runs and wickets in the scoreboard face, overs, and the chase
- * figures. It stays dark in both themes (theme-dark). The score pops when it
- * changes, unless reduced motion is asked for.
+ * The scoreboard: the batting side, runs and wickets, overs, and the chase
+ * figures. The runs and wickets roll over like the plates on a ground's
+ * scoreboard (Counter); under reduced motion they just change.
  */
 export default function Scoreboard({ replay, timeline, state, card }: { replay: Replay; timeline: Timeline; state: MatchState; card?: InningsCard }) {
   const people = replay.people;
@@ -61,11 +64,10 @@ export default function Scoreboard({ replay, timeline, state, card }: { replay: 
   const limited = state.ballsLeft != null || state.target != null;
   const bat = useMark(state.battingTeam);
   const bowl = useMark(state.bowlingTeam);
-  const block: CSSProperties = { background: `linear-gradient(110deg, ${bat.primary} 0%, ${bat.deep} 100%)`, color: bat.on };
 
   return (
-    <section aria-labelledby="scoreboard-title" className="theme-dark overflow-hidden rounded-panel border border-line bg-surface shadow-pop">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-2 px-4 py-2 sm:px-5">
+    <section aria-labelledby="scoreboard-title" className="overflow-hidden rounded-card border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-2.5 sm:px-5">
         <span className="label">
           Innings {state.innings + 1}
           {state.phase && limited ? ` · ${state.phase.label}` : ""}
@@ -83,33 +85,31 @@ export default function Scoreboard({ replay, timeline, state, card }: { replay: 
         ) : null}
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-stretch">
-        <div className="flex items-center gap-3 px-4 py-3 sm:min-w-44 sm:px-5" style={block}>
-          <Flag mark={bat} size="lg" />
-          <h2 id="scoreboard-title" className="min-w-0 leading-none">
-            <span aria-hidden="true" className="block font-display text-[2rem] font-extrabold uppercase">
-              {bat.code}
-            </span>
-            <span className="mt-0.5 block truncate font-sans text-xs font-semibold normal-case">{state.battingTeam}</span>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4 pb-5 pt-4 sm:px-5">
+        <div className="min-w-0">
+          <h2 id="scoreboard-title" className="flex items-center gap-2.5 text-base font-semibold">
+            <Flag mark={bat} size="md" />
+            {state.battingTeam}
           </h2>
+          <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="score inline-flex items-baseline text-score">
+              <Counter {...ROLL} value={state.runs} />
+              {allOut ? null : (
+                <span className="inline-flex items-baseline text-muted">
+                  /<Counter {...ROLL} value={state.wickets} />
+                </span>
+              )}
+            </span>
+            <span className="score text-xl text-muted">
+              {allOut ? "all out · " : ""}
+              {state.overs} <span className="text-base">ov</span>
+            </span>
+          </p>
         </div>
-        <p className="flex flex-1 flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
-          <span key={`${state.innings}-${state.runs}-${state.wickets}`} className="score pop inline-block text-score text-fg">
-            {state.runs}
-            {!allOut && <span className="text-muted">/{state.wickets}</span>}
-          </span>
-          <span className="score text-[1.75rem] text-muted">
-            {allOut ? "all out · " : ""}
-            {state.overs} <span className="text-base">ov</span>
-          </span>
-        </p>
-        <p className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-sm text-muted sm:border-l sm:border-t-0 sm:px-5">
-          <span>v</span>
-          <Flag mark={bowl} size="sm" />
-          <span className="font-display text-lg font-bold uppercase tracking-[0.04em] text-fg" aria-hidden="true">
-            {bowl.code}
-          </span>
-          <span className="sr-only">{state.bowlingTeam}, bowling</span>
+        <p className="flex items-center gap-2 text-sm text-muted">
+          v <Flag mark={bowl} size="sm" />
+          <span className="font-medium text-fg">{state.bowlingTeam}</span>
+          <span className="sr-only">, bowling</span>
         </p>
       </div>
 
@@ -123,7 +123,7 @@ export default function Scoreboard({ replay, timeline, state, card }: { replay: 
               {state.need && !state.inningsComplete ? (
                 <>
                   {state.need}
-                  {state.ballsLeft != null ? <span className="ml-1 font-sans text-sm font-normal text-muted">off {state.ballsLeft}</span> : null}
+                  {state.ballsLeft != null ? <span className="ml-1 text-sm font-normal text-muted">off {state.ballsLeft}</span> : null}
                 </>
               ) : (
                 "–"
@@ -136,12 +136,12 @@ export default function Scoreboard({ replay, timeline, state, card }: { replay: 
       </dl>
 
       {outcome ? (
-        <p className="border-t border-line bg-accent-soft px-4 py-3 font-display text-xl font-bold uppercase tracking-[0.03em] text-accent-strong sm:px-5" role="status">
+        <p className="border-t border-line bg-surface-2 px-4 py-3 text-base font-semibold sm:px-5" role="status">
           {outcome.text}
         </p>
       ) : state.inningsComplete ? (
         <p className="border-t border-line bg-surface-2 px-4 py-3 text-sm sm:px-5">
-          <span className="font-display text-base font-bold uppercase tracking-[0.04em]">Innings break.</span>{" "}
+          <span className="text-base font-semibold">Innings break.</span>{" "}
           {nextInnings?.target != null
             ? `${nextInnings.team} need ${nextInnings.target} to win${nextInnings.ballLimit ? ` from ${plural(nextInnings.ballLimit, "ball")}` : ""}.`
             : nextInnings

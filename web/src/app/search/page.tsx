@@ -20,7 +20,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const groups = hits.reduce<SearchHit[][]>((all, h) => (all.at(-1)?.[0].kind === h.kind ? (all.at(-1)!.push(h), all) : [...all, [h]]), []);
   return (
     <div className="page">
-      <PageHeader eyebrow="Search" title={q ? `Results for “${q}”` : "Find a player, a team or a match."} />
+      <PageHeader title={q ? `Results for “${q}”` : "Find a player, a team or a match"} />
       <div className="relative z-10 max-w-2xl">
         <SiteSearch variant="big" />
       </div>

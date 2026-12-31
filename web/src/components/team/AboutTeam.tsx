@@ -44,7 +44,7 @@ export function teamFacts(bio: TeamBio | null): Fact[] {
 
 function Trophy() {
   return (
-    <svg className="shrink-0 text-accent" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <svg className="shrink-0 text-fg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.5 4.5 3.4 4.8M17 6h3c0 3-1.5 4.5-3.4 4.8M12 14v3M8.5 20h7M10 17h4v3h-4z" />
     </svg>
   );
@@ -157,7 +157,7 @@ export function AboutTeam({ about, name, gender, since }: { about: TeamAbout; na
                               </span>
                             </span>
                             <span className="mt-1.5 block h-1.5 rounded-full bg-surface-3" aria-hidden="true">
-                              <span className="wipe block h-1.5 rounded-full" style={{ width: `${(100 * p.count) / most}%`, background: "var(--team-line)" }} />
+                              <span className="block h-1.5 rounded-full" style={{ width: `${(100 * p.count) / most}%`, background: "var(--team-line)" }} />
                             </span>
                           </span>
                         </Link>

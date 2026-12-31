@@ -67,7 +67,7 @@ export default async function MatchPage({ params }: Props) {
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
             <TeamFlag name={match.team1} size="lg" />
             {match.team1}
-            <span className="font-sans text-lg font-semibold normal-case text-muted">v</span>
+            <span className="text-lg font-semibold text-muted">v</span>
             <TeamFlag name={match.team2} size="lg" />
             {match.team2}
           </span>
@@ -84,7 +84,7 @@ export default async function MatchPage({ params }: Props) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="label">Result</p>
-            <h2 id="result-title" className="mt-1 font-display text-[1.75rem] font-bold uppercase leading-tight">
+            <h2 id="result-title" className="mt-1 text-[1.75rem] font-semibold leading-tight">
               {match.result.text || "Result not recorded"}
             </h2>
           </div>

@@ -54,7 +54,7 @@ export default function Projection({ state, model, eligibility, par }: { state: 
           </p>
           <div className="mt-3 rounded-card bg-surface-2 px-4 py-3">
             <p className="text-sm">
-              <span className="font-display text-lg font-bold uppercase tracking-[0.03em]">Par {par.par}</span>
+              <span className="text-lg font-semibold">Par {par.par}</span>
               <span className="text-muted"> · projection {versus(Math.round(mean), par.par)}</span>
             </p>
             <ParLine info={par} />
@@ -67,7 +67,7 @@ export default function Projection({ state, model, eligibility, par }: { state: 
             <span className="ml-2 text-muted">final total, {versus(state.runs, par.par)}</span>
           </p>
           <div className="mt-3 rounded-card bg-surface-2 px-4 py-3">
-            <p className="font-display text-lg font-bold uppercase tracking-[0.03em]">Par {par.par}</p>
+            <p className="text-lg font-semibold">Par {par.par}</p>
             <ParLine info={par} />
           </div>
         </>

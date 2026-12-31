@@ -17,7 +17,7 @@ export function SearchForm({ mode, fmt, value = "", big = false }: { mode: NameM
     <form
       method="get"
       action="/strategy"
-      className={`grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap ${size} ${big ? "rise rise-2 relative z-10 mt-6 max-w-4xl" : "card relative z-10 mt-6 p-4"}`}
+      className={`grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap ${size} ${big ? "relative z-10 mt-6 max-w-4xl" : "card relative z-10 mt-6 p-4"}`}
     >
       <input type="hidden" name="mode" value={mode} />
       <label className="field col-span-2 min-w-56 flex-1">

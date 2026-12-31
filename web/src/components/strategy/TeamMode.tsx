@@ -283,7 +283,7 @@ async function Plan({ team, opp, f, period, meta, formats }: { team: string; opp
             />
             {spots.batters.length || spots.bowlers.length ? (
               <div className="mt-10">
-                <h3 className="font-display text-xl font-bold uppercase tracking-[0.02em]">Where {possessive(O.name)} players are weakest</h3>
+                <h3 className="text-xl font-semibold">Where {possessive(O.name)} players are weakest</h3>
                 <p className="mb-4 mt-1 max-w-3xl text-sm leading-relaxed text-muted">
                   The most unusual weakness of each leading player{active.period === "recent" ? " of the last 2 years" : ""}, from all their {formatKeyLabel(plan.formatKey).replace(/^[MW]/, (c) => c.toLowerCase())}s in the data. The big figure is the change from their own overall record.
                 </p>

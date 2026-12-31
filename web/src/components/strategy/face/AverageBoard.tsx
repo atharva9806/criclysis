@@ -29,7 +29,7 @@ function Rung({ r, n, max, name, usual, group }: { r: Row; n: number; max: numbe
               </span>
             </span>
             <span aria-hidden="true" className="relative my-2 block h-3 rounded-r-[4px] bg-surface-2">
-              <span className="wipe absolute inset-0 block">
+              <span className="absolute inset-0 block">
                 <span className="block h-full rounded-r-[4px]" style={{ width: at(r.average ?? max), background: COLOR[LEVEL[r.level]] }} />
               </span>
               {r.expected ? <Diamond className="absolute top-[1px] -translate-x-1/2" style={{ left: at(r.expected) }} /> : null}
@@ -77,7 +77,7 @@ function Ladder({ v, name, usual, group, fold }: { v: AverageView; name: string;
       <ol>{rows.slice(0, cut).map(rung)}</ol>
       {cut < rows.length ? (
         <details className="group border-t border-line">
-          <summary className="flex min-h-11 list-none items-center justify-center gap-2 px-4 text-sm font-semibold text-accent hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 list-none items-center justify-center gap-2 px-4 text-sm font-semibold text-fg underline decoration-control underline-offset-4 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">Show the other {rows.length - cut}</span>
             <span className="hidden group-open:inline">Show fewer</span>
           </summary>

@@ -73,8 +73,8 @@ function RecordBar({ r }: { r: Pick<Record5, "matches" | "won" | "lost"> }) {
   const l = (100 * r.lost) / r.matches;
   return (
     <span aria-hidden="true" className="mt-1.5 flex h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-surface-3">
-      <span className="wipe h-full" style={{ width: `${w}%`, background: "var(--chart-3)" }} />
-      <span className="wipe h-full" style={{ width: `${l}%`, background: "var(--chart-2)" }} />
+      <span className="h-full" style={{ width: `${w}%`, background: "var(--chart-3)" }} />
+      <span className="h-full" style={{ width: `${l}%`, background: "var(--chart-2)" }} />
     </span>
   );
 }
@@ -96,7 +96,7 @@ async function TeamBody({ teamId, fmt, label }: { teamId: string; fmt: Fmt; labe
     <>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
         <section aria-labelledby="results-chart-title" className="card p-4 sm:p-5">
-          <h2 id="results-chart-title" className="font-display text-xl font-bold uppercase tracking-[0.03em]">
+          <h2 id="results-chart-title" className="text-xl font-semibold">
             Results by year
           </h2>
           <p className="mb-3 text-xs text-muted">Matches won, lost and otherwise in each calendar year. Counts, not percentages: some years have only a few matches.</p>
@@ -113,7 +113,7 @@ async function TeamBody({ teamId, fmt, label }: { teamId: string; fmt: Fmt; labe
           )}
         </section>
         <section aria-labelledby="form-title" className="card p-4 sm:p-5">
-          <h2 id="form-title" className="font-display text-xl font-bold uppercase tracking-[0.03em]">
+          <h2 id="form-title" className="text-xl font-semibold">
             Form guide
           </h2>
           <p className="mb-4 text-xs text-muted">The last {plural(t.recent.length, "result")} in this format, newest first.</p>
@@ -258,11 +258,11 @@ async function TeamBody({ teamId, fmt, label }: { teamId: string; fmt: Fmt; labe
       <Section id="phases" title="Scoring by phase" sub="Team totals including extras, on legal balls.">
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <div>
-            <h3 className="mb-3 font-display text-lg font-bold uppercase tracking-[0.03em]">Batting</h3>
+            <h3 className="mb-3 text-lg font-semibold">Batting</h3>
             <PhaseTable rows={d.phases.batting} caption="Batting by phase" />
           </div>
           <div>
-            <h3 className="mb-3 font-display text-lg font-bold uppercase tracking-[0.03em]">Bowling</h3>
+            <h3 className="mb-3 text-lg font-semibold">Bowling</h3>
             <PhaseTable rows={d.phases.bowling} caption="Bowling by phase" />
           </div>
         </div>
@@ -287,7 +287,7 @@ async function TeamBody({ teamId, fmt, label }: { teamId: string; fmt: Fmt; labe
                     <span className="font-semibold">{v.name}</span>
                     <span className="block text-xs text-muted">{[v.city, v.country].filter(Boolean).join(", ")}</span>
                     <span aria-hidden="true" className="mt-1.5 block h-1 max-w-40 rounded-full bg-surface-3">
-                      <span className="wipe block h-1 rounded-full" style={{ width: `${(100 * v.record.matches) / venueMax}%`, background: "var(--team-line)" }} />
+                      <span className="block h-1 rounded-full" style={{ width: `${(100 * v.record.matches) / venueMax}%`, background: "var(--team-line)" }} />
                     </span>
                   </th>
                   <td className="num font-semibold">{int(v.record.matches)}</td>
@@ -422,27 +422,27 @@ export default async function TeamPage({ params, searchParams }: Props) {
 
   return (
     <div style={teamVars(mark) as CSSProperties}>
-      <TeamBand mark={mark} ground label={`${team.label}, ${team.gender === "female" ? "women's" : "men's"} team`}>
-        <Link href={genderHref("/teams", team.gender)} className="-ml-1 mb-4 inline-flex min-h-10 items-center gap-1.5 rounded-control px-1 font-display text-sm font-semibold uppercase tracking-[0.06em] underline-offset-4 hover:underline">
+      <TeamBand mark={mark} label={`${team.label}, ${team.gender === "female" ? "women's" : "men's"} team`}>
+        <Link href={genderHref("/teams", team.gender)} className="-ml-1 mb-4 inline-flex min-h-10 items-center gap-1.5 rounded-control px-1 text-sm font-semibold underline-offset-4 hover:underline">
           <span aria-hidden="true">←</span> All teams
         </Link>
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-          <Flag mark={mark} size="2xl" label className="rise shadow-[0_14px_30px_-12px_rgb(0_0_0/0.6)] max-sm:hidden" />
-          <Flag mark={mark} size="xl" label className="rise shadow-[0_14px_30px_-12px_rgb(0_0_0/0.6)] sm:hidden" />
+          <Flag mark={mark} size="2xl" label className="max-sm:hidden" />
+          <Flag mark={mark} size="xl" label className="sm:hidden" />
           <div className="min-w-0">
-            <p className="rise font-display text-sm font-bold uppercase tracking-[0.1em] sm:text-base">
+            <p className="text-sm font-semibold sm:text-base">
               {fk ? formatKeyLabel(fk) : team.gender === "female" ? "Women's team" : "Men's team"} · {mark.code}
             </p>
-            <h1 className="rise rise-1 mt-1 text-title text-balance">{team.label}</h1>
+            <h1 className="mt-1 text-title text-balance">{team.label}</h1>
           </div>
         </div>
         {rec && fk ? (
-          <p className="rise rise-2 mt-4 max-w-2xl text-base font-medium">
+          <p className="mt-4 max-w-2xl text-base font-medium">
             {formatKeyLabel(fk)} matches in the data from {date(rec.first)} to {date(rec.last)}: {record(rec, minM)}.
           </p>
         ) : null}
         {fmts.length > 1 ? (
-          <div className="rise rise-3 mt-6 theme-dark">
+          <div className="mt-6">
             <FormatTabs formats={fmts} active={fmt} href={(f) => `/teams/${teamId}${qs({ f })}`} />
           </div>
         ) : null}
@@ -455,7 +455,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
             <h2 id="record-tiles-title" className="sr-only">
               {formatKeyLabel(fk)} record
             </h2>
-            <StatGrid accent="var(--team-line)" className="lg:grid-cols-5 [&_.score]:text-[2.75rem] sm:[&_.score]:text-[3.25rem]">
+            <StatGrid className="lg:grid-cols-5">
               <Stat label="Matches" value={int(rec.matches)} sample={`${date(rec.first)} to ${date(rec.last)}`} />
               <Stat label="Won" value={int(rec.won)} sample={`of ${plural(rec.matches, "match", "matches")}`} />
               <Stat label="Lost" value={int(rec.lost)} sample={`of ${plural(rec.matches, "match", "matches")}`} />

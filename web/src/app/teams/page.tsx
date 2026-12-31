@@ -95,7 +95,6 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Teams"
         title={`Every ${gender === "female" ? "women's" : "men's"} international side in the data`}
         sub={`Teams as Cricsheet names them, including associate nations. Win % counts wins against decided and drawn matches (no-results are left out) and is shown from ${minMatches} such matches.`}
         actions={<GenderToggle gender={gender} href={(g) => genderHref("/teams", g)} />}

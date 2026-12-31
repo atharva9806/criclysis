@@ -66,7 +66,7 @@ export function PlayerBioSection({
           <Panel title="Awards">
             {pom ? (
               <p className="flex items-center gap-4 rounded-control bg-surface-2 p-3">
-                <span className="score text-[2.75rem]" style={{ color: "var(--accent)" }}>
+                <span className="score text-[2.75rem]">
                   {pom.total}
                 </span>
                 <span className="min-w-0 text-sm">
@@ -79,7 +79,7 @@ export function PlayerBioSection({
               <ul className={`space-y-1.5 text-sm ${pom ? "mt-4" : ""}`}>
                 {awards.map((a) => (
                   <li key={a.name} className="flex gap-2.5">
-                    <svg className="mt-0.5 shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                    <svg className="mt-0.5 shrink-0 text-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
                       <path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.5 4.5 3.4 4.8M17 6h3c0 3-1.5 4.5-3.4 4.8M12 14v3M8.5 20h7M10 17h4v3h-4z" />
                     </svg>
                     {awardText(a)}

@@ -66,7 +66,7 @@ export function LatestMatches({ rows, gender }: { rows: PlayerMatchRow[]; gender
                 <span className="mt-auto pt-3 text-sm">
                   {m.result ? <span className="block">{m.result}</span> : null}
                   {m.venue ? <span className="block text-xs text-muted">{m.venue}</span> : null}
-                  <span className="mt-2 block font-semibold text-accent">
+                  <span className="mt-2 block font-semibold">
                     See the match <span aria-hidden="true">→</span>
                     <span className="sr-only">: {formatKeyLabel(formatKey(m.format, gender))}</span>
                   </span>

@@ -242,7 +242,7 @@ function Table({ view, side, metric, name }: Common & { view: BreakdownView }) {
               <tbody key={g.title}>
                 {groups.length > 1 ? (
                   <tr>
-                    <th scope="rowgroup" className="!bg-surface-2 font-display text-label uppercase text-muted">{g.title}</th>
+                    <th scope="rowgroup" className="!bg-surface-2 text-label text-muted">{g.title}</th>
                     <td colSpan={3 + cols.length} className="!bg-surface-2" />
                   </tr>
                 ) : null}
@@ -359,7 +359,7 @@ export function PlayerBreakdown({ side: whole, name, inFormat }: { side: PlanSid
       )}
       {judged ? (
         <details className="group mt-3">
-          <summary className="inline-flex min-h-10 items-center text-sm font-medium text-accent">
+          <summary className="inline-flex min-h-10 items-center text-sm font-medium text-fg underline decoration-control underline-offset-4">
             <span className="group-open:hidden">See every number in a table</span>
             <span className="hidden group-open:inline">Hide the table</span>
           </summary>

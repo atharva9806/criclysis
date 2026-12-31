@@ -6,7 +6,7 @@ import { Flag } from "@/components/broadcast/Flag";
 /** The side's flag and code; the full name for screen readers. */
 export function SideTag({ side, className = "" }: { side: PlanSide; className?: string }) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 font-display text-sm font-bold uppercase tracking-[0.04em] ${className}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold ${className}`}>
       <Flag mark={side.mark} size="xs" />
       <span aria-hidden="true">{side.code}</span>
       <span className="sr-only">{side.name}</span>
@@ -33,7 +33,7 @@ export function SideKey({ sides, does }: { sides: [PlanSide, PlanSide]; does?: [
 export function Tables({ children, label = "See every number in a table" }: { children: ReactNode; label?: string }) {
   return (
     <details className="group mt-4">
-      <summary className="inline-flex min-h-10 items-center text-sm font-medium text-accent">
+      <summary className="inline-flex min-h-10 items-center text-sm font-medium text-fg underline decoration-control underline-offset-4">
         <span className="group-open:hidden">{label}</span>
         <span className="hidden group-open:inline">Hide the table</span>
       </summary>

@@ -142,7 +142,7 @@ function Coverage({ coverage }: { coverage: NonNullable<Quality["coverage"]> }) 
             <td>
               <span className="flex items-center gap-3">
                 <span aria-hidden="true" className="block h-2.5 min-w-20 flex-1 overflow-hidden rounded-full bg-surface-3">
-                  <span className="wipe block h-2.5 rounded-full" style={{ width: `${pct(c.held, c.official)}%`, background: "var(--chart-1)" }} />
+                  <span className="block h-2.5 rounded-full" style={{ width: `${pct(c.held, c.official)}%`, background: "var(--chart-1)" }} />
                 </span>
                 <span className="w-14 text-right font-semibold tabular-nums">{share(c.held, c.official)}</span>
               </span>
@@ -249,7 +249,6 @@ export default async function FactCheckPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Fact check"
         title="Is the data right?"
         sub="Every time the data is refreshed, every total is worked out a second way and every career is compared with the player's record on Wikipedia. A build with a wrong sum is not published. This page shows the result for the data you are looking at now."
       />

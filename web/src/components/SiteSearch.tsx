@@ -78,7 +78,7 @@ export function SiteSearch({ variant, autoFocus = false, onDone }: { variant: "b
           <path d="m20 20-4-4" />
         </svg>
         <input {...input} ref={field} onFocus={onFocus} name="q" maxLength={80} aria-label="Search players, teams and matches" placeholder={big ? "Search a player, a team, India v Australia…" : "Search"} className={`input w-full ${big ? "min-h-14 pl-12 text-base sm:text-lg" : "min-h-10 pl-9 text-sm"}`} />
-        <ul id={list} role="listbox" aria-label="Search results" hidden={!hits.length} className={`absolute top-full z-50 mt-1.5 max-h-[min(32rem,70vh)] overflow-y-auto rounded-card border border-line-strong bg-surface p-1.5 text-left font-sans normal-case tracking-normal text-fg shadow-pop ${big ? "inset-x-0" : "inset-x-0 lg:left-auto lg:w-[26rem]"}`}>
+        <ul id={list} role="listbox" aria-label="Search results" hidden={!hits.length} className={`absolute top-full z-50 mt-1.5 max-h-[min(32rem,70vh)] overflow-y-auto rounded-card border border-line-strong bg-surface p-1.5 text-left text-fg shadow-pop ${big ? "inset-x-0" : "inset-x-0 lg:left-auto lg:w-[26rem]"}`}>
           {answer?.loose && hits.length ? (
             <li role="presentation" className="px-2 py-1.5 text-xs text-muted">Nothing is spelt like that. Did you mean:</li>
           ) : null}
@@ -87,7 +87,7 @@ export function SiteSearch({ variant, autoFocus = false, onDone }: { variant: "b
             const first = i === 0 || (hits[i - 1] as SearchHit).kind !== h.kind;
             return [
               first ? (
-                <li key={`label-${h.kind}-${i}`} role="presentation" className="px-2 pb-1 pt-2.5 font-display text-xs font-bold uppercase tracking-[0.08em] text-muted first:pt-1">{HIT_LABEL[h.kind]}</li>
+                <li key={`label-${h.kind}-${i}`} role="presentation" className="px-2 pb-1 pt-2.5 text-xs font-semibold text-muted first:pt-1">{HIT_LABEL[h.kind]}</li>
               ) : null,
               <li
                 key={h.key}

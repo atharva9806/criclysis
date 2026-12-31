@@ -29,7 +29,7 @@ function Compare({ c, name }: { c: PlanClaim; name: string }) {
             <dt className={`leading-tight ${r.strong ? "font-semibold" : "text-muted"}`}>{r.label}</dt>
             <dd className="flex min-w-0 items-center gap-2">
               <span aria-hidden="true" className="min-w-0 flex-1">
-                <span className="wipe block h-2.5 rounded-r-[4px]" style={{ width: `${(100 * r.v) / max}%`, background: r.color }} />
+                <span className="block h-2.5 rounded-r-[4px]" style={{ width: `${(100 * r.v) / max}%`, background: r.color }} />
               </span>
               <span className={`w-12 shrink-0 text-right tabular-nums ${r.strong ? "font-semibold" : "text-muted"}`}>{r.text}</span>
             </dd>
@@ -92,7 +92,7 @@ function ClaimCard({ claims, all, kind, title, name, max, empty, filtered }: { c
       <h3 className="sub-title flex items-center gap-2.5 border-b border-line px-4 py-4 sm:px-5">
         <span aria-hidden="true" style={{ color: TONE[kind] }}>{ICON[kind]}</span>
         <span className="min-w-0 flex-1">{title}</span>
-        {all ? <span className="font-sans text-sm font-normal normal-case tracking-normal text-muted">{claims.length}</span> : null}
+        {all ? <span className="text-sm font-normal text-muted">{claims.length}</span> : null}
       </h3>
       {shown.length ? (
         <ul>

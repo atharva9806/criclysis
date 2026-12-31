@@ -12,7 +12,6 @@ import { withMatchFacts } from "@/lib/replay/engine";
 import { pairMarks } from "@/lib/teams/flags";
 import { slimModel } from "@/lib/winprob/model";
 import { Flag } from "@/components/broadcast/Flag";
-import { Ground } from "@/components/broadcast/Ground";
 import { Skeleton } from "@/components/ui";
 
 type Props = { params: Promise<{ matchId: string }> };
@@ -82,38 +81,29 @@ export default async function ReplayPage({ params }: Props) {
 
   return (
     <>
-      {/* The floodlit header stays a night match in both themes. */}
-      <section aria-labelledby="replay-title" className="theme-dark relative isolate overflow-hidden border-b border-line bg-bg">
-        <Ground variant="band" id="replay-ground" shift={300} />
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-bg/95 via-bg/80 to-bg/30 max-md:to-bg/80" />
-        <div className="relative mx-auto max-w-page px-4 pb-8 pt-5 sm:px-6 md:pb-12">
+      <section aria-labelledby="replay-title" className="border-b border-line bg-surface">
+        <div className="mx-auto max-w-page px-4 pb-8 pt-5 sm:px-6 md:pb-12">
           <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap gap-x-4">
             <Link
               href={match.gender === "female" ? "/live?gender=women" : "/live"}
-              className="-ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-control px-1 font-display text-sm font-semibold uppercase tracking-[0.06em] text-muted hover:text-fg"
+              className="-ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-control px-1 text-sm font-semibold text-muted hover:text-fg"
             >
               <span aria-hidden="true">←</span> Live and replays
             </Link>
-            <Link href={`/matches/${match.id}`} className="inline-flex min-h-10 items-center rounded-control px-1 font-display text-sm font-semibold uppercase tracking-[0.06em] text-muted hover:text-fg">
+            <Link href={`/matches/${match.id}`} className="inline-flex min-h-10 items-center rounded-control px-1 text-sm font-semibold text-muted hover:text-fg">
               Full scorecard
             </Link>
           </nav>
-          <p className="rise flex flex-wrap items-center gap-2 text-xs font-medium text-muted">
-            <span className="inline-flex items-center gap-1.5 rounded-[0.25rem] bg-accent px-2 py-0.5 font-display text-sm font-bold uppercase tracking-[0.08em] text-on-accent">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-on-accent" />
-              Replay
-            </span>
-            <span className="font-display text-sm font-semibold uppercase tracking-[0.06em]">
-              {[replay.event, replay.stage].filter(Boolean).join(" · ")}
-              {replay.event || replay.stage ? " · " : ""}
-              {formatLabel}
-            </span>
+          <p className="label">
+            Replay · {[replay.event, replay.stage].filter(Boolean).join(" · ")}
+            {replay.event || replay.stage ? " · " : ""}
+            {formatLabel}
           </p>
-          <h1 id="replay-title" className="rise rise-1 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-title">
+          <h1 id="replay-title" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-title">
             {order.map((team, i) => (
               <span key={team} className="inline-flex items-center gap-3">
                 {i ? (
-                  <span aria-hidden="true" className="font-sans text-lg font-semibold normal-case text-muted">
+                  <span aria-hidden="true" className="text-lg font-semibold text-muted">
                     v
                   </span>
                 ) : null}
@@ -125,11 +115,11 @@ export default async function ReplayPage({ params }: Props) {
               </span>
             ))}
           </h1>
-          <p className="rise rise-2 mt-4 text-sm text-muted">
+          <p className="mt-4 text-sm text-muted">
             <time dateTime={replay.date}>{formatDate(replay.date)}</time> · {replay.venue}
             {toss ? ` · ${toss}` : ""}
           </p>
-          <p className="rise rise-2 mt-1 text-sm text-muted">A real match, replayed ball by ball from its Cricsheet record. Nothing here is simulated.</p>
+          <p className="mt-1 text-sm text-muted">A real match, replayed ball by ball from its Cricsheet record. Nothing here is simulated.</p>
         </div>
       </section>
       <div className="page">

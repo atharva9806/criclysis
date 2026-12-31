@@ -23,7 +23,7 @@ const OUTCOME_TONE: Record<Outcome["letter"], string> = {
   NR: "bg-surface-3 text-muted",
 };
 
-/** The last results as a broadcast form guide, newest first. */
+/** The last results as a form guide, newest first. */
 export function FormGuide({ matches, teamId, label = "Recent results, newest first", cols = "grid-cols-5" }: { matches: MatchRow[]; teamId: string; label?: string; cols?: string }) {
   if (!matches.length) return <p className="text-sm text-muted">No matches in this format.</p>;
   return (
@@ -35,10 +35,10 @@ export function FormGuide({ matches, teamId, label = "Recent results, newest fir
         return (
           <li key={m.id}>
             <Link href={`/matches/${m.id}`} className="group flex min-h-10 flex-col items-center gap-1.5 rounded-control p-1 hover:bg-surface-2">
-              <span className={`score grid h-10 w-full place-items-center rounded-[0.375rem] text-xl transition-transform motion-safe:group-hover:-translate-y-0.5 ${OUTCOME_TONE[o.letter]}`}>
+              <span className={`score grid h-9 w-full place-items-center rounded-[0.25rem] text-base ${OUTCOME_TONE[o.letter]}`}>
                 <span aria-hidden="true">{o.letter}</span>
               </span>
-              <span aria-hidden="true" className="flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-[0.04em] text-muted">
+              <span aria-hidden="true" className="flex items-center gap-1 text-xs font-semibold text-muted">
                 <Flag mark={mark} size="xs" />
                 {mark.code}
               </span>

@@ -70,7 +70,7 @@ export function ThreatMap({ map, name, discipline, gate }: { map: PlanMap; name:
   const cx = 100 * x(view.x.overall!);
   const cy = 100 * y(view.y.overall!);
   const toggle = (k: string) => setPicked(picked === k ? null : k);
-  const corner = "pointer-events-none absolute max-w-[42%] font-display text-[0.6875rem] font-bold uppercase leading-tight tracking-[0.06em] sm:text-sm";
+  const corner = "pointer-events-none absolute max-w-[42%] text-[0.6875rem] font-semibold leading-tight sm:text-sm";
   return (
     <section aria-labelledby={`${discipline}-map`} className="mt-12">
       <h2 id={`${discipline}-map`} className="section-title">
@@ -120,7 +120,7 @@ export function ThreatMap({ map, name, discipline, gate }: { map: PlanMap; name:
                     aria-hidden="true"
                     title={p.label}
                     onClick={() => toggle(p.key)}
-                    className={`absolute grid -translate-x-1/2 translate-y-1/2 cursor-pointer place-items-center rounded-full font-display text-sm font-bold ring-2 ring-surface transition-[background-color,transform] duration-200 hover:z-[5] hover:scale-110 ${on ? "z-[6] scale-125 !ring-[3px] !ring-fg" : "z-[1]"} ${picked && !on ? "text-fg" : "text-surface"}`}
+                    className={`absolute grid -translate-x-1/2 translate-y-1/2 cursor-pointer place-items-center rounded-full text-sm font-semibold ring-2 ring-surface transition-[background-color,transform] duration-200 hover:z-[5] hover:scale-110 ${on ? "z-[6] scale-125 !ring-[3px] !ring-fg" : "z-[1]"} ${picked && !on ? "text-fg" : "text-surface"}`}
                     style={{ left: `${100 * x(p.x)}%`, bottom: `${100 * y(p.y)}%`, width: d, height: d, background: picked && !on ? `color-mix(in srgb, ${fill(p.zone)} 30%, var(--surface-2))` : fill(p.zone) }}
                   >
                     {p.n}
@@ -161,7 +161,7 @@ export function ThreatMap({ map, name, discipline, gate }: { map: PlanMap; name:
                   className={`grid min-h-12 w-full grid-cols-[1fr_4rem_4rem] items-center gap-x-2 px-4 py-2 text-left text-sm transition-colors hover:bg-surface-2 ${picked === p.key ? "bg-surface-3" : ""}`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
-                    <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-full font-display text-xs font-bold text-surface" style={{ background: fill(p.zone) }}>
+                    <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold text-surface" style={{ background: fill(p.zone) }}>
                       {p.n}
                     </span>
                     <span className="min-w-0">

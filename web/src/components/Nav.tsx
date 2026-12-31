@@ -33,8 +33,8 @@ function Links({ women, path, variant, onNavigate }: LinksProps & { women: boole
               onClick={onNavigate}
               className={
                 variant === "bar"
-                  ? "relative inline-flex min-h-10 items-center rounded-control px-3 font-display text-[0.9375rem] font-semibold uppercase tracking-[0.06em] text-muted transition-colors after:absolute after:inset-x-3 after:-bottom-[0.6875rem] after:h-[3px] after:rounded-full after:bg-accent after:opacity-0 after:transition-opacity hover:text-fg aria-[current=page]:text-fg aria-[current=page]:after:opacity-100"
-                  : "flex min-h-11 items-center gap-3 rounded-control px-3 font-display text-lg font-semibold uppercase tracking-[0.05em] text-fg transition-colors hover:bg-surface-2 aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-strong"
+                  ? "relative inline-flex min-h-10 items-center rounded-control px-3 text-sm font-medium text-muted transition-colors after:absolute after:inset-x-3 after:-bottom-[0.6875rem] after:h-0.5 after:bg-accent after:opacity-0 hover:text-fg aria-[current=page]:text-fg aria-[current=page]:after:opacity-100"
+                  : "flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium text-fg transition-colors hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-semibold"
               }
             >
               {l.label}
@@ -63,13 +63,12 @@ function NavLinks(props: LinksProps) {
 
 function Logo() {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-control py-1 pr-2 text-fg">
-      <span className="grid h-8 w-8 -skew-x-6 place-items-center rounded-[0.375rem] bg-accent text-on-accent shadow-[0_0_18px_-4px_var(--accent)]" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="skew-x-6">
-          <path d="M7 20V9M12 20V9M17 20V9M6 5.5h5M13 5.5h5" />
-        </svg>
-      </span>
-      <span className="font-display text-[1.375rem] font-extrabold uppercase leading-none tracking-[0.04em]">Criclysis</span>
+    <Link href="/" className="flex min-h-10 shrink-0 items-center gap-2.5 rounded-control pr-2 text-fg">
+      {/* Three stumps and the bails. */}
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-accent">
+        <path d="M4 18V6.5M10 18V6.5M16 18V6.5M4 3h4.5M11.5 3H16" />
+      </svg>
+      <span className="text-lg font-semibold leading-none tracking-[-0.02em]">Criclysis</span>
     </Link>
   );
 }
@@ -95,9 +94,7 @@ export default function Nav() {
   }, [open, searching]);
 
   return (
-    // A dark broadcast strip in both themes (theme-dark resolves the tokens dark).
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/95 text-fg theme-dark backdrop-blur-md supports-[not(backdrop-filter:blur(1px))]:bg-bg">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-accent to-transparent opacity-70" />
+    <header className="sticky top-0 z-40 border-b border-line bg-bg">
       <div className="mx-auto flex h-15 max-w-page items-center gap-2 px-4 sm:px-6">
         <Logo />
         <nav aria-label="Main" className="ml-4 hidden lg:block">
@@ -123,7 +120,7 @@ export default function Nav() {
             }}
           >
             <span className="sr-only">Search</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-4-4" />
             </svg>
@@ -141,7 +138,7 @@ export default function Nav() {
             }}
           >
             <span className="sr-only">Menu</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
               {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
             </svg>
           </button>

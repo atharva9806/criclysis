@@ -100,18 +100,18 @@ export function PlayerPhoto({
   size?: PlayerPhotoSize;
   credit?: "full" | "compact" | "list";
   tone?: "default" | "inherit";
-  /** Background and text colour of the initials avatar (e.g. the team's colours). */
+  /** The side's colours: the initials avatar takes a light tint of the background. */
   avatar?: { background: string; color: string };
   className?: string;
 }) {
   const small = size === "xs" || size === "sm";
   const frame = `aspect-[4/5] ${small ? "rounded-control" : "rounded-card"} border border-line bg-surface-3`;
-  const style: CSSProperties | undefined = avatar ? { background: avatar.background, color: avatar.color, borderColor: "transparent" } : undefined;
+  const style: CSSProperties | undefined = avatar ? { background: `color-mix(in oklab, ${avatar.background} 12%, var(--surface-2))`, color: "var(--fg)", borderColor: "transparent" } : undefined;
   const initialsBox = (cls: string) => (
     <div
       role="img"
       aria-label={`${name}${team ? `, ${team}` : ""}: no photo available`}
-      className={`${frame} grid select-none place-items-center font-display font-bold ${avatar ? "" : "text-muted"} ${INITIALS_TEXT[size]} ${cls}`}
+      className={`${frame} grid select-none place-items-center font-semibold ${avatar ? "" : "text-muted"} ${INITIALS_TEXT[size]} ${cls}`}
       style={style}
     >
       <span aria-hidden="true">{initials(name)}</span>

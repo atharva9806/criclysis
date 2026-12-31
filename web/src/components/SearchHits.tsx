@@ -17,7 +17,7 @@ function Mark({ h, flagAt }: { h: SearchHit; flagAt: FlagAt }) {
       </span>
     );
   return (
-    <span aria-hidden="true" className="grid h-8 w-10 shrink-0 place-items-center text-accent">
+    <span aria-hidden="true" className="grid h-8 w-10 shrink-0 place-items-center text-muted">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
         <path d="M5 12h14M13 6l6 6-6 6" />
       </svg>

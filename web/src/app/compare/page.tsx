@@ -61,21 +61,21 @@ function Corner({ s, side }: { s: PlayerSummary; side: "a" | "b" }) {
   const p = s.player;
   const mark = teamMark(teamOf(p));
   return (
-    <div className={`relative flex min-w-0 flex-col items-center gap-3 px-3 pb-5 pt-6 text-center sm:gap-6 sm:px-8 sm:py-8 ${side === "a" ? "sm:flex-row sm:text-left" : "sm:flex-row-reverse sm:text-right"}`} style={{ background: `linear-gradient(${side === "a" ? "105deg" : "255deg"}, ${mark.primary}, ${mark.deep})`, color: mark.on }}>
-      <PlayerPhoto photo={p.photo} name={p.name} team={teamOf(p)} size="lg" tone="inherit" credit="compact" avatar={{ background: mark.deep, color: mark.on }} className="max-sm:!w-24 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.6)] [&_img]:border-transparent" />
+    <div className={`relative flex min-w-0 flex-col items-center gap-3 px-3 pb-5 pt-6 text-center sm:gap-6 sm:px-8 sm:py-8 ${side === "a" ? "sm:flex-row sm:text-left" : "sm:flex-row-reverse sm:text-right"}`}>
+      <PlayerPhoto photo={p.photo} name={p.name} team={teamOf(p)} size="lg" tone="inherit" credit="compact" avatar={{ background: mark.deep, color: mark.on }} className="max-sm:!w-24" />
       <div className="min-w-0">
-        <p className={`flex items-center justify-center gap-2 font-display text-xs font-bold uppercase tracking-[0.08em] sm:text-sm ${side === "a" ? "sm:justify-start" : "sm:justify-end"}`}>
+        <p className={`flex items-center justify-center gap-2 text-xs font-semibold sm:text-sm ${side === "a" ? "sm:justify-start" : "sm:justify-end"}`}>
           <Flag mark={mark} size="sm" />
           {teamOf(p) ?? "Team not recorded"}
         </p>
-        <h2 className="mt-1.5 text-balance break-words font-display text-2xl font-extrabold uppercase leading-none sm:text-4xl">
+        <h2 className="mt-1.5 text-balance break-words text-title">
           <Link href={`/players/${p.slug}`} className="underline-offset-4 hover:underline">
             {p.name}
           </Link>
         </h2>
         <p className="mt-2 text-xs font-medium sm:text-sm">{[genderWord(p.gender), p.role].filter(Boolean).join(" · ")}</p>
       </div>
-      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5" style={{ background: PAIR[side] }} />
+      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1" style={{ background: PAIR[side] }} />
     </div>
   );
 }
@@ -105,10 +105,10 @@ function FaceToFaceSection({ f, a, b, names, fmt }: { f: FaceToFace; a: PlayerSu
               <DuelCard key={x.batter} {...x} heading={`${x.batter} batting, ${x.bowler} bowling`} />
             ) : (
               <details key={x.batter} className="group">
-                <summary className="card flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-display text-lg font-bold uppercase tracking-[0.02em] sm:px-5">
+                <summary className="card flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-lg font-semibold sm:px-5">
                   <span>
                     The other way round: {x.batter} batting, {x.bowler} bowling{" "}
-                    <span className="font-sans text-sm font-normal normal-case tracking-normal text-muted">
+                    <span className="text-sm font-normal text-muted">
                       {int(total(x.d).runs)} runs, {int(total(x.d).balls)} balls, out {int(total(x.d).outs)}
                     </span>
                   </span>
@@ -191,7 +191,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="page">
-      <PageHeader eyebrow="Compare" title="Two players, side by side." sub="How they have done against each other, and how their careers compare." />
+      <PageHeader title="Two players, side by side" sub="How they have done against each other, and how their careers compare." />
       <form method="get" action="/compare" aria-label="Choose two players" className="card relative z-10 flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-start">
         {picker(A, "a")}
         {picker(B, "b")}
@@ -239,11 +239,11 @@ async function Comparison({ a, b, fmt }: { a: PlayerSummary; b: PlayerSummary; f
 
   return (
     <>
-      <div className="relative mt-6 grid grid-cols-2 overflow-hidden rounded-panel shadow-card">
+      <div className="relative mt-6 grid grid-cols-2 border-t border-line">
         <Corner s={a} side="a" />
         <Corner s={b} side="b" />
-        <span aria-hidden="true" className="absolute left-1/2 top-[4.5rem] grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-line-strong bg-surface font-display text-lg font-extrabold text-fg shadow-pop sm:top-1/2 sm:h-14 sm:w-14 sm:text-2xl">
-          V
+        <span aria-hidden="true" className="absolute left-1/2 top-[4.5rem] -translate-x-1/2 -translate-y-1/2 text-lg text-muted sm:top-1/2">
+          v
         </span>
       </div>
 

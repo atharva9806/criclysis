@@ -16,7 +16,7 @@ function Row({ side, width, value, sample }: { side: PlanSide; width: number | n
     <div className="grid grid-cols-[3.75rem_1fr_auto] items-center gap-x-2.5">
       <SideTag side={side} />
       <span aria-hidden="true" className="h-3 overflow-hidden rounded-r-[4px] bg-surface-2">
-        {width !== null ? <span className="wipe block h-full rounded-r-[4px]" style={{ width: `${width}%`, background: side.color }} /> : null}
+        {width !== null ? <span className="block h-full rounded-r-[4px]" style={{ width: `${width}%`, background: side.color }} /> : null}
       </span>
       <span className="w-[6.75rem] text-right leading-tight">
         <span className={width === null ? "text-sm text-muted" : "score text-xl"}>{value}</span> <span className="block text-xs text-muted">{sample}</span>
@@ -110,7 +110,7 @@ export function TossCard({ plan, sides, minMatches }: { plan: MatchupPlan; sides
               </p>
               {bat + field ? (
                 <>
-                  <div aria-hidden="true" className="wipe mt-2 flex h-4 gap-0.5 overflow-hidden rounded-[4px]">
+                  <div aria-hidden="true" className="mt-2 flex h-4 gap-0.5 overflow-hidden rounded-[4px]">
                     {bat ? <span className="h-full" style={{ flexGrow: bat, flexBasis: 0, background: sides[i].color }} /> : null}
                     {field ? <span className="h-full border-2 bg-surface" style={{ flexGrow: field, flexBasis: 0, borderColor: sides[i].color }} /> : null}
                   </div>

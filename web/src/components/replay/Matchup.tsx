@@ -53,7 +53,7 @@ export default function Matchup({
         <p className="mt-3 text-sm text-muted">The matchup appears once a batter and bowler are at the crease.</p>
       ) : (
         <>
-          <p className="mt-3 font-display text-2xl font-bold uppercase leading-tight tracking-[0.02em]">
+          <p className="mt-3 text-2xl font-semibold leading-tight">
             {matchup.batter.slug ? (
               <Link href={`/players/${matchup.batter.slug}`} className="link-quiet">
                 {matchup.batter.name}
@@ -61,7 +61,7 @@ export default function Matchup({
             ) : (
               matchup.batter.name
             )}{" "}
-            <span className="font-sans text-sm font-normal normal-case tracking-normal text-muted">facing</span> {matchup.bowler.name}
+            <span className="text-sm font-normal text-muted">facing</span> {matchup.bowler.name}
           </p>
           <p className="text-xs text-muted">
             {matchup.bowler.typeLabel ?? "Bowling type not recorded"}

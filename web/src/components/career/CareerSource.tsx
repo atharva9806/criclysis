@@ -48,7 +48,7 @@ function rows(cover: CareerCover, careers: CareerRow[]): Row[] {
   return out;
 }
 
-const ICON = { ok: { sign: "\u2713", cls: "bg-positive-soft text-positive" }, full: { sign: "+", cls: "bg-accent-soft text-accent" }, mixed: { sign: "\u2265", cls: "bg-accent-soft text-accent" }, note: { sign: "!", cls: "bg-warning-soft text-warning" } } as const;
+const ICON = { ok: { sign: "\u2713", cls: "bg-positive-soft text-positive" }, full: { sign: "+", cls: "bg-surface-3 text-fg" }, mixed: { sign: "\u2265", cls: "bg-surface-3 text-fg" }, note: { sign: "!", cls: "bg-warning-soft text-warning" } } as const;
 
 export function CareerSource({ who, record, cover, careers, gender }: { who: string; record: CareerRecord | null; cover: CareerCover; careers: CareerRow[]; gender: Gender }) {
   if (!record) {
@@ -66,7 +66,7 @@ export function CareerSource({ who, record, cover, careers, gender }: { who: str
       <ul className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
         {items.map((r) => (
           <li key={r.format} className="flex min-w-0 gap-3">
-            <span aria-hidden="true" className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-sm font-bold ${ICON[r.icon].cls}`}>
+            <span aria-hidden="true" className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-sm font-semibold ${ICON[r.icon].cls}`}>
               {ICON[r.icon].sign}
             </span>
             <div className="min-w-0 flex-1">
@@ -78,7 +78,7 @@ export function CareerSource({ who, record, cover, careers, gender }: { who: str
                 </span>
               </p>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
-                <div className="wipe h-2 rounded-full" style={{ width: `${r.matches ? (100 * r.held) / r.matches : 0}%`, background: "var(--team-line)" }} />
+                <div className="h-2 rounded-full" style={{ width: `${r.matches ? (100 * r.held) / r.matches : 0}%`, background: "var(--team-line)" }} />
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-muted">{r.text}</p>
             </div>

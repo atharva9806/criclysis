@@ -186,7 +186,7 @@ export const FLAG_CODES: Record<string, string> = {
 const NEUTRAL = { primary: "#26344f", secondary: "#8ea0bd" };
 
 /** Card surfaces the chart colours are checked against (app/globals.css --surface). */
-export const SURFACE = { dark: "#0d1422", light: "#ffffff" } as const;
+export const SURFACE = { dark: "#181b1f", light: "#ffffff" } as const;
 const WHITE = "#ffffff";
 const INK = "#0a1020";
 

@@ -20,8 +20,7 @@ export default async function StrategyPage({ searchParams }: { searchParams: Pro
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Strategy"
-        title="Game plans from the record."
+        title="Game plans from the record"
         // With a plan on the page, the plan comes first; its own "How this plan is made" says the same.
         sub={(mode === "team" ? str(sp.team) && str(sp.opp) : mode === "beat" ? str(sp.opp) : str(sp.p)) ? undefined : "Every line below is something a player or team has actually done in past matches, with how many balls or matches it rests on. Nothing here is a prediction."}
       />

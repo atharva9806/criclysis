@@ -1,18 +1,8 @@
 import type { Replay } from "@/lib/contract/pipeline";
-import { ballLabel, type BallTone, type Timeline } from "@/lib/replay/engine";
+import { type Timeline } from "@/lib/replay/engine";
+import { ballMark, type MarkTone } from "@/lib/replay/sheet";
 
-/** Ball chips. Every chip carries its text (•, 1, 4, 6, W, 1wd), so colour is never the only cue. */
-const TONE: Record<BallTone | "four" | "six", string> = {
-  dot: "bg-surface-2 text-muted ring-1 ring-inset ring-line-strong",
-  run: "bg-surface-3 text-fg",
-  boundary: "bg-surface-3 text-fg",
-  four: "bg-[var(--chart-1)] text-bg",
-  six: "bg-accent text-on-accent",
-  wicket: "bg-negative text-bg",
-  extra: "bg-warning-soft text-warning ring-1 ring-inset ring-warning/40",
-};
-
-const KEY: [keyof typeof TONE, string, string][] = [
+const KEY: [MarkTone, string, string][] = [
   ["four", "4", "four"],
   ["six", "6", "six"],
   ["wicket", "W", "wicket"],
@@ -35,7 +25,7 @@ export default function BallTicker({ replay, timeline, cursor, overs = 3 }: { re
       }
       g.balls.unshift(d);
       g.runs += d.ball[4] + d.ball[5];
-      if (ballLabel(d.ball).tone === "wicket") g.wickets += 1;
+      if (ballMark(d.ball).tone === "wicket") g.wickets += 1;
     }
   }
   const name = (i: number) => replay.people[i]?.name ?? "";
@@ -49,7 +39,7 @@ export default function BallTicker({ replay, timeline, cursor, overs = 3 }: { re
         <ul aria-hidden="true" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
           {KEY.map(([tone, text, label]) => (
             <li key={tone} className="inline-flex items-center gap-1.5">
-              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1 font-display text-[11px] font-bold ${TONE[tone]}`}>{text}</span>
+              <span className="ball h-5 min-w-5 px-1 text-[11px]" data-tone={tone}>{text}</span>
               {label}
             </li>
           ))}
@@ -62,10 +52,10 @@ export default function BallTicker({ replay, timeline, cursor, overs = 3 }: { re
           {groups.map((g, gi) => (
             <li
               key={`${last!.innings}-${g.over}`}
-              className={`flex flex-col gap-2 rounded-card px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4 ${gi === 0 ? "bg-surface-2 ring-1 ring-inset ring-line-strong" : ""}`}
+              className={`flex flex-col gap-2 rounded-card px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4 ${gi === 0 ? "bg-surface-2" : ""}`}
             >
               <span className="flex shrink-0 items-baseline gap-2 sm:w-36 sm:flex-col sm:gap-0">
-                <span className="font-display text-base font-bold uppercase tracking-[0.04em]">
+                <span className="text-base font-semibold">
                   {gi === 0 ? "This over" : `Over ${g.over + 1}`}
                   {gi === 0 ? <span className="ml-1 text-muted">({g.over + 1})</span> : null}
                 </span>
@@ -76,13 +66,13 @@ export default function BallTicker({ replay, timeline, cursor, overs = 3 }: { re
               </span>
               <ol className="flex flex-wrap gap-1.5">
                 {g.balls.map((d) => {
-                  const l = ballLabel(d.ball);
+                  const l = ballMark(d.ball);
                   const latest = gi === 0 && d.seq === cursor - 1;
-                  const tone = l.tone === "boundary" ? (l.text === "6" ? "six" : "four") : l.tone;
                   return (
                     <li
                       key={d.seq}
-                      className={`grid h-9 min-w-9 place-items-center rounded-full px-1.5 font-display text-base font-bold tabular-nums ${TONE[tone]} ${latest ? "pop ring-2 ring-fg ring-offset-2 ring-offset-surface" : ""}`}
+                      data-tone={l.tone}
+                      className={`ball h-8 min-w-8 px-1.5 text-sm ${latest ? "ring-2 ring-fg ring-offset-2 ring-offset-surface" : ""}`}
                       aria-label={`${d.label}: ${name(d.ball[2])} to ${name(d.ball[1])}, ${l.description}`}
                       title={`${d.label} ${name(d.ball[2])} to ${name(d.ball[1])}: ${l.description}`}
                     >

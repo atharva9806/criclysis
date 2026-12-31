@@ -10,7 +10,7 @@ import { ScrollRegion } from "./ScrollRegion";
 import { Explain } from "./Term";
 import { eventLine } from "./replay/ResultCard";
 import { ScoreRows } from "./broadcast/ScoreRows";
-import { Badge, EmptyState, SectionHeader, SegmentedLinks } from "./ui";
+import { EmptyState, SectionHeader, SegmentedLinks } from "./ui";
 
 export function PageHeader({
   eyebrow,
@@ -36,7 +36,7 @@ export function PageHeader({
 }) {
   const heading = (
     <>
-      {eyebrow ? <p className="eyebrow mb-3">{eyebrow}</p> : null}
+      {eyebrow ? <p className="label mb-2">{eyebrow}</p> : null}
       <h1 className="text-title text-balance">{title}</h1>
       {sub ? <div className="mt-3 text-base leading-relaxed text-muted">{sub}</div> : null}
       {children}
@@ -46,7 +46,7 @@ export function PageHeader({
   return (
     <header className="mb-8">
       {back ? (
-        <Link href={back.href} className="-ml-1 mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-control px-1 font-display text-sm font-semibold uppercase tracking-[0.06em] text-muted hover:text-fg">
+        <Link href={back.href} className="-ml-1 mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-control px-1 text-sm font-medium text-muted hover:text-fg">
           <span aria-hidden="true">←</span> {back.label}
         </Link>
       ) : null}
@@ -68,7 +68,7 @@ export function PageHeader({
 export function Section({ title, sub, children, id, actions }: { title: ReactNode; sub?: ReactNode; children: ReactNode; id?: string; actions?: ReactNode }) {
   const headingId = id ? `${id}-title` : undefined;
   return (
-    <section id={id} aria-labelledby={headingId} className="mt-12 first:mt-0">
+    <section id={id} aria-labelledby={headingId} className="mt-14 first:mt-0">
       <SectionHeader id={headingId} title={title} sub={sub} actions={actions} />
       {children}
     </section>
@@ -119,12 +119,12 @@ export function FormatTabs({ formats, active, href, label = "Format" }: { format
 }
 
 /**
- * A table in a card that scrolls sideways inside its own container on narrow
+ * A table between two rules that scrolls sideways inside its own container on narrow
  * screens, never the page. The first column (the row label) stays in view.
  */
 export function TableWrap({ children, caption, sticky = true, className = "" }: { children: ReactNode; caption?: string; sticky?: boolean; className?: string }) {
   return (
-    <div className={`card overflow-hidden ${className}`}>
+    <div className={`border-y border-line bg-surface ${className}`}>
       <ScrollRegion label={caption}>
         <table className={`data-table ${sticky ? "sticky-first" : ""}`}>
           {caption ? <caption className="sr-only">{caption}</caption> : null}
@@ -137,32 +137,34 @@ export function TableWrap({ children, caption, sticky = true, className = "" }: 
 
 /** A quiet note in place of a table or section with nothing to show. */
 export function Muted({ children }: { children: ReactNode }) {
-  return <p className="rounded-card border border-dashed border-line-strong bg-surface px-5 py-4 text-sm leading-relaxed text-muted">{children}</p>;
+  return <p className="rounded-card bg-surface-2 px-5 py-4 text-sm leading-relaxed text-muted">{children}</p>;
 }
 
-/** One result as a scoreboard card: both sides with flags and totals in batting order, the official result, date, event and venue. */
-export function MatchCard({ m }: { m: MatchRow }) {
+/** One result as a line of the sheet: when and what, both sides with their totals in batting order, the official result, and where to go next. */
+export function MatchLine({ m }: { m: MatchRow }) {
   const event = eventLine(m);
   const name = `${m.team1} v ${m.team2}, ${date(m.endDate)}`;
   return (
-    <article className="card flex h-full flex-col p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <p className="label">
-          {formatKeyLabel(m.formatKey)} · <time dateTime={m.endDate}>{date(m.endDate)}</time>
-        </p>
-        {m.eventStage === "Final" ? <Badge tone="accent">Final</Badge> : null}
-      </div>
-      <h3 className="mt-3">
+    <article className="grid gap-x-8 gap-y-3 py-5 md:grid-cols-[8.5rem_minmax(0,1.1fr)_minmax(0,1fr)_auto]">
+      <p className="text-sm text-muted max-md:flex max-md:gap-3">
+        <time dateTime={m.endDate} className="block font-medium text-fg">
+          {date(m.endDate)}
+        </time>
+        <span className="block">{formatKeyLabel(m.formatKey)}</span>
+      </p>
+      <h3>
         <ScoreRows m={m} />
       </h3>
-      <p className="mt-3 text-sm font-semibold">{m.result.text || "Result not recorded"}</p>
-      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{[event || m.season, m.venue].filter(Boolean).join(" · ")}</p>
-      <p className="-mx-2 mt-auto flex flex-wrap gap-1 pt-3">
-        <Link href={`/matches/${m.id}`} className="btn-ghost px-2">
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold">{m.result.text || "Result not recorded"}</p>
+        <p className="mt-1 leading-relaxed text-muted">{[event || m.season, m.venue].filter(Boolean).join(" · ")}</p>
+      </div>
+      <p className="-my-2 flex gap-x-5 text-sm md:w-32 md:flex-col md:items-end">
+        <Link href={`/matches/${m.id}`} className="link inline-flex min-h-10 items-center md:min-h-8">
           Scorecard<span className="sr-only">: {name}</span>
         </Link>
         {m.hasReplay ? (
-          <Link href={`/live/${m.id}`} className="btn-ghost px-2">
+          <Link href={`/live/${m.id}`} className="link inline-flex min-h-10 items-center md:min-h-8">
             Replay<span className="sr-only">: {name}</span>
           </Link>
         ) : null}
@@ -171,32 +173,27 @@ export function MatchCard({ m }: { m: MatchRow }) {
   );
 }
 
-/** A whole-card link into a replay, drawn as a broadcast scoreboard. */
+/** A whole-block link into a replay: the event, both totals and the result under one rule. */
 export function ReplayCard({ m }: { m: MatchRow }) {
   const event = eventLine(m);
   return (
-    <Link href={`/live/${m.id}`} className="card-link group flex h-full flex-col overflow-hidden">
-      <span className="flex items-center justify-between gap-2 border-b border-line bg-surface-2 px-4 py-2 sm:px-5">
-        <span className="label min-w-0 truncate">{event || formatKeyLabel(m.formatKey)}</span>
-        {m.eventStage === "Final" ? <Badge tone="accent">Final</Badge> : null}
-      </span>
-      <span className="flex flex-1 flex-col p-4 sm:p-5">
+    <Link href={`/live/${m.id}`} className="group flex h-full flex-col border-t border-line-strong py-4 transition-colors hover:border-fg">
+      <span className="text-sm text-muted">{event || formatKeyLabel(m.formatKey)}</span>
+      <span className="mt-3 block">
         <span className="sr-only">
           {m.team1} v {m.team2}.
         </span>
         <ScoreRows m={m} size="lg" />
-        <span className="mt-3 block text-sm font-semibold">{m.result.text}</span>
-        <span className="mt-0.5 block text-xs text-muted">
-          {formatKeyLabel(m.formatKey)} · <time dateTime={m.endDate}>{date(m.endDate)}</time>
-        </span>
-        <span className="mt-auto inline-flex items-center gap-2 pt-4 font-display text-[0.9375rem] font-bold uppercase tracking-[0.06em] text-accent">
-          <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-accent text-on-accent transition-transform motion-safe:group-hover:scale-110">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M7 4v16l13-8z" />
-            </svg>
-          </span>
-          Replay ball by ball
-        </span>
+      </span>
+      <span className="mt-3 block text-sm font-semibold">{m.result.text}</span>
+      <span className="mt-0.5 block text-sm text-muted">
+        {formatKeyLabel(m.formatKey)} · <time dateTime={m.endDate}>{date(m.endDate)}</time>
+      </span>
+      <span className="mt-auto inline-flex items-center gap-2 pt-4 text-sm font-medium underline decoration-control underline-offset-4 transition-colors group-hover:text-accent group-hover:decoration-accent">
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M6 4v16l14-8z" />
+        </svg>
+        Replay ball by ball
       </span>
     </Link>
   );
@@ -204,7 +201,7 @@ export function ReplayCard({ m }: { m: MatchRow }) {
 
 export function ReplayGrid({ matches, cols = 3 }: { matches: MatchRow[]; cols?: 3 | 4 }) {
   return (
-    <ul className={`grid gap-4 sm:grid-cols-2 ${cols === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+    <ul className={`grid gap-x-8 gap-y-4 sm:grid-cols-2 ${cols === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
       {matches.map((m) => (
         <li key={m.id}>
           <ReplayCard m={m} />
@@ -217,10 +214,10 @@ export function ReplayGrid({ matches, cols = 3 }: { matches: MatchRow[]; cols?: 
 export function MatchGrid({ matches, empty }: { matches: MatchRow[]; empty: ReactNode }) {
   if (!matches.length) return typeof empty === "string" ? <Muted>{empty}</Muted> : <>{empty}</>;
   return (
-    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="divide-y divide-line border-y border-line">
       {matches.map((m) => (
         <li key={m.id}>
-          <MatchCard m={m} />
+          <MatchLine m={m} />
         </li>
       ))}
     </ul>
@@ -365,10 +362,10 @@ export function Select({ name, label, value, options, className = "" }: { name: 
   );
 }
 
-/** A filter bar: a GET form in a card that wraps on narrow screens. */
+/** A filter bar: a GET form that wraps on narrow screens. */
 export function FilterForm({ action, children, label }: { action: string; children: ReactNode; label: string }) {
   return (
-    <form method="get" action={action} aria-label={label} className="card grid grid-cols-2 items-end gap-3 p-4 md:flex md:flex-wrap">
+    <form method="get" action={action} aria-label={label} className="grid grid-cols-2 items-end gap-3 border-y border-line py-4 md:flex md:flex-wrap">
       {children}
       <button type="submit" className="btn-primary col-span-2 md:col-span-1">
         Apply filters

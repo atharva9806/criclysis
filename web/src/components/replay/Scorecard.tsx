@@ -13,12 +13,12 @@ function TeamLine({ team, color }: { team: string; color: string }) {
   return (
     <span className="inline-flex items-center gap-2 border-l-[3px] pl-2.5" style={{ borderColor: color }}>
       <Flag mark={mark} size="sm" />
-      <span className="font-display text-lg font-bold uppercase tracking-[0.03em]">{team}</span>
+      <span className="text-lg font-semibold">{team}</span>
     </span>
   );
 }
 
-const th = "px-2 py-2 text-right font-display text-label uppercase text-muted first:pl-0 first:text-left";
+const th = "px-2 py-2 text-right text-label text-muted first:pl-0 first:text-left";
 const td = "px-2 py-2 text-right tabular-nums first:pl-0 first:text-left";
 
 function totalText(c: InningsCard) {

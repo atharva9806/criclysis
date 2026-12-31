@@ -47,7 +47,7 @@ export function Flag({ mark, size = "sm", label = false, className = "" }: { mar
   // contain:layout hides the letters' baseline, so a badge lines up in a row of text exactly like a flag image.
   const style: CSSProperties = { width: w, height: h, background: mark.primary, color: mark.on };
   return (
-    <span role={label ? "img" : undefined} aria-label={name} aria-hidden={label ? undefined : true} className={`${frame} inline-grid place-items-center border border-current/40 [contain:layout] font-display font-extrabold leading-none tracking-[0.02em] ${BADGE_TEXT[size]}`} style={style}>
+    <span role={label ? "img" : undefined} aria-label={name} aria-hidden={label ? undefined : true} className={`${frame} inline-grid place-items-center border border-current/40 [contain:layout] font-semibold leading-none ${BADGE_TEXT[size]}`} style={style}>
       {size === "xs" ? mark.code.slice(0, 2) : mark.code}
     </span>
   );

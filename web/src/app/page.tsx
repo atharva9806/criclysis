@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
-import { getDatasetMeta, getLatestResults, getLeaderCards, listReplayable, type LeaderCard } from "@/lib/data";
-import { FORMAT_LABEL, date, formatKeyLabel, int } from "@/lib/format";
+import { getDatasetMeta, getLastChecked, getLatestResults, getLeaderCards, listReplayable, type LeaderCard } from "@/lib/data";
+import { FORMAT_LABEL, date, dateTimeUtc, formatKeyLabel, int } from "@/lib/format";
 import { fmtParam, genderParam, type SearchParams } from "@/lib/params";
 import { teamMark } from "@/lib/teams/flags";
 import { FormatTabs, GenderToggle, MatchGrid, NoGenderData, ReplayGrid, Section, genderHref } from "@/components/data";
@@ -144,7 +144,7 @@ const ENTRIES = [
 export default async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const gender = genderParam(sp.gender ?? sp.g) ?? "male";
-  const meta = await getDatasetMeta();
+  const [meta, checkedAt] = await Promise.all([getDatasetMeta(), getLastChecked()]);
   const all = Object.values(meta?.formats ?? {});
   const mine = all.filter((f) => f.gender === gender).sort((a, b) => FMT_ORDER.indexOf(a.format) - FMT_ORDER.indexOf(b.format));
   const fmts = mine.map((f) => f.format);
@@ -173,6 +173,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                 <span className="chip">
                   <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent shadow-[0_0_10px_var(--accent)]" />
                   Data up to <time dateTime={meta.dataAsOf}>{date(meta.dataAsOf)}</time>
+                </span>
+              ) : null}
+              {checkedAt ? (
+                <span className="chip text-muted">
+                  Last checked <time dateTime={checkedAt}>{dateTimeUtc(checkedAt)}</time>
                 </span>
               ) : null}
               <span className="chip text-muted">Cricsheet ball by ball</span>

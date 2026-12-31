@@ -463,6 +463,7 @@ export const datasetMeta = pgTable(
     generatedAt: timestamp("generated_at", { withTimezone: true, mode: "string" }).notNull(),
     manifest: jsonb("manifest").$type<StoredManifest>().notNull(),
     cohorts: jsonb("cohorts").$type<Cohorts>(),
+    // Also holds `sourceCheckedAt`: when a refresh last found Cricsheet unchanged since this import.
     counts: jsonb("counts").$type<Record<string, unknown>>(),
     changes: jsonb("changes").$type<TableChanges>(),
     error: text("error"),

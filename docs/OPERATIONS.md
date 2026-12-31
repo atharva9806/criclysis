@@ -323,9 +323,11 @@ is urgent unless `/api/health` returns `ok: false`.
 1. Open **Actions → Data refresh** and the failed run. Look at the
    **Refresh plan** table in the summary, then at the first red step.
 2. By step:
-   - **Fetch** failed: cricsheet.org was unreachable, or its `robots.txt`
-     disallowed the download. Wait and choose **Re-run jobs**, or let the
-     next scheduled run retry.
+   - **Fetch** failed: cricsheet.org was unreachable, its `robots.txt`
+     disallowed the download, or it kept sending something other than its
+     files (as on 29 December 2026). Each file is tried 4 times over about
+     2½ minutes first, and the log shows what was sent instead. Wait and
+     choose **Re-run jobs**, or let the next scheduled run retry.
    - **Build, winprob or replays** failed: usually a pipeline bug or a new
      quirk in Cricsheet's data. The log names the match. Fix the code on a
      branch, merge it, then **Run workflow** (with **force** if Cricsheet's

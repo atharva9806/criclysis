@@ -24,6 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
+from collections.abc import Callable
 from pathlib import Path
 
 from .config import NET, RAW_DIR
@@ -55,6 +56,16 @@ class Blocked(RuntimeError):
 
 class FetchError(RuntimeError):
     """Raised when a URL could not be retrieved after retries."""
+
+
+class BadBody(RuntimeError):
+    """The host answered 200, but not with the file that was asked for."""
+
+
+def _describe(url: str, headers, raw: bytes) -> str:
+    """What a host sent in place of a file, short enough for one log line."""
+    kind = headers.get("Content-Type") or "no content type"
+    return f"{url} sent {len(raw)} bytes ({kind}) starting {raw[:200]!r}"
 
 
 def _host(url: str) -> str:
@@ -144,12 +155,17 @@ def cache_path(url: str, suffix: str = "") -> Path:
 
 def get(url: str, *, binary: bool = False, use_cache: bool = True,
         headers: dict[str, str] | None = None, timeout: float | None = None,
-        retries: int | None = None) -> bytes | str:
+        retries: int | None = None,
+        check: Callable[[bytes], str | None] | None = None) -> bytes | str:
     """Fetch ``url``, using the on-disk cache when possible.
 
     ``timeout`` (seconds per socket operation) and ``retries`` (attempts in
     all) default to :data:`NET`; optional callers lower them so an outage
     cannot hold up a build.
+
+    ``check`` looks at the body and returns what is wrong with it, or None. A
+    body that fails is never cached or returned; it is retried like any other
+    passing fault, after a longer wait (``NET.bad_body_wait``).
 
     Raises :class:`Blocked` when robots.txt disallows the URL and
     :class:`FetchError` when the request fails after all retries.
@@ -176,7 +192,8 @@ def get(url: str, *, binary: bool = False, use_cache: bool = True,
     last_error: Exception | None = None
     for attempt in range(NET.max_retries if retries is None else max(1, retries)):
         if attempt:
-            wait = NET.backoff_base ** attempt
+            wait = (NET.bad_body_wait * 2 ** (attempt - 1) if isinstance(last_error, BadBody)
+                    else NET.backoff_base ** attempt)
             log.info("retry %d for %s in %.0fs", attempt, url, wait)
             time.sleep(wait)
         _throttle(_host(url), delay)
@@ -186,6 +203,9 @@ def get(url: str, *, binary: bool = False, use_cache: bool = True,
                 raw = resp.read()
                 if resp.headers.get("Content-Encoding") == "gzip":
                     raw = gzip.decompress(raw)
+                problem = check(raw) if check else None
+                if problem:
+                    raise BadBody(f"{problem}: {_describe(resp.geturl(), resp.headers, raw)}")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(raw)
             return raw if binary else raw.decode("utf-8", "replace")
@@ -197,17 +217,24 @@ def get(url: str, *, binary: bool = False, use_cache: bool = True,
             retry_after = exc.headers.get("Retry-After") if exc.headers else None
             if retry_after and retry_after.isdigit():
                 time.sleep(min(120, int(retry_after)))
+        except BadBody as exc:
+            log.warning("%s", exc)
+            last_error = exc
         except Exception as exc:  # noqa: BLE001
             last_error = exc
     raise FetchError(f"could not fetch {url}: {last_error}")
 
 
-def download(url: str, dest: Path, *, use_cache: bool = True) -> Path:
-    """Download a (potentially large) file to ``dest``."""
+def download(url: str, dest: Path, *, use_cache: bool = True,
+             check: Callable[[bytes], str | None] | None = None) -> Path:
+    """Download a (potentially large) file to ``dest``.
+
+    ``dest`` is only written once the body has passed ``check`` (see :func:`get`).
+    """
     if use_cache and dest.exists() and dest.stat().st_size > 0:
         log.info("using cached %s", dest.name)
         return dest
-    data = get(url, binary=True, use_cache=use_cache)
+    data = get(url, binary=True, use_cache=use_cache, check=check)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)  # type: ignore[arg-type]
     return dest

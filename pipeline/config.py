@@ -161,6 +161,10 @@ class NetConfig:
     timeout: int = 45
     max_retries: int = 4
     backoff_base: float = 2.0
+    # First wait after a host answers 200 with the wrong content (an error page
+    # in place of a zip); doubles each time. Longer than the backoff above,
+    # because a site in that state needs minutes, not seconds, to recover.
+    bad_body_wait: float = 20.0
     respect_robots: bool = os.environ.get("CRICKET_IGNORE_ROBOTS", "") != "1"
 
 NET = NetConfig()

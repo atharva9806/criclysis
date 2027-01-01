@@ -40,7 +40,7 @@ export const BALLS_PER_INNINGS: Record<Fmt, number | null> = { test: null, odi: 
 
 export type Phase = { key: string; from: number; to: number; label: string };
 
-/** config.PHASES: over index is 0-based, `to` is exclusive. */
+/** config.PHASES: over index is 0-based, `to` is exclusive. engine.test.ts holds the two to each other. */
 export const PHASES: Record<Fmt, Phase[]> = {
   t20i: [
     { key: "powerplay", from: 0, to: 6, label: "Powerplay (1-6)" },
@@ -54,8 +54,8 @@ export const PHASES: Record<Fmt, Phase[]> = {
   ],
   test: [
     { key: "new_ball", from: 0, to: 20, label: "New ball (1-20)" },
-    { key: "old_ball", from: 20, to: 60, label: "Old ball (21-60)" },
-    { key: "second_new", from: 60, to: 1000, label: "Second new ball (80+)" },
+    { key: "old_ball", from: 20, to: 80, label: "Old ball (21-80)" },
+    { key: "second_new", from: 80, to: 1000, label: "Second new ball (81+)" },
   ],
 };
 

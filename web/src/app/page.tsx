@@ -11,51 +11,12 @@ import { PhotoCredits, PlayerPhoto } from "@/components/PlayerPhoto";
 import { Flag } from "@/components/broadcast/Flag";
 import { SiteSearch } from "@/components/SiteSearch";
 import { FinalSheet } from "@/components/home/FinalSheet";
-import { PlayerCard } from "@/components/broadcast/PlayerCard";
 import { EmptyState } from "@/components/ui";
 
 const FMT_ORDER: Fmt[] = ["test", "odi", "t20i"];
 
 /** The side they have represented most often in this format; the data layer puts it first. */
 const team = (p: LeaderCard) => p.teams[0] ?? p.country ?? null;
-
-/** The leading run scorers and wicket takers, alternating, each player once. */
-async function PlayerStrip({ fk, fmt }: { fk: FormatKey; fmt: Fmt }) {
-  const [runs, wickets] = await Promise.all([getLeaderCards(fk, "runs", 6), getLeaderCards(fk, "wickets", 6)]);
-  const seen = new Set<string>();
-  const cards: { p: LeaderCard; kind: "runs" | "wickets"; rank: number }[] = [];
-  for (let i = 0; i < 6; i++) {
-    for (const [list, kind] of [
-      [runs, "runs"],
-      [wickets, "wickets"],
-    ] as const) {
-      const p = list[i];
-      if (p && !seen.has(p.slug)) {
-        seen.add(p.slug);
-        cards.push({ p, kind, rank: i + 1 });
-      }
-    }
-  }
-  if (!cards.length) return <EmptyState title="No players in this format yet" />;
-  return (
-    <ul className="snap-strip -mx-4 scroll-px-4 px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6" aria-label={`Leading ${FORMAT_LABEL[fmt]} players`}>
-      {cards.map(({ p, kind, rank }) => (
-        <li key={p.slug} className="flex">
-          <PlayerCard
-            href={`/players/${p.slug}?f=${fmt}`}
-            name={p.name}
-            team={team(p)}
-            photo={p.photo}
-            value={int(p.value)}
-            unit={kind === "runs" ? "runs" : "wickets"}
-            sample={p.innings === null ? `in ${int(p.matches)} matches` : `in ${int(p.innings)} ${kind === "runs" ? "innings" : "innings bowled"}`}
-            tag={`No. ${rank} for ${kind}`}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function Leaders({ title, rows, unit, sampleUnit, fmt }: { title: string; rows: LeaderCard[]; unit: string; sampleUnit: string; fmt: Fmt }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -240,21 +201,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               {fk && fmt ? (
                 <Suspense key={fk} fallback={<SectionSkeleton label="Loading leaders" height="h-96" />}>
                   <LeaderBoards fk={fk} fmt={fmt} />
-                </Suspense>
-              ) : (
-                <NoGenderData gender={gender} what="players" menHref="/" />
-              )}
-            </Section>
-
-            <Section
-              id="players"
-              title="Leading players"
-              sub={fk ? `The top ${FORMAT_LABEL[fmt!]} run scorers and wicket takers, with the matches or innings behind each total.` : undefined}
-              actions={fmt ? <FormatTabs formats={fmts} active={fmt} href={fmtHref} label="Format for the players" /> : null}
-            >
-              {fk && fmt ? (
-                <Suspense key={fk} fallback={<CardGridSkeleton label="Loading players" count={3} height="h-80" />}>
-                  <PlayerStrip fk={fk} fmt={fmt} />
                 </Suspense>
               ) : (
                 <NoGenderData gender={gender} what="players" menHref="/" />

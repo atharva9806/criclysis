@@ -80,11 +80,23 @@ NOT_DISMISSALS = {"retired hurt", "retired not out"}
 
 
 @dataclass(slots=True, frozen=True)
+class Fielder:
+    """Someone named on a dismissal. Cricsheet marks the substitutes."""
+    name: str
+    person_id: str
+    substitute: bool = False
+
+
+@dataclass(slots=True, frozen=True)
 class Wicket:
     """One entry of a delivery's ``wickets`` list."""
     kind: str
     player_out: str
     player_out_id: str
+    # Who caught, stumped or ran out the batter, in Cricsheet's order. Empty
+    # for the other dismissals, for "caught and bowled" (the bowler is the
+    # catcher) and where Cricsheet does not know the name.
+    fielders: tuple[Fielder, ...] = ()
 
     @property
     def is_dismissal(self) -> bool:
@@ -370,7 +382,10 @@ def parse_match(raw: dict, match_id: str, fmt: str, venue_key: str | None = None
 
                 wickets_here = tuple(
                     Wicket(kind=w.get("kind", ""), player_out=w.get("player_out", ""),
-                           player_out_id=person_id(w.get("player_out", "")))
+                           player_out_id=person_id(w.get("player_out", "")),
+                           fielders=tuple(
+                               Fielder(f["name"], person_id(f["name"]), bool(f.get("substitute")))
+                               for f in w.get("fielders") or [] if f.get("name")))
                     for w in d.get("wickets") or [])
 
                 deliveries.append(Delivery(

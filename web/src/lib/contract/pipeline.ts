@@ -196,6 +196,24 @@ export type BowledTo = [innings: number, runs: number, balls: number, dots: numb
 /** Everyone the player faced or bowled to in one format, by person id, most balls first. Meetings are oldest first. */
 export type Duels = { faced: Record<PersonId, Meeting[]>; bowledTo: Record<PersonId, BowledTo> };
 
+/** What the scorecards credit a player with in the field (pipeline/fielding.py). Nothing a substitute did is in it. */
+export type Fielding = {
+  /** Innings their side bowled in while they were in the XI. */
+  innings: number;
+  /** Caught and bowled included. */
+  catches: number;
+  caughtBowled: number;
+  stumpings: number;
+  /** Dismissals they are named in, alone or with others. */
+  runOuts: number;
+  /** Most catches and stumpings in one innings. */
+  most: number;
+  /** A wicketkeeper by listed role, or by a stumping when no role is listed. */
+  keeper: boolean;
+  /** Catches per innings (with stumpings for a keeper) among players who do the same job; null below the sample gate, and for those who did both jobs. */
+  rank: { percentile: number; median: number; players: number } | null;
+};
+
 export type FormatPayload = {
   format: Fmt;
   formatLabel: string;
@@ -206,6 +224,7 @@ export type FormatPayload = {
   weaknesses: Claim[];
   profile: Record<string, ProfileAxis>;
   duels?: Duels; // absent in builds from before the match-ups
+  fielding?: Fielding; // absent in builds from before fielding
   batting?: {
     overall: BatSplit;
     milestones: {

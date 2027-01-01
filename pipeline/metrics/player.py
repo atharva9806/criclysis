@@ -132,6 +132,23 @@ class Meeting:
                 self.fours, self.sixes, self.out]
 
 
+@dataclass(slots=True)
+class FieldingRecord:
+    """What the scorecards credit a player with in the field. A substitute's
+    catch is nobody's here, as in the official records."""
+    innings: int = 0          # innings their side bowled in while they were in the XI
+    catches: int = 0          # caught and bowled included
+    caught_bowled: int = 0
+    stumpings: int = 0
+    run_outs: int = 0         # dismissals they are named in, alone or with others
+    most: int = 0             # most catches and stumpings in one innings
+
+    @property
+    def dismissals(self) -> int:
+        """A wicketkeeper's tally: catches and stumpings."""
+        return self.catches + self.stumpings
+
+
 def _meetings() -> defaultdict[str, list[Meeting]]:
     return defaultdict(list)
 
@@ -218,6 +235,9 @@ class PlayerFormat:
     wickets_how: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
     vs_batter: defaultdict[str, BowlSplit] = field(default_factory=_bowl)
     bowl_innings: list[BowlingInnings] = field(default_factory=list)
+
+    # --- fielding --------------------------------------------------------
+    fielding: FieldingRecord = field(default_factory=FieldingRecord)
 
     # ------------------------------------------------------------------
     # Batting

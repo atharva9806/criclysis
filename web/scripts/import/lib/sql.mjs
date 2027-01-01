@@ -27,6 +27,14 @@ export const TABLES = {
     json: ["faced", "bowled_to"],
     key: ["player_id", "format_key"],
   },
+  fielding: {
+    cols: [
+      "player_id", "format_key", "matches", "innings", "catches", "caught_bowled", "stumpings", "run_outs", "most",
+      "keeper", "rank_percentile", "rank_median", "rank_players", "content_hash",
+    ],
+    json: [],
+    key: ["player_id", "format_key"],
+  },
   innings: {
     cols: [
       "player_id", "format_key", "discipline", "match_id", "played_on", "opponent", "innings_no", "runs", "balls_faced",

@@ -402,9 +402,11 @@ Cricsheet's match files, so they cover only the matches we hold.
 
 - **Ball tracking:** line, length, speed, swing and turn. No openly licensed
   ball-by-ball dataset carries them, so the site makes no claims about them.
-- **Shot direction and field placement.**
-- **Fielding quality and fitness.** They can't be measured from this data, so
-  they are left out.
+- **Shot direction and field placement.** So the site has no map of where a
+  player fields.
+- **Fielding beyond the scorecard, and fitness.** Cricsheet names who took each
+  catch, stumping and run-out, and the site counts those. Dropped catches, runs
+  saved and who kept wicket in a match are not recorded, so they are left out.
 - **Domestic and franchise cricket.** `fetch` can download the IPL, BBL and
   PSL archives, but `build` only accepts Tests, ODIs and T20Is.
 

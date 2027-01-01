@@ -18,6 +18,7 @@ from pathlib import Path
 from .analyze import Cohort, analyse_player, cohort_reference
 from .bio import check_player_bio
 from .config import ALL_FORMATS, BOWLING_TYPES, FORMATS, THRESHOLDS
+from .fielding import FieldingCohort
 from .ids import slugify, team_id
 from .metrics.base import dict_of_splits
 from .records import Tally, check_player
@@ -304,6 +305,7 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
         stale.unlink()
 
     cohorts = cohorts_by_key(aggregators)
+    fielders = {fk: FieldingCohort(agg.players, metadata) for fk, agg in aggregators.items()}
     order = {fmt: i for i, fmt in enumerate(FORMATS)}
 
     # person id -> {formatKey: (aggregator, record)}
@@ -327,6 +329,7 @@ def export_players(aggregators: dict, metadata: dict, out_dir: Path,
             analysis = analyse_player(record, cohorts[agg.format_key], fmt)
             payloads[fmt] = build_player_record(
                 record, analysis, agg, lambda pid, agg=agg: (pid, agg.name_of(pid)))
+            payloads[fmt]["fielding"] = fielders[agg.format_key].payload(player_id, record.fielding)
         if not payloads:
             continue
 

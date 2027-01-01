@@ -195,6 +195,26 @@ def check_player(player: dict, row: dict, matches: dict[str, dict], checks: dict
                     taken[(i["m"], i["vs"])] += i["w"]
 
 
+def check_fielding(player: dict, check: Check) -> None:
+    """A bowler's caught-and-bowled wickets are the same catches counted from
+    the bowling, and nobody fields in more innings than their matches had."""
+    for fmt, payload in player["formats"].items():
+        f = payload.get("fielding")
+        if f is None:       # a build from before fielding
+            continue
+        at = {"slug": player["slug"], "name": player["name"], "format": fmt}
+        per_match = 2 if fmt == "test" else 1
+        check.expect(f["innings"] <= per_match * payload["matches"],
+                     f"{f['innings']} innings in the field in {payload['matches']} matches", **at)
+        if "bowling" in payload:
+            want = payload["bowling"]["wicketKinds"].get("caught and bowled", 0)
+            check.expect(f["caughtBowled"] == want,
+                         f"{f['caughtBowled']} caught and bowled, but {want} in the bowling", **at)
+        held = f["catches"] + f["stumpings"]
+        check.expect(f["caughtBowled"] <= f["catches"] and f["most"] <= held,
+                     f"{held} catches and stumpings, but {f['most']} of them in one innings", **at)
+
+
 #: A duel's totals, in this order: innings, runs, balls, dots, fours, sixes, wickets.
 DUEL = ("innings", "runs", "balls", "dots", "fours", "sixes", "wickets")
 
@@ -393,6 +413,7 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
         Check("innings", "Every innings belongs to a match on that date against that team"),
         Check("sides", "Players' runs and wickets fit within their match totals"),
         Check("duels", "Batter against bowler: the balls, runs and wickets add up to the innings"),
+        Check("fielding", "Catches fit the bowling figures and the innings in the field"),
         Check("teams", "Team records equal a recount of the match list"),
         Check("floor", "No career record is lower than our own count"),
         Check("results", "Match totals agree with the stated result", kind="source", limit=SOURCE_LIMIT),
@@ -410,6 +431,7 @@ def audit(root: Path) -> tuple[list[Check], dict[str, dict]]:
         player = _read(root / "players" / f"{row['slug']}.json")
         check_player(player, row, matches, checks, scored, taken)
         check_duels(player, checks["duels"], duels)
+        check_fielding(player, checks["fielding"])
         exported.update((f["formatKey"], player["id"]) for f in player["formats"].values())
         check_record(player, checks["records"])
         check_floor(player, checks["floor"])

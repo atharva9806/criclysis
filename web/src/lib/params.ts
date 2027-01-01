@@ -39,7 +39,7 @@ export function intParam(v: string | string[] | undefined, min = 1, max = 100000
   return Number.isInteger(n) && n >= min && n <= max ? n : undefined;
 }
 
-const SORTS: PlayerSort[] = ["runs", "wickets", "batAvg", "batSr", "bowlAvg", "econ", "name"];
+const SORTS: PlayerSort[] = ["runs", "wickets", "batAvg", "batSr", "bowlAvg", "econ", "catches", "stumpings", "dismissals", "name"];
 export function sortParam(v: string | string[] | undefined): PlayerSort | undefined {
   const s = str(v);
   return SORTS.includes(s as PlayerSort) ? (s as PlayerSort) : undefined;

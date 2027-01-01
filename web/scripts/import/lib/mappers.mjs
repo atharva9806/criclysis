@@ -315,11 +315,29 @@ function profileRows(payload) {
   }));
 }
 
+/** fielding row, or null for a build from before there was one. */
+function fieldingRow({ fielding: f, matches }) {
+  if (!f) return null;
+  return hashed({
+    matches,
+    innings: f.innings,
+    catches: f.catches,
+    caught_bowled: f.caughtBowled,
+    stumpings: f.stumpings,
+    run_outs: f.runOuts,
+    most: f.most,
+    keeper: f.keeper,
+    rank_percentile: f.rank?.percentile ?? null,
+    rank_median: f.rank?.median ?? null,
+    rank_players: f.rank?.players ?? null,
+  });
+}
+
 /**
  * Every row for one player x format. `statsHash` covers career_stats (minus
  * the claim counts), innings, yearly_stats, splits and dismissal_counts;
  * `analysisHash` covers traits, profile_dimensions and the claim counts.
- * `duels` is a row of its own with its own hash, null in a build without them.
+ * `duels` and `fielding` are rows of their own with their own hash, null in a build without them.
  */
 export function mapPlayerFormat(fmt, payload, gender, thresholds) {
   const formatKey = payload.formatKey ?? formatKeyOf(fmt, gender);
@@ -352,6 +370,7 @@ export function mapPlayerFormat(fmt, payload, gender, thresholds) {
     traits: traitsR,
     profile,
     duels: payload.duels ? hashed({ faced: payload.duels.faced, bowled_to: payload.duels.bowledTo }) : null,
+    fielding: fieldingRow(payload),
     statsHash: sha1({ career, innings: inningsR, yearly, splits: splitsR, dismissals }),
     analysisHash: sha1({ claimCounts, traits: traitsR, profile }),
   };

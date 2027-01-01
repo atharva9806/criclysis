@@ -12,6 +12,7 @@ import { EmptyState, Stat } from "@/components/ui";
 import { SHRINK_K } from "@/lib/breakdown";
 import { MIN_BALLS } from "@/lib/duel";
 import { FACE_BALLS } from "@/lib/face";
+import { MIN_INNINGS_FIELDED } from "@/lib/fielding";
 import { RANK_BALLS, RANK_OUTS } from "@/lib/getout";
 
 export const metadata: Metadata = {
@@ -542,6 +543,34 @@ export default async function MethodPage() {
             Compare shows only the measures that both players have, in one format. A man and a woman are each ranked among their own cohort, so their
             percentiles do not compare directly.
           </p>
+        </Prose>
+      </Section>
+
+      <Section id="fielding" title="Fielding and wicketkeeping" sub="A count of what the scorecards credit to a player. It is not a rating of everything they do in the field.">
+        {/* The rules are pipeline/fielding.py and web/src/lib/fielding.ts. */}
+        <Prose>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong>What counts.</strong> Cricsheet names who took each catch, made each stumping and had a part in each run-out. Caught and bowled is a catch. What
+              a substitute did is left out, and so are Super Overs. When a run-out names two players, both are credited. When no name is given, nobody is.
+            </li>
+            <li>
+              <strong>How players are ranked.</strong> By catches for each innings their side bowled in, because a Test has two. It takes {int(MIN_INNINGS_FIELDED)} such
+              innings. Wicketkeepers are ranked by catches and stumpings, and only against other wicketkeepers.
+            </li>
+            <li>
+              <strong>Who is a wicketkeeper.</strong> The data does not say who kept in a match. We go by the player&apos;s listed role or, without one, by a stumping.
+              A player listed as something else who has made a stumping has done both jobs, and is not ranked. A keeper&apos;s catches can include some taken in the field.
+            </li>
+            <li>
+              <strong>What is missing.</strong> Dropped catches, runs saved and where a player stood. A slip fielder gets more chances than one on the boundary, and
+              we can&apos;t allow for that. So there is no map of where anyone fields.
+            </li>
+            <li>
+              <strong>Lists and leaders.</strong> Where a career record from Wikipedia is shown, its catches and stumpings are used when they are higher than ours.
+              Profiles show both, apart.
+            </li>
+          </ul>
         </Prose>
       </Section>
 

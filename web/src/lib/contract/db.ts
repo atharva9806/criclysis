@@ -157,7 +157,7 @@ export type ReplayContext = {
 
 // --------------------------------------------------------------- players (B2)
 
-export type PlayerSort = "runs" | "wickets" | "batAvg" | "batSr" | "bowlAvg" | "econ" | "name";
+export type PlayerSort = "runs" | "wickets" | "batAvg" | "batSr" | "bowlAvg" | "econ" | "catches" | "stumpings" | "dismissals" | "name";
 export type RoleFilter = "batter" | "bowler" | "allrounder" | "wicketkeeper";
 
 /** One row of /players: career_stats for one formatKey, or summed over the filtered formatKeys. */
@@ -186,6 +186,13 @@ export type PlayerListRow = {
   bowlBalls: number | null;
   bowlAvg: number | null;
   econ: number | null;
+  /** Null until a refresh has stored fielding. `dismissals` are catches and stumpings. */
+  catches: number | null;
+  stumpings: number | null;
+  dismissals: number | null;
+  /** Innings in the field in our matches, and catches and stumpings in one of them on average. */
+  fieldInnings: number | null;
+  dismissalsPerInnings: number | null;
   /** Some of it is the fuller record from Wikipedia; innings, balls and strike rate then cover only our matches. */
   fullRecord: boolean;
 };
@@ -259,6 +266,23 @@ export type CareerRow = {
   fiveWkts: number | null;
   strengths: number | null;
   weaknesses: number | null;
+};
+
+/** Catches, stumpings and run-outs in one format, in our matches (pipeline/fielding.py). */
+export type FieldingRow = {
+  format: Fmt;
+  matches: number;
+  /** Innings their side bowled in. */
+  innings: number;
+  catches: number;
+  caughtBowled: number;
+  stumpings: number;
+  runOuts: number;
+  /** Most catches and stumpings in one innings. */
+  most: number;
+  keeper: boolean;
+  /** Catches per innings (with stumpings for a keeper) among players who do the same job. */
+  rank: { percentile: number; median: number; players: number } | null;
 };
 
 export type ProfileAxisRow = {

@@ -18,6 +18,8 @@
 /                                                      | ODI         | web/src/app/page.tsx
 /players                                               | Players     | web/src/app/players/page.tsx
 /players?gender=male&format=odi&sort=runs&page=1       | Players     | web/src/app/players/page.tsx
+/players?role=wicketkeeper                             | Catches and stumpings | web/src/app/players/page.tsx
+/players/v-kohli-ba607b88                              | dropped catches | web/src/components/player/Fielding.tsx
 /players/v-kohli-ba607b88                              | Kohli       | web/src/app/players/[slug]/page.tsx
 /players/v-kohli-ba607b88?f=odi                        | Kohli       | web/src/app/players/[slug]/page.tsx
 /players/je-root-a343262c?f=test                        | Over by over | web/src/components/player/OverHeat.tsx fixtures/data-out/manifest.json

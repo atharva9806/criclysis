@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server";
 import { listPlayers } from "@/lib/data";
-import { fmtParam, genderParam, intParam, roleParam, sortParam } from "@/lib/params";
+import { fmtParam, genderParam, intParam, roleParam, sortParam, str } from "@/lib/params";
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const get = (k: string) => sp.get(k) ?? undefined;
+  const get = (k: string) => str(sp.get(k));
   return Response.json(
     await listPlayers({
       search: get("q"),

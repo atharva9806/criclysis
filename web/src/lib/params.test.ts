@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { pageNav } from "./params";
+import { pageNav, str } from "./params";
+
+describe("str", () => {
+  it("reads the first value, and nothing for an empty one", () => {
+    expect([str("india-m"), str(["a", "b"]), str(""), str(undefined), str(null)]).toEqual(["india-m", "a", undefined, undefined, undefined]);
+  });
+
+  it("drops what the database would refuse or the cache would fill up with", () => {
+    expect(str("\u0000")).toBeUndefined();
+    expect(str("Joe\u0000 Root\n")).toBe("Joe Root");
+    expect(str("Ömer Çelik · 2")).toBe("Ömer Çelik · 2");
+    expect(str("x".repeat(5000))).toHaveLength(120);
+  });
+});
 
 describe("pageNav", () => {
   it("pages through a list", () => {

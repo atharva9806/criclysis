@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getDatasetMeta } from "@/lib/data";
+import { getDatasetMeta, getPlayerHeader } from "@/lib/data";
 import { fmtParam, str, type SearchParams } from "@/lib/params";
 import { PageHeader } from "@/components/data";
 import { SectionSkeleton } from "@/components/Loading";
@@ -9,17 +9,33 @@ import { GetOutMode } from "@/components/strategy/getout/GetOutMode";
 import { BeatMode } from "@/components/strategy/beat/BeatMode";
 import { FaceMode } from "@/components/strategy/face/FaceMode";
 import { PlayerMode } from "@/components/strategy/PlayerMode";
+import { findPlayer } from "@/components/strategy/find";
 import { TeamMode } from "@/components/strategy/TeamMode";
+import { planTitle, type PlanMode } from "@/components/strategy/title";
+import { findTeam } from "../teams/lookup";
 
-export const metadata: Metadata = {
-  title: "Strategy · Criclysis",
-  description: "Game plans from past matches: how to get a batter out, face a bowler or beat a team, with the balls or matches behind every line.",
-};
+const modeOf = (asked: string | undefined): PlanMode => (asked === "team" || asked === "out" || asked === "face" || asked === "beat" ? asked : "player");
 
-export default async function StrategyPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+type Props = { searchParams: Promise<SearchParams> };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
-  const asked = str(sp.mode);
-  const mode = asked === "team" || asked === "out" || asked === "face" || asked === "beat" ? asked : "player";
+  const mode = modeOf(str(sp.mode));
+  const ofTeams = mode === "beat" || mode === "team";
+  const [player, team, opp] = await Promise.all([
+    ofTeams ? null : findPlayer(str(sp.p), getPlayerHeader),
+    mode === "team" && str(sp.team) ? findTeam(str(sp.team)!) : null,
+    ofTeams && str(sp.opp) ? findTeam(str(sp.opp)!) : null,
+  ]);
+  return {
+    title: `${planTitle(str(sp.mode) ? mode : null, { player: player?.found?.player.name, team: team?.label, opp: opp?.label })} · Criclysis`,
+    description: "Game plans from past matches: how to get a batter out, face a bowler or beat a team, with the balls or matches behind every line.",
+  };
+}
+
+export default async function StrategyPage({ searchParams }: Props) {
+  const sp = await searchParams;
+  const mode = modeOf(str(sp.mode));
   const fmt = fmtParam(sp.f);
   const meta = await getDatasetMeta();
 

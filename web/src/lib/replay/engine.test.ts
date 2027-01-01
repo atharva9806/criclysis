@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import type { ReplayContext, SplitRow, TraitRow } from "../contract/db";
-import { ballExtras, ballWickets, isBall, type Ball, type Replay, type WinModelJson, type WinProbFile } from "../contract/pipeline";
+import { ballExtras, ballWickets, isBall, type Ball, type Manifest, type Replay, type WinModelJson, type WinProbFile } from "../contract/pipeline";
 import { WinModel } from "../winprob/model";
 import {
   ballLabel,
@@ -27,6 +27,7 @@ import {
   outcomeOf,
   overBoundary,
   oversToBalls,
+  PHASES,
   phaseFor,
   probabilityAt,
   replayStates,
@@ -211,6 +212,12 @@ describe("match state", () => {
   it("knows the phase of the innings", () => {
     expect([0, 9, 10, 39, 40, 49].map((o) => phaseFor("odi", o).key)).toEqual(["powerplay", "powerplay", "middle", "middle", "death", "death"]);
     expect([5, 6, 15].map((o) => phaseFor("t20i", o).key)).toEqual(["powerplay", "middle", "death"]);
+    // Over index 79 is the 80th over; the second new ball is due after it.
+    expect([0, 19, 20, 64, 79, 80, 120].map((o) => phaseFor("test", o).key)).toEqual(["new_ball", "new_ball", "old_ball", "old_ball", "old_ball", "second_new", "second_new"]);
+  });
+
+  it("splits an innings where the pipeline does, which the career figures beside it are counted by", () => {
+    expect(PHASES).toEqual(readJson<Manifest>("../../../../fixtures/data-out/manifest.json").phases);
   });
 
   it("labels balls for the ticker", () => {

@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, Inter } from "next/font/google";
+import { Archivo } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 import Nav from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { InlineScript, THEME_SCRIPT } from "@/components/InlineScript";
 
-// Both faces are downloaded at build time and served from this site (next/font), so no request goes to Google.
-const display = Barlow_Condensed({ subsets: ["latin"], weight: ["500", "600", "700", "800"], variable: "--ff-display", display: "swap" });
-const sans = Inter({ subsets: ["latin"], variable: "--ff-sans", display: "swap" });
+// The face is downloaded at build time and served from this site (next/font), so no request goes to Google.
+// One family: the width axis gives the scores their slightly condensed figures (.score in globals.css).
+const sans = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--ff-sans", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Criclysis: international cricket analytics",
@@ -17,14 +17,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Dark is the default theme.
-  themeColor: "#060a13",
+  // Light is the default theme.
+  themeColor: "#fcfdfd",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // The inline script may set data-theme before React hydrates.
-    <html lang="en" suppressHydrationWarning className={`${display.variable} ${sans.variable}`}>
+    <html lang="en" suppressHydrationWarning className={sans.variable}>
       <head>
         <InlineScript html={THEME_SCRIPT} />
       </head>

@@ -63,7 +63,7 @@ export function PlayerHeatmap({ heat, metric, side, title }: { heat: Heat; metri
           <tr>
             <td className="w-[31%] sm:w-[34%]" />
             {columns.map((c) => (
-              <th key={c} scope="col" className="px-0.5 pb-1 align-bottom font-display text-xs font-semibold uppercase leading-tight tracking-[0.02em] text-muted">
+              <th key={c} scope="col" className="px-0.5 pb-1 align-bottom text-xs font-semibold leading-tight text-muted">
                 <Label text={c} />
               </th>
             ))}
@@ -107,7 +107,7 @@ export function PlayerHeatmap({ heat, metric, side, title }: { heat: Heat; metri
                             {ICON[tone]}
                           </span>
                         ) : null}
-                        <span className={v === null ? "text-[0.6875rem] leading-tight" : `font-display text-base font-bold tabular-nums sm:text-lg ${enough ? "" : "font-medium"}`}>{figure(x, metric, discipline)}</span>
+                        <span className={v === null ? "text-[0.6875rem] leading-tight" : `text-base font-semibold tabular-nums sm:text-lg ${enough ? "" : "font-medium"}`}>{figure(x, metric, discipline)}</span>
                       </span>
                       <span className="mt-0.5 text-[0.6875rem] tabular-nums">{x.balls.toLocaleString("en-GB")}</span>
                     </button>

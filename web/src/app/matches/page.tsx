@@ -53,7 +53,6 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Matches"
         title={`Every ${q.gender === "female" ? "women's" : "men's"} international in the data`}
         sub="Results as Cricsheet records them, newest first. Matches with ball-by-ball records have a full scorecard and a replay."
         actions={<GenderToggle gender={q.gender} href={(g) => genderHref("/matches", g, { format: q.format })} />}

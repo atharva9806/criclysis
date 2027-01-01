@@ -8,7 +8,6 @@ import { fmtParam, genderParam, type SearchParams } from "@/lib/params";
 import { GenderToggle, MatchGrid, NoGenderData, PageHeader, ReplayGrid, Section, genderHref } from "@/components/data";
 import { CardGridSkeleton } from "@/components/Loading";
 import { EmptyState, SegmentedLinks } from "@/components/ui";
-import { Ground } from "@/components/broadcast/Ground";
 
 export const metadata: Metadata = {
   title: "Latest results and replays · Criclysis",
@@ -72,13 +71,9 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      {/* The floodlit band: a night match in both themes. */}
-      <section aria-label="Live" className="theme-dark relative isolate overflow-hidden border-b border-line bg-bg">
-        <Ground variant="band" id="live-ground" shift={300} />
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-bg/95 via-bg/80 to-bg/25 max-md:to-bg/80" />
-        <div className="relative mx-auto max-w-page px-4 pb-2 pt-8 sm:px-6 md:pt-12">
+      <section aria-label="Live" className="border-b border-line bg-surface">
+        <div className="mx-auto max-w-page px-4 pb-2 pt-8 sm:px-6 md:pt-12">
           <PageHeader
-            eyebrow="Live"
             title="Latest results, and real matches replayed"
             sub="There is no live-score feed here. New internationals arrive from Cricsheet's public files, checked every 6 hours, and any match with ball-by-ball data can be replayed."
             actions={<GenderToggle gender={gender} href={(g) => genderHref("/live", g, { format })} />}
@@ -112,7 +107,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
           </Suspense>
         </Section>
 
-        <section aria-labelledby="how-title" className="card mt-12 p-5 sm:p-6">
+        <section aria-labelledby="how-title" className="mt-14 border-t border-line pt-6">
           <h2 id="how-title" className="section-title">
             What &ldquo;live&rdquo; means here
           </h2>

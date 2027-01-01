@@ -100,7 +100,7 @@ export function NotFoundBody({
   return (
     <div className="page">
       <div className="mx-auto max-w-xl py-6 text-center sm:py-12">
-        <p className="score text-[5rem] text-accent" aria-hidden="true">
+        <p className="score text-[5rem]" aria-hidden="true">
           404
         </p>
         <p className="sr-only">Error 404.</p>

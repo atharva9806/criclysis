@@ -29,7 +29,7 @@ function Spot({ s, w, f, max, team }: { s: WeakSpot; w: NonNullable<WeakSpot["we
       </div>
       {w.change !== null ? (
         <span aria-hidden="true" className="mt-2 block h-2">
-          <span className="wipe block h-full min-w-1 rounded-r-[4px]" style={{ width: `${(100 * Math.abs(w.change)) / max}%`, background: TONE.attack }} />
+          <span className="block h-full min-w-1 rounded-r-[4px]" style={{ width: `${(100 * Math.abs(w.change)) / max}%`, background: TONE.attack }} />
         </span>
       ) : null}
       <div className="flex items-center justify-between gap-4">

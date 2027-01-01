@@ -62,7 +62,7 @@ export function MomentChart({ m, name, headline, table }: { m: MomentView; name:
           </span>
         </div>
       </fieldset>
-      <p className="mt-1.5 text-center font-display text-xs font-semibold uppercase tracking-[0.08em] text-muted">{m.axis}</p>
+      <p className="mt-1.5 text-center text-xs font-semibold text-muted">{m.axis}</p>
       <p className="mt-3 rounded-control bg-surface-2 px-3.5 py-3 text-sm leading-relaxed">
         <strong className="font-semibold">{pick.label}:</strong> {plural(pick.outs, "dismissal")} in {plural(pick.balls, "ball")}, which is {per100(pick.chance)} per 100 balls.
         {pick.typical !== null ? ` Similar batters: ${per100(pick.typical)}.` : ""}

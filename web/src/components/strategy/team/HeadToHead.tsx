@@ -44,7 +44,7 @@ function Bar({ title, h, sides, minMatches, none }: { title: string; h: H2HRow |
           </p>
         ))}
       </div>
-      <div aria-hidden="true" className="wipe mt-2.5 flex h-4 gap-0.5 overflow-hidden rounded-[4px]">
+      <div aria-hidden="true" className="mt-2.5 flex h-4 gap-0.5 overflow-hidden rounded-[4px]">
         {parts.map((p) => (
           <span key={p.key} className="h-full" style={{ flexGrow: p.n, flexBasis: 0, background: p.color }} />
         ))}

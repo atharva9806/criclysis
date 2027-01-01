@@ -65,7 +65,7 @@ function Ways({ rows, name, similar, unit }: { rows: Way[]; name: string; simila
               </span>
             </span>
             <span aria-hidden="true" className="relative mt-1.5 block h-2.5 rounded-r-[4px] bg-surface-2">
-              <span className="wipe absolute inset-0 block">
+              <span className="absolute inset-0 block">
                 <span className="block h-full min-w-1 rounded-r-[4px]" style={{ width: `${(100 * r.share) / max}%`, background: FILL[groupOf(r.key)] }} />
               </span>
               {r.typical !== null ? <Diamond className="absolute top-0 -translate-x-1/2" style={{ left: `${(100 * r.typical) / max}%` }} /> : null}
@@ -89,7 +89,7 @@ function Splits({ rows, title, sub, note, unit }: { rows: Split[]; title: string
               <span className="font-semibold">{f.label}</span>
               <span className="text-muted">{plural(f.all, unit)}</span>
             </p>
-            <div aria-hidden="true" className="wipe mt-1.5 flex h-5 gap-0.5 overflow-hidden rounded-[4px]">
+            <div aria-hidden="true" className="mt-1.5 flex h-5 gap-0.5 overflow-hidden rounded-[4px]">
               {f.groups.map((g) => (g.count ? <span key={g.key} style={{ width: `${g.share}%`, background: FILL[g.key] }} /> : null))}
             </div>
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">

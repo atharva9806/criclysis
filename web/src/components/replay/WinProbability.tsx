@@ -15,9 +15,9 @@ function Side({ team, p, align }: { team: string; p: number; align: "left" | "ri
     <p className={`flex min-w-0 items-center gap-2.5 ${right ? "flex-row-reverse text-right" : ""}`}>
       <Flag mark={mark} size="md" />
       <span className="min-w-0">
-        <span className="block truncate font-display text-sm font-bold uppercase tracking-[0.06em]">
+        <span className="block truncate text-sm font-semibold">
           <span aria-hidden="true">{mark.code}</span>
-          <span className="ml-1.5 hidden font-sans text-xs font-medium normal-case tracking-normal text-muted sm:inline">{team}</span>
+          <span className="ml-1.5 hidden text-xs font-medium text-muted sm:inline">{team}</span>
           <span className="sr-only sm:hidden">{team}</span>
         </span>
         <span className="score block text-[2.5rem]">
@@ -97,7 +97,7 @@ export default function WinProbability({
         {view.kind === "model" && <Meter teams={teams} p={view.battingFirst} />}
         {view.kind === "result" && (
           <p className="text-sm">
-            <span className="font-display text-2xl font-bold uppercase tracking-[0.02em]">{view.outcome.text}</span>
+            <span className="text-2xl font-semibold">{view.outcome.text}</span>
             <span className="mt-1 block text-muted">
               {resultNote(view.outcome.kind, hiddenReason)}
             </span>
@@ -156,7 +156,7 @@ export default function WinProbability({
           </div>
 
           <details className="group mt-3 text-sm">
-            <summary className="inline-flex min-h-9 items-center font-medium text-accent">
+            <summary className="inline-flex min-h-9 items-center font-medium text-fg underline decoration-control underline-offset-4">
               <span className="group-open:hidden">View as table</span>
               <span className="hidden group-open:inline">Hide table</span>
             </summary>

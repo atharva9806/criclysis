@@ -181,7 +181,7 @@ export default function ReplayPlayer({ replay, model: modelJson, context = null,
         {header ? (
           <header className="mb-6">
             <p className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted">
-              <span className="badge badge-accent font-semibold uppercase tracking-wider">Replay</span>
+              <span className="badge badge-accent font-semibold">Replay</span>
               <span>
                 {[replay.event, replay.stage].filter(Boolean).join(" · ")}
                 {replay.event || replay.stage ? " · " : ""}

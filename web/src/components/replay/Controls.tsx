@@ -81,7 +81,7 @@ export default function Controls({
             onClick={onToggle}
             aria-label={playing ? "Pause" : atEnd ? "Replay from the start" : "Play"}
             aria-keyshortcuts="Space K"
-            className="mx-1.5 grid h-14 w-14 place-items-center rounded-full bg-accent text-on-accent shadow-[0_0_24px_-6px_var(--accent)] transition-[background-color,transform] hover:bg-accent-strong motion-safe:active:scale-95"
+            className="mx-1.5 grid h-14 w-14 place-items-center rounded-full bg-fg text-bg transition-[background-color,transform] hover:bg-fg/85 motion-safe:active:scale-95"
           >
             {playing ? (
               <svg {...svg} width={22} height={22}>
@@ -136,7 +136,7 @@ export default function Controls({
           onChange={(e) => onSeek(Number(e.target.value))}
           onKeyDown={onScrubKey}
           aria-valuetext={position}
-          className="h-6 w-full cursor-pointer accent-[var(--accent)]"
+          className="h-6 w-full cursor-pointer accent-[var(--fg)]"
         />
       </label>
       <p className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-muted">

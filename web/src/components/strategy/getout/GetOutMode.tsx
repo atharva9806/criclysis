@@ -60,7 +60,7 @@ function MomentTable({ m }: { m: MomentView }) {
   const theirs = m.items.some((x) => x.typical !== null);
   return (
     <details className="group mt-3">
-      <summary className="inline-flex min-h-9 items-center text-sm font-medium text-accent">
+      <summary className="inline-flex min-h-9 items-center text-sm font-medium text-fg underline decoration-control underline-offset-4">
         <span className="group-open:hidden">View as table</span>
         <span className="hidden group-open:inline">Hide table</span>
       </summary>

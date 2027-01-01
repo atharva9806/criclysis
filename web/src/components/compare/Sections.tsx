@@ -139,7 +139,7 @@ function Situations({ a, b, names, d, fmt, ctx }: { a: Compared; b: Compared; na
   const [first, ...rest] = shown;
   return (
     <div>
-      <h3 className="mb-1 font-display text-xl font-bold uppercase tracking-[0.02em]">In different situations</h3>
+      <h3 className="mb-1 text-xl font-semibold">In different situations</h3>
       <p className="mb-4 max-w-3xl text-sm text-muted">
         The bars show the {batting ? "batting average, with the strike rate beside it" : "bowling average (lower is better), with the economy rate beside it"}. {fmt ? "" : formats.length > 1 ? `${formatNames(formats)} are added up, or only the ones named beside a situation. ` : `Only ${formatNames(formats)}, the one format both have a record in. `}
         From ball-by-ball data; a format counts when both players have at least {batting ? "60 balls faced" : "90 balls bowled"} in that situation.
@@ -222,7 +222,7 @@ export function PercentileSection({ a, b, names, fmt, sameCohort }: { a: Profile
         <div className="space-y-6">
           {groups.map(({ d, axes }) => (
             <div key={d}>
-              <h3 className="mb-3 font-display text-xl font-bold uppercase tracking-[0.02em]">{capitalise(d)}</h3>
+              <h3 className="mb-3 text-xl font-semibold">{capitalise(d)}</h3>
               <div className={`grid grid-cols-1 gap-4 ${axes.length > 2 ? "lg:grid-cols-2" : ""}`}>
                 {axes.length > 2 ? (
                   <div className="card flex flex-col p-4 sm:p-5">

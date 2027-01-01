@@ -4,7 +4,7 @@
  * classes they use are defined in app/globals.css.
  */
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export function Card({ children, className = "", as: As = "div" }: { children: ReactNode; className?: string; as?: "div" | "section" | "article" | "li" }) {
   return <As className={`card ${className}`}>{children}</As>;
@@ -24,7 +24,7 @@ export function Badge({ tone = "neutral", children, className = "" }: { tone?: T
 }
 
 /**
- * One headline number in the scoreboard face. `sample` states what it rests
+ * One headline number. `sample` states what it rests
  * on ("from 1,204 balls"), so a statistic never appears without its sample
  * size.
  */
@@ -41,10 +41,10 @@ export function Stat({ label, value, unit, sample, className = "" }: { label: Re
   );
 }
 
-/** Stats as a row of scoreboard tiles; each child Stat becomes a tile with an accent top edge (--tile-accent). */
-export function StatGrid({ children, className = "", accent }: { children: ReactNode; className?: string; accent?: string }) {
+/** Stats in a row, each under its own rule. */
+export function StatGrid({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <dl className={`tiles grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 ${className}`} style={accent ? ({ "--tile-accent": accent } as CSSProperties) : undefined}>
+    <dl className={`tiles grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 ${className}`}>
       {children}
     </dl>
   );
@@ -67,7 +67,7 @@ export function SectionHeader({
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 max-w-3xl">
-        <H id={id} className={H === "h2" ? "section-title" : "font-display text-xl font-bold uppercase tracking-[0.02em]"}>
+        <H id={id} className={H === "h2" ? "section-title" : "text-lg font-semibold"}>
           {title}
         </H>
         {sub ? <div className="mt-1 text-sm leading-relaxed text-muted">{sub}</div> : null}
@@ -93,12 +93,8 @@ export function SegmentedLinks({ label, items, scroll = false }: { label: string
 /** A designed notice in place of a section that has nothing to show. */
 export function EmptyState({ title, children, action, className = "" }: { title: string; children?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-card border border-dashed border-line-strong bg-surface px-5 py-8 text-center sm:px-8 ${className}`}>
-      <svg className="mx-auto text-muted" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M8 12h8" />
-      </svg>
-      <p className="mt-3 font-display text-lg font-bold uppercase tracking-[0.03em]">{title}</p>
+    <div className={`rounded-card bg-surface-2 px-5 py-8 text-center sm:px-8 ${className}`}>
+      <p className="text-base font-semibold">{title}</p>
       {children ? <div className="mx-auto mt-1.5 max-w-prose text-sm leading-relaxed text-muted">{children}</div> : null}
       {action ? <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>

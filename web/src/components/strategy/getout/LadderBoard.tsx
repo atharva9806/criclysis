@@ -86,7 +86,7 @@ function Rung({ r, n, l, m, max, name, group }: { r: Row; n: number; l: LadderVi
               </span>
             </span>
             <span aria-hidden="true" className="relative my-2 block h-3 rounded-r-[4px] bg-surface-2">
-              <span className="wipe absolute inset-0 block">
+              <span className="absolute inset-0 block">
                 <span className="block h-full rounded-r-[4px] transition-[width] duration-500" style={{ width: at(v), background: COLOR[r.level] }} />
               </span>
               <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-fg" style={{ left: at(valueOf(l.usual, m)) }} />
@@ -142,7 +142,7 @@ function Ladder({ l, m, name, group, fold }: { l: LadderView; m: Metric; name: s
       <ol>{rows.slice(0, cut).map(rung)}</ol>
       {cut < rows.length ? (
         <details className="group border-t border-line">
-          <summary className="flex min-h-11 list-none items-center justify-center gap-2 px-4 text-sm font-semibold text-accent hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 list-none items-center justify-center gap-2 px-4 text-sm font-semibold text-fg underline decoration-control underline-offset-4 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">Show the other {rows.length - cut}</span>
             <span className="hidden group-open:inline">Show fewer</span>
           </summary>

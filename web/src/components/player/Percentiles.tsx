@@ -38,7 +38,7 @@ export function PercentileCard({ d, axes, name, color }: { d: Discipline; axes: 
                 <span className="font-semibold tabular-nums">{ordinal(a.percentile)}</span>
               </span>
               <span className="mt-1 block h-2 rounded-full bg-surface-3" aria-hidden="true">
-                <span className="wipe block h-2 rounded-full" style={{ width: `${a.percentile}%`, background: color }} />
+                <span className="block h-2 rounded-full" style={{ width: `${a.percentile}%`, background: color }} />
               </span>
             </li>
           ))}

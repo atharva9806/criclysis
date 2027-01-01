@@ -12,7 +12,7 @@ import { useMark } from "./marks";
 function SquadTitle({ team, color }: { team: string; color: string }) {
   const mark = useMark(team);
   return (
-    <h3 className="flex items-center gap-2.5 border-b-[3px] pb-2 font-display text-lg font-bold uppercase tracking-[0.03em]" style={{ borderColor: color }}>
+    <h3 className="flex items-center gap-2.5 border-b-[3px] pb-2 text-lg font-semibold" style={{ borderColor: color }}>
       <Flag mark={mark} size="sm" />
       {team}
     </h3>

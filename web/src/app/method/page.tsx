@@ -71,7 +71,7 @@ function Prose({ children }: { children: ReactNode }) {
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <li className="card flex gap-4 p-4 sm:p-5">
-      <span className="score grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-xl text-accent-strong" aria-hidden="true">
+      <span className="score grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-base text-fg" aria-hidden="true">
         {n}
       </span>
       <div className="min-w-0">
@@ -145,7 +145,7 @@ function ModelCard({ m }: { m: WinModelSummary }) {
   return (
     <article aria-labelledby={`model-${m.formatKey}`} className="card p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id={`model-${m.formatKey}`} className="font-display text-2xl font-bold uppercase">
+        <h3 id={`model-${m.formatKey}`} className="text-2xl font-semibold">
           {label}
         </h3>
         <p className="text-xs text-muted">
@@ -193,7 +193,6 @@ export default async function MethodPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Method"
         title="How the numbers are made"
         sub="Figures on Criclysis are computed from Cricsheet's ball-by-ball records, except career totals where Cricsheet lacks matches: those come from Wikipedia and are marked. This page explains where the data comes from, how often it changes, how strengths and weaknesses are found, how a batter and a bowler are compared, how grounds are rated, and how well the win-probability model does on matches it never saw. Every result below is read from the current build, except the check on ground ratings, which carries its own date."
       />

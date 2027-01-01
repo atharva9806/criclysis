@@ -43,19 +43,19 @@ export function PlanBanner({
   const mark = teamMark(player.teams[0] ?? player.country ?? null);
   const f = fmtOfKey(formatKey);
   return (
-    <div className="mt-6 overflow-hidden rounded-panel md:mt-8">
+    <div className="mt-6 overflow-hidden rounded-panel border border-line [&>section]:border-b-0 md:mt-8">
       <TeamBand mark={mark} label={`${player.name}, ${team ?? "team not recorded"}`}>
         <div className="flex items-start gap-4 sm:gap-7">
-          <PlayerPhoto photo={player.photo} name={player.name} team={team} size="lg" tone="inherit" avatar={{ background: mark.deep, color: mark.on }} className="rise [&_img]:border-transparent" />
+          <PlayerPhoto photo={player.photo} name={player.name} team={team} size="lg" tone="inherit" avatar={{ background: mark.deep, color: mark.on }} className="[&_img]:border-transparent" />
           <div className="min-w-0 flex-1">
-            <p className="rise flex flex-wrap items-center gap-x-2.5 gap-y-1 font-display text-sm font-bold uppercase tracking-[0.08em]">
+            <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold">
               <Flag mark={mark} size="md" />
               <span>{team ?? "Team not recorded"}</span>
               <span aria-hidden="true">·</span>
               <span>{formatKeyLabel(formatKey)}</span>
             </p>
-            <h2 className="rise rise-1 mt-2 font-display text-title text-balance break-words uppercase">{title}</h2>
-            <p className="rise rise-2 mt-2 text-sm">
+            <h2 className="mt-2 text-title text-balance break-words">{title}</h2>
+            <p className="mt-2 text-sm">
               <Link href={`/players/${player.slug}${qs({ f })}`} className="font-semibold underline underline-offset-4">
                 Full profile <span aria-hidden="true">→</span>
               </Link>
@@ -63,9 +63,9 @@ export function PlanBanner({
           </div>
         </div>
         {list.items.length ? (
-          <div className="rise rise-2 mt-5">
-            <h3 className="font-display text-sm font-bold uppercase tracking-[0.08em]">{list.title}</h3>
-            <ul className="mt-1.5 flex flex-wrap gap-x-8 gap-y-1 font-display text-[1.625rem] font-extrabold uppercase leading-[1.05] sm:text-[2rem]">
+          <div className="mt-5">
+            <h3 className="text-sm font-semibold">{list.title}</h3>
+            <ul className="mt-1.5 flex flex-wrap gap-x-8 gap-y-1 text-[1.625rem] font-semibold leading-[1.05] sm:text-[2rem]">
               {list.items.map((x) => (
                 <li key={x}>
                   {marked ? <span aria-hidden="true" className="mr-2 text-[0.6em]">▼</span> : null}
@@ -75,17 +75,17 @@ export function PlanBanner({
             </ul>
           </div>
         ) : null}
-        <dl className="rise rise-2 mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10">
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10">
           {stats.map((x) => (
             <div key={x.label}>
-              <dt className="font-display text-xs font-semibold uppercase tracking-[0.08em]">{x.label}</dt>
+              <dt className="text-xs font-semibold">{x.label}</dt>
               <dd className="score mt-1 text-[2rem]">{x.value}</dd>
             </div>
           ))}
         </dl>
         {note ? <p className="mt-3 max-w-prose text-sm">{note}</p> : null}
         {formats.length > 1 ? (
-          <div className="rise rise-3 theme-dark mt-6">
+          <div className="mt-6">
             <FormatTabs formats={formats} active={f} href={(x) => `/strategy${qs({ mode, p: player.slug, f: x })}`} label="Format of this plan" />
           </div>
         ) : null}

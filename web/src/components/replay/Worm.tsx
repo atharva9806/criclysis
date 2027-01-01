@@ -102,7 +102,7 @@ export default function Worm({ timeline, cursor, maxOvers }: { timeline: Timelin
           </ResponsiveContainer>
         </div>
         <details className="group mt-3 text-sm">
-          <summary className="inline-flex min-h-9 items-center font-medium text-accent">
+          <summary className="inline-flex min-h-9 items-center font-medium text-fg underline decoration-control underline-offset-4">
             <span className="group-open:hidden">View as table</span>
             <span className="hidden group-open:inline">Hide table</span>
           </summary>

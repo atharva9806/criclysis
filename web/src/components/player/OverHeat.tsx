@@ -83,7 +83,7 @@ export function OverHeat({ m, name }: { m: OverMap; name: string }) {
         )}
       </p>
       <details className="group mt-2">
-        <summary className="inline-flex min-h-9 items-center text-sm font-medium text-accent">
+        <summary className="inline-flex min-h-9 items-center text-sm font-medium text-fg underline decoration-control underline-offset-4">
           <span className="group-open:hidden">View as table</span>
           <span className="hidden group-open:inline">Hide table</span>
         </summary>

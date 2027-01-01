@@ -28,7 +28,7 @@ export function PlayerSearch({ name, defaultValue = "", href, placeholder = "e.g
   return (
     <div ref={box} className="relative">
       <input {...input} name={name} placeholder={placeholder} className="input" onFocus={(e) => e.currentTarget.select()} />
-      <ul id={list} role="listbox" aria-label="Players" hidden={!hits.length} className="absolute inset-x-0 top-full z-40 mt-1 max-h-96 overflow-y-auto rounded-card border border-line-strong bg-surface p-1 font-sans normal-case tracking-normal text-fg shadow-pop">
+      <ul id={list} role="listbox" aria-label="Players" hidden={!hits.length} className="absolute inset-x-0 top-full z-40 mt-1 max-h-96 overflow-y-auto rounded-card border border-line-strong bg-surface p-1 text-fg shadow-pop">
         {answer?.loose && hits.length ? (
           <li role="presentation" className="px-2 py-1.5 text-xs font-normal text-muted">
             No player by that exact name. Did you mean:

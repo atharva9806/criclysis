@@ -17,7 +17,7 @@ function BriefCard({ f }: { f: Finding }) {
         <span aria-hidden="true" style={{ color: FILL[lead] }}>{ICON[lead]}</span>
         {f.label}
       </p>
-      <h3 className="mt-2 font-display text-[2rem] font-extrabold uppercase leading-[0.98]">{f.title}</h3>
+      <h3 className="mt-2 text-[2rem] font-semibold leading-[0.98]">{f.title}</h3>
       {f.detail ? <p className="mt-1 text-sm text-muted">{f.detail}</p> : null}
       <p className="mt-3 text-base font-medium leading-snug">{f.summary}</p>
       <div className="pt-4">
@@ -32,7 +32,7 @@ function BriefCard({ f }: { f: Finding }) {
                 <span className={b.tone === "plain" ? "text-muted" : "font-semibold"}>{b.label}</span> <span className={b.tone === "plain" ? "score text-lg text-muted" : "score text-xl"}>{b.text}</span>
               </p>
               <span aria-hidden="true" className="mt-1 block h-2 rounded-r-[4px] bg-surface-2">
-                <span className="wipe block h-full rounded-r-[4px]" style={{ width: `${(100 * b.value) / max}%`, background: FILL[b.tone] }} />
+                <span className="block h-full rounded-r-[4px]" style={{ width: `${(100 * b.value) / max}%`, background: FILL[b.tone] }} />
               </span>
             </li>
           ))}

@@ -35,14 +35,14 @@ export function MeasureTable({ rows, names, caption }: { rows: Measure[]; names:
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-line bg-surface-2">
-            <th scope="col" className="w-[24%] px-3 py-2.5 text-left font-display text-sm font-bold uppercase leading-tight tracking-[0.03em] sm:px-5">
+            <th scope="col" className="w-[24%] px-3 py-2.5 text-left text-sm font-semibold leading-tight sm:px-5">
               <span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[2px]" style={{ background: PAIR.a }} />
               {names.a}
             </th>
             <th scope="col" className="px-2 py-2.5 text-center text-xs font-medium text-muted">
               Better figure highlighted
             </th>
-            <th scope="col" className="w-[24%] px-3 py-2.5 text-right font-display text-sm font-bold uppercase leading-tight tracking-[0.03em] sm:px-5">
+            <th scope="col" className="w-[24%] px-3 py-2.5 text-right text-sm font-semibold leading-tight sm:px-5">
               <span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[2px]" style={{ background: PAIR.b }} />
               {names.b}
             </th>
@@ -59,10 +59,10 @@ export function MeasureTable({ rows, names, caption }: { rows: Measure[]; names:
                   {m.term ? <Term id={m.term}>{m.label}</Term> : m.label}
                   <span className="mt-1.5 grid grid-cols-2 gap-[2px]" aria-hidden="true">
                     <span className="flex h-2 justify-end rounded-l-full bg-surface-3">
-                      <span className="wipe h-2 rounded-l-full" style={{ width: width(m.a.value), background: PAIR.a }} />
+                      <span className="h-2 rounded-l-full" style={{ width: width(m.a.value), background: PAIR.a }} />
                     </span>
                     <span className="flex h-2 rounded-r-full bg-surface-3">
-                      <span className="wipe h-2 rounded-r-full" style={{ width: width(m.b.value), background: PAIR.b }} />
+                      <span className="h-2 rounded-r-full" style={{ width: width(m.b.value), background: PAIR.b }} />
                     </span>
                   </span>
                 </th>
@@ -101,7 +101,7 @@ export function PairBars({ title, sub, rows, names, max, level: Heading = "h4" }
               <p key={s} className="mt-1 grid grid-cols-[minmax(0,1fr)_7.25rem] items-center gap-3">
                 <span className="sr-only">{names[s]}: </span>
                 <span aria-hidden="true" className="h-2.5 rounded-r-[3px] bg-surface-3">
-                  <span className="wipe block h-2.5 rounded-r-[3px]" style={{ width: `${Math.min(100, (100 * (r[s].value ?? 0)) / top)}%`, background: PAIR[s] }} />
+                  <span className="block h-2.5 rounded-r-[3px]" style={{ width: `${Math.min(100, (100 * (r[s].value ?? 0)) / top)}%`, background: PAIR[s] }} />
                 </span>
                 <span className="text-right text-xs tabular-nums text-muted">
                   <span className="text-sm font-semibold text-fg">{r[s].text}</span>

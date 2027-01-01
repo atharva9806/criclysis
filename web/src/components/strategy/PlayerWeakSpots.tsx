@@ -48,7 +48,7 @@ function Bar({ label, v, text, max, color, strong = false }: { label: React.Reac
       <dt className={`min-w-0 text-sm leading-snug ${strong ? "font-semibold" : "text-muted"}`}>{label}</dt>
       <dd className={`score ${strong ? "text-[2rem]" : "text-xl"}`}>{text}</dd>
       <dd aria-hidden="true" className="col-span-2 h-2.5">
-        <div className="wipe h-full min-w-1 rounded-r-[4px]" style={{ width: `${(100 * v) / max}%`, background: color }} />
+        <div className="h-full min-w-1 rounded-r-[4px]" style={{ width: `${(100 * v) / max}%`, background: color }} />
       </dd>
     </div>
   );
@@ -77,19 +77,19 @@ function Card({ s, name, discipline }: { s: WeakSpot; name: string; discipline: 
       </h3>
       {w ? (
         <>
-          <p className="mt-4 font-display text-[2rem] font-extrabold uppercase leading-[0.98]">
+          <p className="mt-4 text-[2rem] font-semibold leading-[0.98]">
             <span aria-hidden="true" className="mr-2 text-[0.7em]" style={{ color: TONE.attack }}>
               {ICON.attack}
             </span>
             <span className="sr-only">Weakest: </span>
             {bracket ? bracket[1] : w.situation}
-            {bracket ? <span className="mt-1 block font-sans text-sm font-normal normal-case text-muted">{bracket[2]}</span> : null}
+            {bracket ? <span className="mt-1 block text-sm font-normal text-muted">{bracket[2]}</span> : null}
           </p>
           <p className="mt-2 text-base font-medium leading-snug">{w.summary}</p>
         </>
       ) : (
         <>
-          <p className="mt-4 font-display text-2xl font-bold uppercase leading-none">No clear weak spot</p>
+          <p className="mt-4 text-2xl font-semibold leading-none">No clear weak spot</p>
           <p className="mt-2 text-sm leading-relaxed">{s.none}</p>
         </>
       )}

@@ -72,7 +72,7 @@ function Chart({ s, m, name, kind }: { s: StageView; m: Metric; name: string; ki
           })}
         </div>
       </fieldset>
-      <p className="mt-1.5 text-center font-display text-xs font-semibold uppercase tracking-[0.08em] text-muted">{s.axis}</p>
+      <p className="mt-1.5 text-center text-xs font-semibold text-muted">{s.axis}</p>
       <p className="mt-3 rounded-control bg-surface-2 px-3.5 py-3 text-sm leading-relaxed">
         <strong className="font-semibold">{pick.label}:</strong> {plural(pick.outs, "wicket")} and {plural(pick.runs, "run")} in {plural(pick.balls, "ball")}. That is {pick.economy.toFixed(1)} an over, with {pick.expected.economy.toFixed(1)} to be expected
         {pick.expected.outs ? `, and a wicket ${pick.ballsPerWicket === null ? "has not come" : `every ${Math.round(pick.ballsPerWicket)} balls`}, with one every ${Math.round(pick.expected.ballsPerWicket!)} to be expected` : ""}.{pick.few ? " Too few balls to judge." : ""}
@@ -85,7 +85,7 @@ function Chart({ s, m, name, kind }: { s: StageView; m: Metric; name: string; ki
 function Table({ s }: { s: StageView }) {
   return (
     <details className="group mt-3">
-      <summary className="inline-flex min-h-9 items-center text-sm font-medium text-accent">
+      <summary className="inline-flex min-h-9 items-center text-sm font-medium text-fg underline decoration-control underline-offset-4">
         <span className="group-open:hidden">View as table</span>
         <span className="hidden group-open:inline">Hide table</span>
       </summary>

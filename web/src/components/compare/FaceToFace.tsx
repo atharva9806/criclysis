@@ -44,11 +44,11 @@ function VerdictLine({ d, batter, bowler }: { d: Duel; batter: string; bowler: s
           : `${point}, so ${ahead} has come off a little better. A gap that size can easily be luck.`;
   return (
     <div className="flex gap-3.5 border-b border-line p-4 sm:p-5">
-      <span aria-hidden="true" className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-xl font-extrabold ${look.tone}`}>
+      <span aria-hidden="true" className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl font-semibold ${look.tone}`}>
         {look.sign}
       </span>
       <div className="min-w-0">
-        <p className="font-display text-2xl font-bold uppercase leading-none tracking-[0.02em]">{title}</p>
+        <p className="text-2xl font-semibold leading-none">{title}</p>
         <p className="mt-1.5 text-sm leading-relaxed">
           {said} <span className="text-muted">{why}</span>
         </p>
@@ -103,7 +103,7 @@ export function DuelCard({ d, batter, bowler, heading }: { d: Duel; batter: stri
   }));
   return (
     <article className="card overflow-hidden">
-      {heading ? <h3 className="border-b border-line bg-surface-2 px-4 py-3 font-display text-xl font-bold uppercase tracking-[0.02em] sm:px-5">{heading}</h3> : null}
+      {heading ? <h3 className="border-b border-line bg-surface-2 px-4 py-3 text-xl font-semibold sm:px-5">{heading}</h3> : null}
       <VerdictLine d={d} batter={batter} bowler={bowler} />
       <div className="space-y-6 p-4 sm:p-5">
         <StatGrid className="lg:grid-cols-6">
@@ -183,7 +183,7 @@ export function DuelCard({ d, batter, bowler, heading }: { d: Duel; batter: stri
 
         {d.meetings.length ? (
           <details className="group">
-            <summary className="inline-flex min-h-9 items-center text-sm font-medium text-accent">
+            <summary className="inline-flex min-h-9 items-center text-sm font-medium text-fg underline decoration-control underline-offset-4">
               <span className="group-open:hidden">Show all {plural(d.meetings.length, "innings", "innings")} as a table</span>
               <span className="hidden group-open:inline">Hide the table</span>
             </summary>

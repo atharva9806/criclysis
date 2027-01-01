@@ -65,7 +65,7 @@ function Start({ teams, fmt, problem }: { teams: TeamListRow[]; fmt?: Fmt; probl
             <li key={x.id}>
               <Link href={beatHref({ opp: x.id, f: fmt })} prefetch={false} className="card card-link flex h-full items-center gap-3 p-3.5">
                 <Flag mark={teamMark(x.name)} size="md" />
-                <span className="font-display text-lg font-bold uppercase leading-tight tracking-[0.02em]">{x.label}</span>
+                <span className="text-lg font-semibold leading-tight">{x.label}</span>
               </Link>
             </li>
           ))}
@@ -95,18 +95,18 @@ async function Dossier({ o, t, problem, f, period, meta }: { o: TeamListRow; t?:
 
   return (
     <div className="beat">
-      <div className="mt-6 overflow-hidden rounded-panel md:mt-8">
+      <div className="mt-6 overflow-hidden rounded-panel border border-line [&>section]:border-b-0 md:mt-8">
         <TeamBand mark={mark} label={side.team.label}>
-          <p className="rise flex flex-wrap items-center gap-x-2.5 gap-y-1 font-display text-sm font-bold uppercase tracking-[0.08em]">
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold">
             <Flag mark={mark} size="md" />
             <span>{formatKeyLabel(side.formatKey)}</span>
           </p>
-          <h2 className="rise rise-1 mt-2 font-display text-title text-balance uppercase">Beat {side.team.name}</h2>
-          <p className="rise rise-2 mt-3 max-w-prose text-sm font-medium leading-relaxed">
+          <h2 className="mt-2 text-title text-balance">Beat {side.team.name}</h2>
+          <p className="mt-3 max-w-prose text-sm font-medium leading-relaxed">
             {v.record ? `Won ${v.record.won} of ${decided(v.record)} ${v.period}${decided(v.record) ? ` (${pct(v.record.winPct)})` : ""}. ` : ""}
             The side below is everyone who batted or bowled in at least two of the last {side.matches} matches, {date(side.from)} to {date(side.to)}.
           </p>
-          <div className="rise rise-3 theme-dark mt-5 flex flex-wrap items-center gap-3 print:hidden">
+          <div className="mt-5 flex flex-wrap items-center gap-3 print:hidden">
             <SegmentedLinks label="Format of this plan" items={FMTS.filter((x) => o.formats[x] && (!t || t.formats[x])).map((x) => ({ key: x, href: beatHref({ opp: o.id, team: t?.id, f: x, period }), label: FORMAT_LABEL[x], active: x === f }))} />
           </div>
         </TeamBand>
@@ -226,7 +226,7 @@ function Results({ results }: { results: SideView["results"] }): ReactNode {
                   </dt>
                   <dd>
                     <span aria-hidden="true" className="mt-1.5 block h-2.5 rounded-r-[4px] bg-surface-2">
-                      {enough ? <span className="wipe block h-full min-w-1 rounded-r-[4px]" style={{ width: `${r.winPct}%`, background: PLAIN }} /> : null}
+                      {enough ? <span className="block h-full min-w-1 rounded-r-[4px]" style={{ width: `${r.winPct}%`, background: PLAIN }} /> : null}
                     </span>
                     <span className="mt-1 block text-xs text-muted">
                       won {r.won} of {n}{enough ? <span className="sr-only">, {pct(r.winPct)}</span> : null}{r.drawn ? `, ${r.drawn} drawn` : ""}

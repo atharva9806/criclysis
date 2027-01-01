@@ -11,7 +11,7 @@ export const levelText = (l: Level, name: string) => (l === "even" ? "About the 
 
 export function LevelSign({ level }: { level: Level }) {
   return (
-    <span aria-hidden="true" className="font-bold" style={{ color: level === "even" ? undefined : COLOR[level] }}>
+    <span aria-hidden="true" className="font-semibold" style={{ color: level === "even" ? undefined : COLOR[level] }}>
       {SIGN[level]}
     </span>
   );

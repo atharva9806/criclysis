@@ -69,7 +69,7 @@ export function ChartFrame({
       ) : null}
       {table ? (
         <details className="group mt-3">
-          <summary className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-accent">
+          <summary className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-fg underline decoration-control underline-offset-4">
             <span className="group-open:hidden">View as table</span>
             <span className="hidden group-open:inline">Hide table</span>
           </summary>

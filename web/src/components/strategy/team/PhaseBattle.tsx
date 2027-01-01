@@ -41,7 +41,7 @@ function PairColumns({ view, metric }: { view: PhaseView; metric: Metric }) {
           <div key={r.key} className="min-w-0 flex-1 text-center">
             <p className="flex gap-1">
               {[view.bat, view.bowl].map((s) => (
-                <span key={s.id} aria-hidden="true" className="flex-1 font-display text-xs font-bold uppercase tracking-[0.04em] text-muted">
+                <span key={s.id} aria-hidden="true" className="flex-1 text-xs font-semibold text-muted">
                   {s.code}
                 </span>
               ))}

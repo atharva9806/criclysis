@@ -64,10 +64,10 @@ describe("PlayerPhoto compact credit", () => {
     expect(text(html)).toContain("Photo: Jane Doe, CC BY-SA 4.0 (Wikimedia Commons)");
   });
 
-  it("draws an avatar in the given colours without a photo", () => {
+  it("tints an avatar with the given colour without a photo", () => {
     const html = renderToStaticMarkup(<PlayerPhoto name="V Kohli" credit="compact" avatar={{ background: "#1d4fa3", color: "#ffffff" }} />);
     expect(html).not.toContain("<img");
-    expect(html).toContain("background:#1d4fa3");
+    expect(html).toContain("background:color-mix(in oklab, #1d4fa3 12%, var(--surface-2))");
   });
 });
 

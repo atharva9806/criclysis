@@ -102,14 +102,17 @@ How the models work, and how well: [docs/WINPROB.md](docs/WINPROB.md).
 
 ### 4. A clean, accessible, responsive UI
 
-- One design system in a sports-broadcast style: condensed display type, team
-  colours and country flags ([flag-icons](https://github.com/lipis/flag-icons),
-  MIT), and a pink accent.
+- One design system modelled on a scorer's sheet: ink on white, fine rules, the
+  scorebook's ball marks, country flags
+  ([flag-icons](https://github.com/lipis/flag-icons), MIT), and cricket-ball red
+  kept for wickets. The home page opens on every ball of a real final.
+- The replay scoreboard rolls its figures with Counter from
+  [React Bits](https://reactbits.dev) (MIT + Commons Clause).
 - Player photos from Wikimedia Commons, each shown with its credit.
 - A [fact-check page](https://criclysis.vercel.app/fact-check): every total is
   worked out twice at each refresh, and every career is compared with the
   player's record on Wikipedia, which fills in the matches Cricsheet lacks.
-- Dark by default, with a light mode; the choice is remembered and doesn't
+- Light by default, with a dark mode; the choice is remembered and doesn't
   flash on load.
 - A Men/Women switch kept in the URL (`?gender=women`), so a filtered view can
   be shared.

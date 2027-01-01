@@ -4,9 +4,17 @@ import type { Fmt, Gender } from "./contract/pipeline";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
-export function str(v: string | string[] | undefined): string | undefined {
+/** Longer than any name or id we have. */
+const MAX_LENGTH = 120;
+
+/**
+ * The text of a param; undefined when there is none. Control characters go,
+ * because Postgres refuses a zero byte with an error, and so does what is too
+ * long to be a name, which would only fill the cache.
+ */
+export function str(v: string | string[] | null | undefined): string | undefined {
   const s = Array.isArray(v) ? v[0] : v;
-  return s === undefined || s === "" ? undefined : s;
+  return s?.replace(/\p{Cc}/gu, "").slice(0, MAX_LENGTH) || undefined;
 }
 
 export function fmtParam(v: string | string[] | undefined): Fmt | undefined {

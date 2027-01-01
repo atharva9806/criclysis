@@ -26,6 +26,7 @@
 /strategy                                              | Strategy    | web/src/app/strategy/page.tsx
 /strategy?mode=out                                     | get out     | web/src/components/strategy/getout/GetOutMode.tsx
 /strategy?mode=out&p=je-root-a343262c&f=test           | Joe Root out | web/src/components/strategy/getout/GetOutMode.tsx fixtures/data-out/manifest.json
+/strategy?mode=out&p=zz%00zz                           | No player matches | web/src/components/strategy/getout/GetOutMode.tsx
 /strategy?mode=face                                    | have to face | web/src/components/strategy/face/FaceMode.tsx
 /strategy?mode=face&p=jj-bumrah-462411b3&f=test        | Face Jasprit Bumrah | web/src/components/strategy/face/FaceMode.tsx fixtures/data-out/manifest.json
 /strategy?mode=beat                                    | have to beat | web/src/components/strategy/beat/BeatMode.tsx
@@ -53,6 +54,7 @@
 /api/teams                                             | India       | web/src/app/api/teams/route.ts fixtures/data-out/manifest.json
 /api/teams/india-m                                     | India       | web/src/app/api/teams/[teamId]/route.ts fixtures/data-out/manifest.json
 /api/matches                                           | "formatKey" | web/src/app/api/matches/route.ts fixtures/data-out/manifest.json
+/api/matches?team=%00                                  | "formatKey" | web/src/app/api/matches/route.ts fixtures/data-out/manifest.json
 /api/matches/1384439                                   | Australia   | web/src/app/api/matches/[id]/route.ts fixtures/data-out/manifest.json
 /api/replays/1384439                                   | Australia   | web/src/app/api/replays/[id]/route.ts fixtures/data-out/manifest.json
 /api/replays/1384439/context                           | "formatKey" | web/src/app/api/replays/[id]/context/route.ts fixtures/data-out/manifest.json

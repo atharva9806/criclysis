@@ -17,7 +17,11 @@ type Props = { params: Promise<{ teamId: string; oppId: string }>; searchParams:
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { teamId, oppId } = await params;
   const [a, b] = await Promise.all([findTeam(teamId), findTeam(oppId)]);
-  return { title: a && b ? `${a.label} v ${b.label} · Criclysis` : "Head to head not found · Criclysis" };
+  if (!a || !b) return { title: "Head to head not found · Criclysis" };
+  return {
+    title: `${a.label} v ${b.label} · Criclysis`,
+    description: `${a.label} against ${b.label} in international cricket: the head to head record and every match in the data.`,
+  };
 }
 
 async function Body({ teamId, oppId, fmt, T, O, minM }: { teamId: string; oppId: string; fmt: Fmt; T: string; O: string; minM: number }) {

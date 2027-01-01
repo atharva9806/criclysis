@@ -19,7 +19,10 @@ import { DuelCard, inFormat } from "@/components/compare/FaceToFace";
 import { BioSection, DisciplineSection, PercentileSection, type Compared } from "@/components/compare/Sections";
 import { PAIR, type Names } from "@/components/compare/Versus";
 
-export const metadata: Metadata = { title: "Compare players · Criclysis" };
+export const metadata: Metadata = {
+  title: "Compare players · Criclysis",
+  description: "Two international cricketers side by side: career figures, percentiles, and every ball one has bowled to the other.",
+};
 
 type Side = { query: string | undefined; summary: PlayerSummary | null; suggestions: PlayerHit[]; loose: boolean };
 
@@ -251,7 +254,7 @@ async function Comparison({ a, b, fmt }: { a: PlayerSummary; b: PlayerSummary; f
         <SegmentedLinks label="Format" items={[{ key: "all", href: href(), label: "All", active: !fmt }, ...formats.map((f) => ({ key: f, href: href(f), label: FORMAT_LABEL[f], active: fmt === f }))]} />
         <nav aria-label="On this page" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {[["face-to-face", "Face to face"], ...disciplines.map((d) => [d, d === "batting" ? "Batting" : "Bowling"]), ...(rank ? [["percentiles", "Percentiles"]] : []), ["biodata", "Who they are"]].map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="link">
+            <a key={id} href={`#${id}`} className="link inline-flex min-h-9 items-center">
               {label}
             </a>
           ))}

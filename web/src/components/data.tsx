@@ -145,7 +145,7 @@ export function MatchLine({ m }: { m: MatchRow }) {
   const event = eventLine(m);
   const name = `${m.team1} v ${m.team2}, ${date(m.endDate)}`;
   return (
-    <article className="grid gap-x-8 gap-y-3 py-5 md:grid-cols-[8.5rem_minmax(0,1.1fr)_minmax(0,1fr)_auto]">
+    <article className="grid grid-cols-1 gap-x-8 gap-y-3 py-5 md:grid-cols-[8.5rem_minmax(0,1fr)_auto] lg:grid-cols-[8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_auto]">
       <p className="text-sm text-muted max-md:flex max-md:gap-3">
         <time dateTime={m.endDate} className="block font-medium text-fg">
           {date(m.endDate)}
@@ -155,11 +155,11 @@ export function MatchLine({ m }: { m: MatchRow }) {
       <h3>
         <ScoreRows m={m} />
       </h3>
-      <div className="min-w-0 text-sm">
+      <div className="min-w-0 text-sm md:max-lg:col-start-2 md:max-lg:row-start-2">
         <p className="font-semibold">{m.result.text || "Result not recorded"}</p>
         <p className="mt-1 leading-relaxed text-muted">{[event || m.season, m.venue].filter(Boolean).join(" · ")}</p>
       </div>
-      <p className="-my-2 flex gap-x-5 text-sm md:w-32 md:flex-col md:items-end">
+      <p className="-my-2 flex gap-x-5 text-sm md:flex-col md:items-end md:max-lg:col-start-3 md:max-lg:row-span-2 md:max-lg:row-start-1 lg:w-32">
         <Link href={`/matches/${m.id}`} className="link inline-flex min-h-10 items-center md:min-h-8">
           Scorecard<span className="sr-only">: {name}</span>
         </Link>
@@ -201,7 +201,7 @@ export function ReplayCard({ m }: { m: MatchRow }) {
 
 export function ReplayGrid({ matches, cols = 3 }: { matches: MatchRow[]; cols?: 3 | 4 }) {
   return (
-    <ul className={`grid gap-x-8 gap-y-4 sm:grid-cols-2 ${cols === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+    <ul className={`grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 ${cols === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
       {matches.map((m) => (
         <li key={m.id}>
           <ReplayCard m={m} />

@@ -12,7 +12,10 @@ import { PhotoCredits, PlayerPhoto } from "@/components/PlayerPhoto";
 import { PlayerSearch } from "@/components/PlayerSearch";
 import { TeamFlag } from "@/components/broadcast/TeamMark";
 
-export const metadata: Metadata = { title: "Players · Criclysis" };
+export const metadata: Metadata = {
+  title: "Players · Criclysis",
+  description: "International cricketers, sorted by runs, wickets, averages and more, and filtered by format, team and role.",
+};
 
 const SORT_LABEL: Record<PlayerSort, string> = {
   runs: "Runs",

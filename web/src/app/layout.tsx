@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   title: "Criclysis: international cricket analytics",
   description:
     "Career records, strengths and weaknesses, team records and match results for international cricket, built from Cricsheet ball-by-ball data.",
+  // Each page's own title and description fill the preview; the picture is app/opengraph-image.png.
+  openGraph: { siteName: "Criclysis", type: "website", locale: "en_GB" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

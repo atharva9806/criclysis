@@ -49,8 +49,8 @@ export async function TeamMode({ team, opp, fmt, period, meta }: { team?: string
       <form method="get" action="/strategy" className="card mt-6 grid grid-cols-2 items-end gap-3 p-4 md:flex md:flex-wrap">
         <input type="hidden" name="mode" value="team" />
         {period === "all" ? <input type="hidden" name="period" value="all" /> : null}
-        <Select name="team" label="Team" value={team} options={[["", "Choose a team"], ...options]} />
-        <Select name="opp" label="Opponent" value={opp} options={[["", "Choose an opponent"], ...options]} />
+        <Select name="team" label="Team" value={team} options={[["", "Choose…"], ...options]} />
+        <Select name="opp" label="Opponent" value={opp} options={[["", "Choose…"], ...options]} />
         <Select name="f" label="Format" value={f} options={[["test", "Test"], ["odi", "ODI"], ["t20i", "T20I"]]} />
         <button type="submit" className="btn-primary">Show the plan</button>
       </form>

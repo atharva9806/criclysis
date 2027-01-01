@@ -52,7 +52,12 @@ function pickFormatKey(gender: Gender, careers: CareerRow[], fmt?: Fmt): FormatK
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const h = await getPlayerHeader((await params).slug);
-  return { title: h ? `${h.player.name} · Players · Criclysis` : "Player not found · Criclysis" };
+  if (!h) return { title: "Player not found · Criclysis" };
+  const { name } = h.player;
+  return {
+    title: `${name} · Players · Criclysis`,
+    description: `${name}'s international career record, with strengths and weaknesses measured against comparable players.`,
+  };
 }
 
 const overs = (balls: number | null) => (balls === null ? DASH : oversNotation(balls));

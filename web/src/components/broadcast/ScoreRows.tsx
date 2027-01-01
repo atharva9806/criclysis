@@ -28,7 +28,7 @@ export function ScoreRows({ m, size = "md" }: { m: Pick<MatchRow, "team1" | "tea
         return (
           <span key={s.team} className="flex items-center gap-2.5">
             <Flag mark={mark} size="sm" />
-            <span className={`min-w-0 flex-1 truncate ${size === "lg" ? "text-base" : "text-sm"} ${won ? "font-semibold" : lost ? "text-muted" : "font-medium"}`}>
+            <span className={`min-w-0 flex-1 text-balance leading-snug ${size === "lg" ? "text-base" : "text-sm"} ${won ? "font-semibold" : lost ? "text-muted" : "font-medium"}`}>
               {s.team}
               {won ? <span className="sr-only"> (won)</span> : null}
             </span>

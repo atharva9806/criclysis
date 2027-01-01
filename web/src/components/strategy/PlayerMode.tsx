@@ -19,7 +19,7 @@ export async function PlayerMode({ p, fmt, meta }: { p?: string; fmt?: ReturnTyp
 
   return (
     <>
-      <form method="get" action="/strategy" className="card mt-6 grid grid-cols-2 items-end gap-3 p-4 md:flex md:flex-wrap">
+      <form method="get" action="/strategy" className="card mt-6 grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-end gap-3 p-4 md:flex md:flex-wrap">
         <input type="hidden" name="mode" value="player" />
         <label className="field col-span-2 min-w-56 flex-1">
           Player

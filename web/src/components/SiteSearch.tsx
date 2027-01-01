@@ -77,7 +77,7 @@ export function SiteSearch({ variant, autoFocus = false, onDone }: { variant: "b
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-4-4" />
         </svg>
-        <input {...input} ref={field} onFocus={onFocus} name="q" maxLength={80} aria-label="Search players, teams and matches" placeholder={big ? "Search a player, a team, India v Australia…" : "Search"} className={`input w-full ${big ? "min-h-14 pl-12 text-base sm:text-lg" : "min-h-10 pl-9 text-sm"}`} />
+        <input {...input} ref={field} onFocus={onFocus} name="q" maxLength={80} aria-label="Search players, teams and matches" placeholder={big ? "Search a player, team or match" : "Search"} className={`input w-full ${big ? "min-h-14 pl-12 text-base sm:text-lg" : "min-h-10 pl-9 text-sm"}`} />
         <ul id={list} role="listbox" aria-label="Search results" hidden={!hits.length} className={`absolute top-full z-50 mt-1.5 max-h-[min(32rem,70vh)] overflow-y-auto rounded-card border border-line-strong bg-surface p-1.5 text-left text-fg shadow-pop ${big ? "inset-x-0" : "inset-x-0 lg:left-auto lg:w-[26rem]"}`}>
           {answer?.loose && hits.length ? (
             <li role="presentation" className="px-2 py-1.5 text-xs text-muted">Nothing is spelt like that. Did you mean:</li>

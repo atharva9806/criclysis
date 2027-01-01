@@ -431,7 +431,7 @@ Ball encoding (CHANGED, backward compatible):
 - **Counting**, as `aggregate.py` and `matches.py` count:
   - The batting side loses a wicket for every wicket in `[7]` and `[10]` except `retired hurt` and `retired not out`, in either position.
   - The bowler is charged `runsBat` plus wides and no-balls. Byes, leg byes and penalty runs are never the bowler's, even off a no-ball.
-  - The bowler is credited with one wicket for a ball with any wicket other than run out, retired hurt, retired out, retired not out, obstructing the field, handled the ball and timed out.
+  - The bowler is credited with one wicket for a ball with any wicket other than run out, retired hurt, retired out, retired not out, obstructing the field, handled the ball, hit the ball twice and timed out.
 
 Examples (indexes illustrative):
 
@@ -742,7 +742,7 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 - **Caching (Next 16 without Cache Components; checked against the bundled docs).**
   - Data functions are wrapped in `unstable_cache(fn, key, { tags: ["dataset"], revalidate: 86400 })`. Every key ends with `SHAPE` (`lib/data/cache.ts`), which is raised when a cached result changes shape: the cache outlives a deployment.
   - Pages without search params set `export const revalidate = 86400`.
-  - The "Last checked" time has its own tag, `source-check`. A refresh that finds Cricsheet unchanged records the time in `dataset_meta.counts.sourceCheckedAt` and calls `POST /api/revalidate?only=check`, which drops only that tag.
+  - The "Last checked" time has its own tag, `source-check`. A refresh that finds Cricsheet unchanged records the time in `dataset_meta.counts.sourceCheckedAt` and calls `POST /api/revalidate?only=check`, which drops only that tag. If the cached data is older than the newest import, because an earlier call failed or its run stopped first, that call revalidates everything.
   - `POST /api/revalidate` calls `revalidateTag("dataset", "max")` (Next 16's two-argument form) and `revalidatePath("/", "layout")`.
 
 ---
@@ -795,7 +795,7 @@ Where the figure is close to 1, players differ only as much as luck would make t
 | `GET /api/meta` | B | Public subset of the active `dataset_meta` row |
 | `GET /api/players`, `/api/players/[slug]` | B | `listPlayers`, `getPlayerProfile` |
 | `GET /api/players/search?q=` | B | `searchPlayers`: `{ hits, loose }`, at most 8 players, for the search box. Nothing below 2 characters. The CDN keeps an answer for a day |
-| `GET /api/search?q=` | B | `searchSite`: `{ hits, loose }` for the search box in the header: teams, players, matches and pages; cached by the CDN for a day |
+| `GET /api/search?q=` | B | `searchSite`: `{ hits, loose }` for the search box in the header: teams, players, matches and pages; kept by the CDN for under an hour (`lib/cdn.ts`), since a refresh cannot clear it |
 | `GET /api/photo/[slug]?v=&s=` | B | The player's photo, fetched from Wikimedia Commons (`web/src/lib/photo.ts`), because Commons answers some browsers with HTTP 429. Only files stored for our players, and only from Wikimedia's hosts, so it is no open proxy. `v` is a fingerprint of the file, so a new photo gets a new address; `s=120` asks for the 120 px size. The CDN keeps a photo for 30 days and browsers for 7. When Commons refuses, times out (8 seconds) or sends no usable image: a 302 to the file itself, not cached. No photo: 404 |
 | `GET /api/teams`, `/api/teams/[teamId]` | B | `listTeams`, `getTeam` |
 | `GET /api/matches`, `/api/matches/[id]` | B | `listMatches`, `getMatch` |

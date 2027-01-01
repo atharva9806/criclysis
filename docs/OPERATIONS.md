@@ -151,7 +151,7 @@ Then:
 | 12 | Check the TypeScript win-probability port | `npm run test:golden` on the new `winprob.json` | unchanged |
 | 13 | **Check the TypeScript replay engine against the build** | `npm run test:replays` on the new build | unchanged |
 | 14 | Import into Postgres | `npm run import -- --data ../data/out`; the log is saved with the secret masked | unchanged, import off, or no `DATABASE_URL` |
-| 15 | Revalidate the site | `POST $SITE_URL/api/revalidate` with the shared secret | no import, or `REVALIDATE_SECRET` or `SITE_URL` missing |
+| 15 | Revalidate the site | `POST $SITE_URL/api/revalidate` with the shared secret. If it fails, the next run that finds nothing new makes up for it | no import, or `REVALIDATE_SECRET` or `SITE_URL` missing |
 | 16 | Upload | with import on: `manifest.json`, `fingerprint.json` and the import report, kept 14 days; with import off: the whole build, kept 3 days | never |
 
 **When the files are unchanged**, step 5 prints `unchanged`, steps 6–15 are

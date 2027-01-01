@@ -24,6 +24,7 @@ import {
   chartSeries,
   currentPartnership,
   inningsTotals,
+  NON_BOWLER_DISMISSALS,
   outcomeOf,
   overBoundary,
   oversToBalls,
@@ -214,6 +215,12 @@ describe("match state", () => {
     expect([5, 6, 15].map((o) => phaseFor("t20i", o).key)).toEqual(["powerplay", "middle", "death"]);
     // Over index 79 is the 80th over; the second new ball is due after it.
     expect([0, 19, 20, 64, 79, 80, 120].map((o) => phaseFor("test", o).key)).toEqual(["new_ball", "new_ball", "old_ball", "old_ball", "old_ball", "second_new", "second_new"]);
+  });
+
+  it("gives the bowler no credit for the same dismissals as the pipeline", () => {
+    const source = readFileSync(path("../../../../pipeline/sources/cricsheet.py"), "utf8");
+    const listed = /NON_BOWLER_DISMISSALS = \{([^}]*)\}/.exec(source)![1];
+    expect([...NON_BOWLER_DISMISSALS].sort()).toEqual([...listed.matchAll(/"([^"]+)"/g)].map(([, kind]) => kind).sort());
   });
 
   it("splits an innings where the pipeline does, which the career figures beside it are counted by", () => {

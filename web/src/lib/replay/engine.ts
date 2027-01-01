@@ -32,6 +32,7 @@ export const NON_BOWLER_DISMISSALS = new Set([
   "retired not out",
   "obstructing the field",
   "handled the ball",
+  "hit the ball twice",
   "timed out",
 ]);
 

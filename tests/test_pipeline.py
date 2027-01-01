@@ -14,12 +14,15 @@ import unittest
 from pathlib import Path
 
 from pipeline.aggregate import Aggregator
-from pipeline.analyze import Cohort, analyse_player
-from pipeline.config import BOWLING_TYPES, PACE_TYPES, SPIN_TYPES
+from pipeline.analyze import (SHRINK_K_BAT, SHRINK_K_BOWL, Cohort, Dimension, _baseline,
+                              analyse_player)
+from pipeline.config import BOWLING_TYPES, PACE_TYPES, SPIN_TYPES, THRESHOLDS
 from pipeline.ids import slugify
 from pipeline.seed import SEED, START, _fixture_list, _pick_xi, _register_geography
 from pipeline.simulate import MatchSimulator, TEAMS, make_roster, stable_id
+from pipeline.metrics.base import BatSplit
 from pipeline.sources.cricsheet import parse_match
+from pipeline.stats import percentile_of, shrink
 
 
 def build_corpus(fmt="t20i", matches=60):
@@ -176,6 +179,53 @@ class TestAnalysis(unittest.TestCase):
             for axis in profile.values():
                 self.assertGreaterEqual(axis["percentile"], 0)
                 self.assertLessEqual(axis["percentile"], 100)
+
+    def test_split_percentiles_rank_what_the_cohort_holds(self):
+        """A player's own place in the cohort, so adjusted figures among adjusted ones."""
+        checked = 0
+        for record in self.agg.players.values():
+            profile = analyse_player(record, self.cohort, "t20i")["profile"]
+            for axis, attr, subject, discipline, higher, k in (
+                    ("vsPace", "bat_by_family", "pace", "batting", True, SHRINK_K_BAT),
+                    ("vsSpin", "bat_by_family", "spin", "batting", True, SHRINK_K_BAT),
+                    ("vsRight", "bowl_by_hand", "right", "bowling", False, SHRINK_K_BOWL),
+                    ("vsLeft", "bowl_by_hand", "left", "bowling", False, SHRINK_K_BOWL)):
+                if axis not in profile:
+                    continue
+                split = getattr(record, attr)[subject]
+                batting = discipline == "batting"
+                least = THRESHOLDS.min_balls_split if batting else THRESHOLDS.min_balls_bowled_split
+                self.assertGreaterEqual(split.balls, least)
+                dim = Dimension(axis, axis, attr, discipline, "average", axis, higher, None, least)
+                dist = self.cohort.distribution(dim, subject)
+                adjusted = shrink(split.average, _baseline(record, dim), split.balls, k)
+                if record in self.cohort.pool(discipline):
+                    self.assertIn(adjusted, dist)
+                self.assertEqual(profile[axis]["percentile"], round(percentile_of(dist, adjusted, higher), 1))
+                self.assertEqual(profile[axis]["value"], round(split.average, 2))
+                checked += 1
+        self.assertGreater(checked, 50)
+
+    def test_a_lucky_short_spell_does_not_top_the_percentiles(self):
+        """Dean Elgar averages 47 against spin in ODIs, from 62 balls, and 17 overall."""
+        dim = Dimension("vsSpin", "", "bat_by_family", "batting", "average", "", True, None,
+                        THRESHOLDS.min_balls_split)
+        # Filled before the figures below are changed: the cohort keeps what it worked out.
+        dist = self.cohort.distribution(dim, "spin")
+        record = min((r for r in self.cohort.bat_pool if r.bat_per_ball.average > 0),
+                     key=lambda r: r.bat_per_ball.average)
+        better_than_all = int(dist[-1]) + 1
+        before = record.bat_by_family["spin"]
+        try:
+            record.bat_by_family["spin"] = BatSplit(balls=62, runs=better_than_all, outs=1)
+            lucky = analyse_player(record, self.cohort, "t20i")["profile"]["vsSpin"]
+            record.bat_by_family["spin"] = BatSplit(balls=59, runs=better_than_all, outs=1)
+            too_few = analyse_player(record, self.cohort, "t20i")["profile"]
+        finally:
+            record.bat_by_family["spin"] = before
+        self.assertEqual(lucky["value"], better_than_all)
+        self.assertLess(lucky["percentile"], 50)
+        self.assertNotIn("vsSpin", too_few)
 
     def test_relative_percentiles_do_not_brand_weak_players_weak_everywhere(self):
         """The regression this method exists to prevent.

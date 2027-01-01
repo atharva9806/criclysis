@@ -2,7 +2,7 @@
 import type { ProfileAxisRow } from "@/lib/contract/db";
 import type { Discipline } from "@/lib/career";
 import { capitalise, int, num } from "@/lib/format";
-import { axisTerm } from "@/lib/terms";
+import { adjustedNote, axisTerm } from "@/lib/terms";
 import { ChartFrame, PercentileRadar } from "@/components/charts/Charts";
 import { TableWrap } from "@/components/data";
 import { ordinal } from "@/components/numbers";
@@ -49,6 +49,7 @@ export function PercentileCard({ d, axes, name, color }: { d: Discipline; axes: 
 }
 
 export function PercentileTable({ d, axes, format }: { d: Discipline; axes: ProfileAxisRow[]; format: string }) {
+  const note = adjustedNote(d, axes);
   return (
     <div id={percentileTableId(d)} tabIndex={-1}>
       <h3 className="sub-title mb-3">{capitalise(d)}</h3>
@@ -74,6 +75,7 @@ export function PercentileTable({ d, axes, format }: { d: Discipline; axes: Prof
           ))}
         </tbody>
       </TableWrap>
+      {note ? <p className="mt-2 text-sm text-muted">{note}</p> : null}
     </div>
   );
 }

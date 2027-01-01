@@ -30,6 +30,24 @@ export function axisTerm(a: Pick<ProfileAxisRow, "axis" | "label" | "discipline"
   return AXES[a.axis] ?? { term: a.label, help: a.discipline };
 }
 
+const ORDER = Object.keys(AXES);
+const place = (axis: string) => (ORDER.includes(axis) ? ORDER.indexOf(axis) : ORDER.length);
+/** Sorts measures as they are listed above, batting first: the database returns them in no set order. */
+export const byAxis = (a: Pick<ProfileAxisRow, "axis">, b: Pick<ProfileAxisRow, "axis">): number => place(a.axis) - place(b.axis);
+
+/** Measures about a part of the record, which the pipeline adjusts for the sample before it ranks them (percentile_profile in pipeline/analyze.py). */
+const ADJUSTED: Record<ProfileAxisRow["discipline"], { axes: string[]; about: string }> = {
+  batting: { axes: ["vsPace", "vsSpin"], about: "against pace and spin" },
+  bowling: { axes: ["vsRight", "vsLeft"], about: "to right- and left-handers" },
+};
+
+/** Why a good average can rank low: said wherever such a percentile is shown next to its figure. Null when none is. */
+export function adjustedNote(d: ProfileAxisRow["discipline"], axes: readonly Pick<ProfileAxisRow, "axis">[]): string | null {
+  const { axes: keys, about } = ADJUSTED[d];
+  if (!axes.some((a) => keys.includes(a.axis))) return null;
+  return `The ranks ${about} allow for the number of balls: the fewer there are, the more the player's overall average counts. So a good average from a few balls can still rank low.`;
+}
+
 const METRICS: Record<TraitRow["discipline"], Record<string, string>> = {
   batting: { average: "Batting average", strike_rate: "Strike rate", balls_per_dismissal: "Balls per dismissal" },
   bowling: { average: "Bowling average", strike_rate: "Bowling strike rate", economy: "Economy rate" },

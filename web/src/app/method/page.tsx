@@ -9,6 +9,7 @@ import CalibrationChart, { type CalibrationPoint } from "@/components/charts/Cal
 import { ChartFrame } from "@/components/charts/Charts";
 import { Term } from "@/components/Term";
 import { EmptyState, Stat } from "@/components/ui";
+import { SHRINK_K } from "@/lib/breakdown";
 import { MIN_BALLS } from "@/lib/duel";
 import { FACE_BALLS } from "@/lib/face";
 import { RANK_BALLS, RANK_OUTS } from "@/lib/getout";
@@ -529,6 +530,13 @@ export default async function MethodPage() {
               <strong>Bowling:</strong> bowling average, economy rate, bowling strike rate, average against right-handers and against left-handers, and dot-ball %.
             </li>
           </ul>
+          <p>
+            <strong>Four of them cover only part of a record:</strong> the averages against pace, against spin, to right-handers and to left-handers. A few
+            lucky balls can move those a long way, so each is pulled towards the player&apos;s overall average before it is ranked, and the same is done for everyone in
+            the cohort. With {SHRINK_K.batting} balls faced, or {SHRINK_K.bowling} bowled, the two count equally; with fewer, the overall average counts for more. The page shows
+            the average itself, so a good one from a few balls can rank low.
+            {t ? ` They need ${int(t.minBallsSplit)} balls faced or ${int(t.minBallsBowledSplit)} bowled.` : ""}
+          </p>
           <p>
             {t ? `A player is ranked from ${int(t.minBallsClaim)} balls faced or ${int(t.minBallsBowledClaim)} bowled in the format. ` : ""}
             Compare shows only the measures that both players have, in one format. A man and a woman are each ranked among their own cohort, so their

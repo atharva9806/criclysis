@@ -1,0 +1,49 @@
+name: Countries try-out (temporary)
+
+# Temporary, on fix/countries only: the old and the new build of the full
+# data. No secrets, no import, no database, nothing pushed.
+# Run: 1
+
+on:
+  push:
+    branches: [fix/countries]
+    paths: [".github/workflows/tryout.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Fetch
+        run: python -m pipeline fetch --refresh --no-mirror --formats test odi t20i
+      - name: Build both
+        run: |
+          git worktree add -q ../old origin/main
+          ln -s "$PWD/.cache" ../old/.cache
+          (cd ../old && python -m pipeline build --out "$GITHUB_WORKSPACE/out/old" > "$GITHUB_WORKSPACE/old.log" 2>&1) &
+          a=$!
+          python -m pipeline build --out out/new > new.log 2>&1 &
+          b=$!
+          wait $a || { tail -30 old.log; exit 1; }
+          wait $b || { tail -30 new.log; exit 1; }
+          grep -E "WARNING" new.log || echo "no warnings"
+      - name: Compare
+        run: python .github/tryout/compare.py out/old out/new
+      - name: Audit the new build
+        run: python -m pipeline audit --data out/new 2>&1 | tail -40
+      - name: Country test on every real match
+        run: python -m unittest tests.test_venue_country 2>&1 | tail -5

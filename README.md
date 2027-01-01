@@ -20,18 +20,18 @@ player profiles**, **201 teams** and **382 venues**, with data through
 
 ## Screenshots
 
-> Taken from the live site on 24 Dec 2026, on the full dataset (data through
-> 21 Dec 2026). The numbers on the site move as the refresh adds matches.
+> Taken from the live site on 1 Jan 2027, on the full dataset (data through
+> 31 Dec 2026). The numbers on the site move as the refresh adds matches.
 > Player photos come from Wikimedia Commons and carry their credit on the site.
 
 | | |
 |---|---|
-| ![Home page: headline counts for the current build with a Men/Women switch, then the leading ODI run scorers and wicket takers as cards with photo, flag and team](docs/screenshots/home.webp) | ![Player page for Virat Kohli: photo with its credit, ODI career numbers, and strengths and weaknesses against comparable players](docs/screenshots/player.webp) |
+| ![Home page: every ball of the 2023 ODI World Cup final on a scorer's sheet, the data and last-checked dates with a Men/Women switch, then the leading ODI run scorers and wicket takers](docs/screenshots/home.webp) | ![Player page for Virat Kohli: photo with its credit, how much of his career has ball-by-ball data, and batting figures by format](docs/screenshots/player.webp) |
 | Home | Player profile |
-| ![Replay of the 2023 ODI World Cup final before the first ball: scoreboard, projected score and par, and a matchup card](docs/screenshots/replay.webp) | ![Method page: how the numbers are made, starting with the data and its licence](docs/screenshots/method.webp) |
-| Replay with projection, par and matchup | Method page |
-| ![India's men's T20I team page in light mode: record, results by year and the form guide](docs/screenshots/team-light.webp) | ![The replay page on a 360-pixel-wide phone screen](docs/screenshots/replay-mobile-dark.webp) |
-| Team page, light mode | Replay on a phone |
+| ![Replay of the 2023 ODI World Cup final with Australia 87 for 3 in the chase: scoreboard, win probability, projected score and a matchup card](docs/screenshots/replay.webp) | ![Method page: how the numbers are made, starting with the data and its licence](docs/screenshots/method.webp) |
+| Replay with win probability, projection and matchup | Method page |
+| ![India's men's T20I team page in dark mode: record, world titles, team facts and finals](docs/screenshots/team-dark.webp) | ![The same replay on a 360-pixel-wide phone screen, showing the win-probability chart](docs/screenshots/replay-mobile.webp) |
+| Team page, dark mode | Replay on a phone |
 
 ## What it does
 

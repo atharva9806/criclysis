@@ -534,7 +534,7 @@ export default async function MethodPage() {
             <strong>Four of them cover only part of a record:</strong> the averages against pace, against spin, to right-handers and to left-handers. A few
             lucky balls can move those a long way, so each is pulled towards the player&apos;s overall average before it is ranked, and the same is done for everyone in
             the cohort. With {SHRINK_K.batting} balls faced, or {SHRINK_K.bowling} bowled, the two count equally; with fewer, the overall average counts for more. The page shows
-            the average itself, so a high one from a few balls can rank low.
+            the average itself, so a good one from a few balls can rank low.
             {t ? ` They need ${int(t.minBallsSplit)} balls faced or ${int(t.minBallsBowledSplit)} bowled.` : ""}
           </p>
           <p>

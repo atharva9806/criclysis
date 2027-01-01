@@ -25,6 +25,7 @@ import { batRates, bowlRates, toSplitRow } from "@/lib/metrics";
 import { photoUrl } from "@/lib/photo";
 import { orderTeams, type SideCount } from "@/lib/teams/order";
 import { allowed, nearness, wordsOf } from "@/lib/fuzzy";
+import { byAxis } from "@/lib/terms";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
 import { fmtOfKey, formatKeysFor, toTraitRow } from "./rows";
@@ -273,7 +274,7 @@ async function loadPlayerProfile(slug: string, fmt?: Fmt): Promise<PlayerProfile
     careers,
     formatKey: fk,
     ...splitTraits(traitRows),
-    profile: axes.map(toProfileAxis),
+    profile: axes.map(toProfileAxis).sort(byAxis),
     splits: splitRows.map(toSplitRow).sort((a, b) => b.balls - a.balls),
     yearly: years.map(toYearRow),
     recentBatting: batInns,
@@ -316,7 +317,7 @@ async function loadPlayerSummary(slug: string, fmt?: Fmt): Promise<PlayerSummary
     fk ? db.select().from(profileDimensions).where(and(eq(profileDimensions.playerId, player.id), eq(profileDimensions.formatKey, fk))) : [],
     fk ? db.select().from(traits).where(and(eq(traits.playerId, player.id), eq(traits.formatKey, fk))) : [],
   ]);
-  return { player: toPlayerHeader(main), careers, formatKey: fk, profile: axes.map(toProfileAxis), ...splitTraits(traitRows) };
+  return { player: toPlayerHeader(main), careers, formatKey: fk, profile: axes.map(toProfileAxis).sort(byAxis), ...splitTraits(traitRows) };
 }
 
 /** The latest matches the player batted or bowled in, whatever the format, newest first. */

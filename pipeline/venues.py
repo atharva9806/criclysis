@@ -3,8 +3,8 @@
 Cricsheet records a venue name and usually a city, but no country. Home/away
 splits and "how does this batter travel" questions need one, so we carry a
 lookup for the grounds that host international cricket. Anything unmatched is
-left blank and simply drops out of the home/away split rather than being
-guessed at.
+left blank and drops out of the home/away split rather than being guessed at;
+the build log names those grounds, so that they can be added here.
 """
 from __future__ import annotations
 
@@ -23,12 +23,15 @@ CITY_COUNTRY: dict[str, str] = {
     "Guwahati": "India", "Lucknow": "India", "Kanpur": "India", "Jaipur": "India",
     "Cuttack": "India", "Kochi": "India", "Thiruvananthapuram": "India",
     "Dehradun": "India", "Raipur": "India", "Vadodara": "India", "Jamtha": "India",
+    "Navi Mumbai": "India", "New Chandigarh": "India", "Surat": "India",
+    "Gwalior": "India", "Jamshedpur": "India", "Faridabad": "India", "Margao": "India",
     # Australia
     "Melbourne": "Australia", "Sydney": "Australia", "Adelaide": "Australia",
     "Perth": "Australia", "Brisbane": "Australia", "Hobart": "Australia",
     "Canberra": "Australia", "Geelong": "Australia", "Cairns": "Australia",
     "Townsville": "Australia", "Darwin": "Australia", "Launceston": "Australia",
-    "Alice Springs": "Australia",
+    "Alice Springs": "Australia", "Mackay": "Australia", "Gold Coast": "Australia",
+    "Bowral": "Australia", "Coffs Harbour": "Australia",
     # England
     "London": "England", "Manchester": "England", "Birmingham": "England",
     "Leeds": "England", "Nottingham": "England", "Southampton": "England",
@@ -36,12 +39,14 @@ CITY_COUNTRY: dict[str, str] = {
     "Durham": "England", "Taunton": "England", "Hove": "England",
     "Chelmsford": "England", "Northampton": "England", "Leicester": "England",
     "Derby": "England", "Worcester": "England", "Canterbury": "England",
+    "Brighton": "England", "Loughborough": "England", "Scarborough": "England",
+    "Wormsley": "England",
     # Pakistan / UAE
     "Karachi": "Pakistan", "Lahore": "Pakistan", "Rawalpindi": "Pakistan",
     "Multan": "Pakistan", "Faisalabad": "Pakistan", "Peshawar": "Pakistan",
     "Sialkot": "Pakistan", "Quetta": "Pakistan", "Gujranwala": "Pakistan",
     "Dubai": "United Arab Emirates", "Abu Dhabi": "United Arab Emirates",
-    "Sharjah": "United Arab Emirates",
+    "Sharjah": "United Arab Emirates", "Ajman": "United Arab Emirates",
     # South Africa
     "Johannesburg": "South Africa", "Cape Town": "South Africa",
     "Durban": "South Africa", "Centurion": "South Africa",
@@ -49,12 +54,15 @@ CITY_COUNTRY: dict[str, str] = {
     "Bloemfontein": "South Africa", "Paarl": "South Africa",
     "Potchefstroom": "South Africa", "East London": "South Africa",
     "Kimberley": "South Africa", "Benoni": "South Africa",
+    "KuGompo City": "South Africa", "Pietermaritzburg": "South Africa",
+    "Pretoria": "South Africa",
     # New Zealand
     "Auckland": "New Zealand", "Wellington": "New Zealand",
     "Christchurch": "New Zealand", "Hamilton": "New Zealand",
     "Napier": "New Zealand", "Dunedin": "New Zealand", "Nelson": "New Zealand",
     "Mount Maunganui": "New Zealand", "Queenstown": "New Zealand",
     "Whangarei": "New Zealand", "Tauranga": "New Zealand", "Lincoln": "New Zealand",
+    "New Plymouth": "New Zealand",
     # West Indies
     "Bridgetown": "West Indies", "Kingston": "West Indies",
     "Port of Spain": "West Indies", "Gros Islet": "West Indies",
@@ -67,11 +75,12 @@ CITY_COUNTRY: dict[str, str] = {
     # Sri Lanka
     "Colombo": "Sri Lanka", "Kandy": "Sri Lanka", "Galle": "Sri Lanka",
     "Dambulla": "Sri Lanka", "Pallekele": "Sri Lanka", "Hambantota": "Sri Lanka",
-    "Moratuwa": "Sri Lanka", "Katunayake": "Sri Lanka",
+    "Moratuwa": "Sri Lanka", "Katunayake": "Sri Lanka", "Kurunegala": "Sri Lanka",
     # Bangladesh
     "Dhaka": "Bangladesh", "Chattogram": "Bangladesh", "Chittagong": "Bangladesh",
     "Khulna": "Bangladesh", "Sylhet": "Bangladesh", "Fatullah": "Bangladesh",
-    "Bogra": "Bangladesh", "Mirpur": "Bangladesh",
+    "Bogra": "Bangladesh", "Mirpur": "Bangladesh", "Rajshahi": "Bangladesh",
+    "Cox's Bazar": "Bangladesh",
     # Zimbabwe / Ireland / Scotland / Afghanistan / others
     "Harare": "Zimbabwe", "Bulawayo": "Zimbabwe", "Kwekwe": "Zimbabwe",
     "Dublin": "Ireland", "Belfast": "Ireland", "Bready": "Ireland",
@@ -83,6 +92,40 @@ CITY_COUNTRY: dict[str, str] = {
     "Muscat": "Oman", "Al Amerat": "Oman", "Kirtipur": "Nepal",
     "Kathmandu": "Nepal", "Singapore": "Singapore", "Kuala Lumpur": "Malaysia",
     "Hong Kong": "Hong Kong", "Mong Kok": "Hong Kong", "Doha": "Qatar", "Al Khobar": "Saudi Arabia",
+    "Al Amarat": "Oman", "Pokhara": "Nepal", "Wong Nai Chung Gap": "Hong Kong",
+    "Schiedam": "Netherlands", "Utrecht": "Netherlands",
+    # Africa
+    "Kigali": "Rwanda", "Kigali City": "Rwanda", "Gaborone": "Botswana",
+    "Entebbe": "Uganda", "Jinja": "Uganda", "Abuja": "Nigeria", "Lagos": "Nigeria",
+    "Accra": "Ghana", "Blantyre": "Malawi", "Dar-es-Salaam": "Tanzania",
+    "Malkerns": "Eswatini", "Serrekunda": "Gambia",
+    # Asia
+    "Bangkok": "Thailand", "Chiang Mai": "Thailand", "Bali": "Indonesia",
+    "Bangi": "Malaysia", "Mantin": "Malaysia", "Johor": "Malaysia",
+    "Gelephu": "Bhutan", "Incheon": "South Korea", "Hangzhou": "China",
+    "Sano": "Japan", "Nisshin": "Japan", "Osaka": "Japan", "Phnom Penh": "Cambodia",
+    # Pacific
+    "Port Moresby": "Papua New Guinea", "Port Vila": "Vanuatu", "Apia": "Samoa",
+    "Suva": "Fiji", "Noumea": "New Caledonia",
+    # Americas
+    "King City": "Canada", "Toronto": "Canada", "Dallas": "United States of America",
+    "Houston": "United States of America", "Pearland": "United States of America",
+    "Los Angeles": "United States of America", "New York": "United States of America",
+    "Buenos Aires": "Argentina", "Seropedica": "Brazil", "Minas Gerias": "Brazil",
+    "Naucalpan": "Mexico", "Mexico City": "Mexico", "Texcoco de Mora": "Mexico",
+    "Guacima": "Costa Rica", "Bogota": "Colombia",
+    # Europe
+    "Marsa": "Malta", "Gibraltar": "Gibraltar", "Episkopi": "Cyprus", "Corfu": "Greece",
+    "Almeria": "Spain", "Murcia": "Spain", "Albergaria": "Portugal", "Dreux": "France",
+    "Rome": "Italy", "Spinaceto": "Italy", "Zemst": "Belgium", "Ghent": "Belgium",
+    "Walferdange": "Luxembourg", "Krefeld": "Germany", "Gelsenkirchen": "Germany",
+    "Karlsruhe": "Germany", "Graz": "Austria", "Latschach": "Austria",
+    "Lower Austria": "Austria", "Prague": "Czech Republic", "Szodliget": "Hungary",
+    "Ilfov County": "Romania", "Sofia": "Bulgaria", "Belgrade": "Serbia",
+    "Zagreb": "Croatia", "Brondby": "Denmark", "Koge": "Denmark", "Ishoj": "Denmark",
+    "Copenhagen": "Denmark", "Stockholm": "Sweden", "Kolsva": "Sweden",
+    "Oslo": "Norway", "Kerava": "Finland", "Vantaa": "Finland", "Tallinn": "Estonia",
+    "Castel": "Guernsey", "St Peter Port": "Guernsey",
 }
 
 # Venues whose city is absent or ambiguous in the source data.
@@ -149,6 +192,36 @@ VENUE_COUNTRY: dict[str, str] = {
     "Queens Sports Club": "Zimbabwe",
     "Civil Service Cricket Club": "Ireland",
     "The Village": "Ireland",
+    # No city in the data.
+    "Arundel Castle Cricket Club Ground": "England",
+    "Louth Cricket Club": "England",
+    "Colombo Cricket Club Ground": "Sri Lanka",
+    "Guanggong International Cricket Stadium": "China",
+    "Mombasa Sports Club Ground": "Kenya",
+    "Sheikhupura Stadium": "Pakistan",
+    "Stellenbosch University Ground": "South Africa",
+    "Stellenbosch University Ground 2": "South Africa",
+    # A region in place of the city, or a city name that more than one country
+    # has (Ayr, Dundee and Stirling, George Town, Panama City, St Saviour,
+    # Waterloo), so the ground decides.
+    "Antigua Recreation Ground": "West Indies",
+    "Coolidge Cricket Ground": "West Indies",
+    "Three Ws Oval": "West Indies",
+    "Jimmy Powell Oval": "Cayman Islands",
+    "Niaz Stadium": "Pakistan",
+    "Simonds Stadium": "Australia",
+    "Metricon Stadium": "Australia",
+    "People First Stadium": "Australia",
+    "Cambusdoon New Ground": "Scotland",
+    "Forthill": "Scotland",
+    "Lochlands": "Scotland",
+    "New Williamfield No1 Oval": "Scotland",
+    "Clayton Panama": "Panama",
+    "Grainville": "Jersey",
+    "FB Fields": "Jersey",
+    "Guernsey Rovers Athletic Club Ground": "Guernsey",
+    "Royal Brussels Cricket Club Ground": "Belgium",
+    "Platinum Oval": "Falkland Islands",
 }
 
 # (ground, city) -> country where neither the ground's name nor the city's
@@ -178,8 +251,32 @@ TEAM_HOME: dict[str, frozenset[str]] = {
         "United States of America": {"United States of America"},
         "Papua New Guinea": {"Papua New Guinea"}, "Hong Kong": {"Hong Kong"},
         "Bermuda": {"Bermuda"},
+        # Barbados played as a side of their own at the 2022 Commonwealth Games;
+        # the island's grounds are "West Indies" above.
+        "Barbados": {"West Indies"},
+        # The old name of Eswatini, and Cricsheet's spelling of the islands.
+        "Swaziland": {"Eswatini"}, "Turks and Caicos Island": {"Turks and Caicos Islands"},
+        **{name: {name} for name in (
+            "Argentina", "Austria", "Bahamas", "Bahrain", "Belgium", "Belize", "Bhutan",
+            "Botswana", "Brazil", "Bulgaria", "Cambodia", "Cameroon", "Cayman Islands",
+            "Chile", "China", "Cook Islands", "Costa Rica", "Croatia", "Cyprus",
+            "Czech Republic", "Denmark", "Estonia", "Eswatini", "Falkland Islands",
+            "Fiji", "Finland", "France", "Gambia", "Germany", "Ghana", "Gibraltar",
+            "Greece", "Guernsey", "Hungary", "Indonesia", "Iran", "Isle of Man", "Israel",
+            "Italy", "Ivory Coast", "Japan", "Jersey", "Kuwait", "Lesotho", "Luxembourg",
+            "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Mexico", "Mongolia",
+            "Mozambique", "Myanmar", "Nigeria", "Norway", "Panama", "Peru", "Philippines",
+            "Portugal", "Qatar", "Romania", "Rwanda", "Samoa", "Saudi Arabia", "Serbia",
+            "Seychelles", "Sierra Leone", "Singapore", "Slovenia", "South Korea", "Spain",
+            "St Helena", "Suriname", "Sweden", "Switzerland", "Tanzania", "Thailand",
+            "Timor-Leste", "Turkey", "Uganda", "Uzbekistan", "Vanuatu", "Zambia",
+        )},
     }.items()
 }
+
+#: Sides picked from several countries have no home: every match is "unknown"
+#: for them, and for their opponents away from home.
+NO_HOME: frozenset[str] = frozenset({"Africa XI", "Asia XI", "ICC World XI"})
 
 
 def venue_type(team: str, opponent: str, country: str | None) -> str:
@@ -222,12 +319,18 @@ CITY_ALIASES: dict[str, str] = {
     "Mirpur": "Dhaka",
     "Dharmasala": "Dharamsala",
     "Pallekele": "Kandy",
+    "East London": "KuGompo City",
 }
 
 #: A city recorded loosely for one particular ground: (ground, city) -> city.
 VENUE_CITY_ALIASES: dict[tuple[str, str], str] = {
     ("Bready Cricket Club", "Londonderry"): "Bready",
+    ("Bready Cricket Club", "Derry"): "Bready",
     ("Maple Leaf North-West Ground", "Toronto"): "King City",
+    ("The County Ground", "Brighton"): "Hove",
+    ("Punjab Cricket Association IS Bindra Stadium", "Mohali"): "Chandigarh",
+    ("Nigeria Cricket Federation Oval 2", "Lagos"): "Abuja",
+    ("Chilaw Marians Cricket Club Ground", "FTZ Sports Complex"): "Katunayake",
 }
 
 #: Islands and territories Cricsheet sometimes gives in place of the city

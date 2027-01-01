@@ -52,9 +52,10 @@ class VenueTypeTests(unittest.TestCase):
 
     def test_never_guessed(self):
         self.assertEqual(venue_type("India", "Australia", ""), "unknown")
-        self.assertEqual(venue_type("Vanuatu", "Fiji", "Vanuatu"), "unknown")
+        # A side without a home: one picked from several countries.
+        self.assertEqual(venue_type("Asia XI", "Africa XI", "India"), "unknown")
         # Outside India and the opponent's home unknown: away or neutral?
-        self.assertEqual(venue_type("India", "Vanuatu", "England"), "unknown")
+        self.assertEqual(venue_type("India", "Asia XI", "England"), "unknown")
 
 
 class TeamFileTests(unittest.TestCase):

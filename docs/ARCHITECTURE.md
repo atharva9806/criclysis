@@ -461,7 +461,7 @@ Examples (indexes illustrative):
 - **Home, away and neutral.**
   - The match country comes from `venues.py`.
   - `home` if it is in `TEAM_HOME[team]`, `away` if it is in `TEAM_HOME[opponent]`, otherwise `neutral`.
-  - `unknown` when the country or the team's home is unknown. Never guessed.
+  - `unknown` when the country or the team's home is unknown. Never guessed. The build log and the refresh name every ground without a country and every team without a home; only the sides in `NO_HOME` (Africa XI, Asia XI, ICC World XI) have none.
   - `TEAM_HOME` becomes a set per team, e.g. England = {England, Wales}.
 - **Batting first and chasing.** Decided by innings order. Matches with no innings are excluded.
 - **First-innings average.**

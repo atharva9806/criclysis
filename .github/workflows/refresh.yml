@@ -238,6 +238,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           grep -E '(WARNING|ERROR) +records: ' data/build-log.txt \
             | sed -E 's/^[0-9:]+ +[A-Z]+ +/::warning title=Career records::/' || true
+          grep -E 'WARNING +venues: ' data/build-log.txt \
+            | sed -E 's/^[0-9:]+ +[A-Z]+ +/::warning title=Grounds::/' || true
           grep -E '(WARNING|ERROR) +photos: ' data/build-log.txt \
             | sed -E 's/^[0-9:]+ +[A-Z]+ +/::warning title=Player photos::/' || true
 

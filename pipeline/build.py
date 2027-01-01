@@ -17,7 +17,7 @@ import logging
 import os
 import subprocess
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from . import corpus as corpus_mod
@@ -34,7 +34,7 @@ from .records import NOTHING, Found, log_tally, records_for_build
 from .replay import featured_ranks
 from .sources.cricsheet import archive_path, iter_raw, load_register, parse_match
 from .teams import TeamBook
-from .venues import VenueBook
+from .venues import NO_HOME, TEAM_HOME, VenueBook
 
 log = logging.getLogger(__name__)
 
@@ -118,6 +118,20 @@ class Builder:
             self.played[match.gender, pid][fmt].append(Played(row["startDate"], row["endDate"], team, against))
             if pid in self.dual_gender:
                 self.appearances[pid].append((match.gender, fmt, match.match_id, name, team))
+
+    def _warn_unplaced(self) -> None:
+        """Name the grounds without a country and the teams without a home, whose
+        matches drop out of every home, away and country figure (venues.py)."""
+        grounds = Counter(row["venueKey"] for row in self.matches if not row["country"])
+        if grounds:
+            log.warning("venues: %d of %d matches have no country; add the ground or its city to "
+                        "pipeline/venues.py: %s", sum(grounds.values()), len(self.matches),
+                        "; ".join(f"{key or 'no ground given'} ({n})" for key, n in grounds.most_common(20)))
+        teams = Counter(t["name"] for row in self.matches for t in row["teams"]
+                        if t["name"] not in TEAM_HOME and t["name"] not in NO_HOME)
+        if teams:
+            log.warning("venues: no home country for %s; add it to TEAM_HOME in pipeline/venues.py",
+                        ", ".join(f"{name} ({n} matches)" for name, n in teams.most_common(20)))
 
     def _warn_dual_gender(self, index: list[dict]) -> None:
         """Name each person filed under both genders, with where each side
@@ -220,6 +234,7 @@ class Builder:
         players = export_players(self.aggregators, metadata, out_dir, pretty=pretty, photos=photos,
                                  records=wikipedia.records, bios=bios)
         self._warn_dual_gender(players["index"])
+        self._warn_unplaced()
 
         ranks = featured_ranks((row["id"], row["startDate"], row["event"]) for row in self.matches)
         for row in self.matches:

@@ -99,7 +99,7 @@ export function claimSituation(t: Pick<TraitRow, "dimensionKey" | "subject" | "s
     case "chase":
       return CHASE_WORDS[t.subjectKey] ?? t.subject;
     case "country":
-      return `In ${/^(West Indies|United|Netherlands|Cayman)/.test(t.subject) ? "the " : ""}${t.subject}`;
+      return `In ${/^(West Indies|United|Netherlands|Cayman|Cook|Czech|Falkland|Bahamas|Gambia|Isle of|Maldives|Philippines|Turks)/.test(t.subject) ? "the " : ""}${t.subject}`;
     case "opposition":
       return `Against ${t.subject}`;
     case "ground_assist":

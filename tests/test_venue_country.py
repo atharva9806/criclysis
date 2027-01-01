@@ -11,8 +11,8 @@ import collections
 import unittest
 
 from pipeline.sources.cricsheet import archive_path, iter_raw, parse_match
-from pipeline.venues import (CITY_COUNTRY, GROUND_CITY_COUNTRY, VENUE_COUNTRY, VenueIndex,
-                             canonical_venue, country_for, normalise_city)
+from pipeline.venues import (CITY_COUNTRY, GROUND_CITY_COUNTRY, NO_HOME, TEAM_HOME, VENUE_COUNTRY,
+                             VenueIndex, canonical_venue, country_for, normalise_city, venue_type)
 from tests.fixtures import simple_t20
 
 # (venue, city) as Cricsheet records them, with the country they are in.
@@ -31,7 +31,25 @@ REAL = [
     ("Eden Gardens, Kolkata", "Kolkata", "India"),
     ("Kensington Oval, Bridgetown", "Barbados", "West Indies"),
     ("Bready Cricket Club, Magheramason", "Londonderry", "Ireland"),
+    ("Gahanga International Cricket Stadium", "Kigali City", "Rwanda"),
+    ("Terdthai Cricket Ground, Bangkok", "Bangkok", "Thailand"),
+    ("Al Amerat Cricket Ground Oman Cricket (Ministry Turf 1)", "Al Amarat", "Oman"),
+    ("Scott Page Field, Vinor", "Prague", "Czech Republic"),
+    ("Coolidge Cricket Ground, Antigua", "Coolidge", "West Indies"),
+    ("Antigua Recreation Ground, St John's", "Antigua", "West Indies"),
+    ("Niaz Stadium, Hyderabad, Sind", "Sind", "Pakistan"),
+    ("Colombo Cricket Club Ground", "", "Sri Lanka"),
+    # City names that more than one country has.
+    ("Jimmy Powell Oval, Cayman Islands", "George Town", "Cayman Islands"),
+    ("Clayton Panama, Panama City", "Panama City", "Panama"),
+    ("Cambusdoon New Ground, Ayr", "Ayr", "Scotland"),
+    ("Grainville, St Saviour", "St Saviour", "Jersey"),
+    ("Guernsey Rovers Athletic Club Ground, Port Soif", "Port  Soif", "Guernsey"),
 ]
+
+# A name that more than one country has: never looked up by city alone.
+SHARED_NAMES = ("Ayr", "Dundee", "George Town", "Panama City", "St Clement", "St John's",
+                "St Saviour", "Stanley", "Stirling", "Victoria", "Waterloo")
 
 
 class CountryTests(unittest.TestCase):
@@ -56,6 +74,38 @@ class CountryTests(unittest.TestCase):
         self.assertEqual(index.country("Sylhet International Cricket Stadium", None),
                          "Bangladesh")
         self.assertEqual(index.country("Unknown Oval", None), "")
+
+    def test_a_city_name_two_countries_share_places_nothing_by_itself(self):
+        for city in SHARED_NAMES:
+            self.assertEqual(country_for("Some Field", city), "", city)
+
+    def test_two_names_for_one_city_are_one_ground(self):
+        for ground, cities in {
+            "The County Ground": ("Brighton", "Hove"),
+            "Buffalo Park": ("East London", "KuGompo City"),
+            "Bready Cricket Club": ("Derry", "Londonderry", "Bready"),
+        }.items():
+            index = VenueIndex()
+            index.add(ground, "Derby" if ground == "The County Ground" else cities[0])
+            for city in cities:
+                index.add(ground, city)
+            self.assertEqual(len({index.key(ground, city) for city in cities}), 1, ground)
+
+    def test_every_country_is_spelled_as_a_team_s_home(self):
+        """"Czechia" in one table and "Czech Republic" in the other would make every
+        home match an away one."""
+        homes = {country for home in TEAM_HOME.values() for country in home}
+        places = {*CITY_COUNTRY.values(), *VENUE_COUNTRY.values(), *GROUND_CITY_COUNTRY.values()}
+        # Grounds used by visiting sides only.
+        self.assertEqual(places - homes, {"Colombia", "New Caledonia"})
+        self.assertFalse(NO_HOME & TEAM_HOME.keys())
+
+    def test_smaller_nations_are_at_home_too(self):
+        self.assertEqual(venue_type("Rwanda", "Uganda", "Rwanda"), "home")
+        self.assertEqual(venue_type("Uganda", "Rwanda", "Rwanda"), "away")
+        self.assertEqual(venue_type("Nigeria", "Uganda", "Rwanda"), "neutral")
+        self.assertEqual(venue_type("Barbados", "India", "England"), "neutral")
+        self.assertEqual(venue_type("Asia XI", "Africa XI", "India"), "unknown")
 
     def test_parsed_matches_use_the_same_function(self):
         raw = simple_t20()

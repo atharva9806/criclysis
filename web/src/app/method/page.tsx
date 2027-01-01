@@ -639,7 +639,7 @@ export default async function MethodPage() {
           <ul className="list-disc space-y-2 pl-5">
             <li>
               <strong>What to expect.</strong> For each phase, hand and kind of ground we take what similar bowlers do there, pace or spin, and scale it to this
-              bowler&apos;s own record. The plan speaks only of the gap between that and what happened. Below {FACE_BALLS} balls a part is not judged.
+              bowler&apos;s own record. When we do not know which of the two someone bowls, we take all bowlers instead, and the plan says so. The plan speaks only of the gap between that and what happened. Below {FACE_BALLS} balls a part is not judged.
             </li>
             <li>
               <strong>Good and bad days.</strong> From one innings to the next a bowler&apos;s runs swing about twice as much as the balls alone would make them,
@@ -647,8 +647,8 @@ export default async function MethodPage() {
             </li>
             <li>
               <strong>What we do not say.</strong> We tested whether some bowlers strike more in one phase, one over of a spell, on one ball of the over, or
-              against a new batter. They differ there only as much as luck would make them. So “Get through your first 20 balls” is said of all pace bowlers or all
-              spinners together, and only in a format where it holds: in Tests, for example, but not in T20 internationals.
+              against a new batter. They differ there only as much as luck would make them. So “Get through your first 20 balls” is said of all pace bowlers, all
+              spinners or, for a bowler of unknown style, all bowlers together, and only in a format where it holds: in Tests, for example, but not in T20 internationals.
             </li>
           </ul>
         </Prose>

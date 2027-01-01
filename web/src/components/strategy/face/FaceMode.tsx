@@ -78,7 +78,7 @@ async function Plan({ record, asked, meta }: { record: FaceRecord; asked?: Fmt; 
               ]
             : [{ label: "Matches", value: int(career?.matches) }]
         }
-        note={[swapped, v && full && full.partial?.size ? `Counted from the ${int(career?.matches)} of ${int(full.matches)} matches we have ball by ball, so the figures can differ from the profile.` : null].filter(Boolean).join(" ") || null}
+        note={[swapped, v?.enough && v.family === "all" ? `We do not know whether ${v.name} bowls pace or spin, so this plan compares ${v.name} with all bowlers.` : null, v && full && full.partial?.size ? `Counted from the ${int(career?.matches)} of ${int(full.matches)} matches we have ball by ball, so the figures can differ from the profile.` : null].filter(Boolean).join(" ") || null}
       />
       {!v || !v.usual.balls ? (
         <EmptyState className="mt-6" title="No bowling to plan against" action={switches}>
@@ -202,7 +202,7 @@ function Sections({ v, masters, slug, fmt }: { v: FaceView; masters: Parameters<
             Everything here has already happened: it is counted from every ball {name} has bowled {inFormat} in our data, over the whole career. It is not a prediction, and a weakness from years ago counts as much as a recent one.
           </p>
           <p>
-            <strong className="text-fg">What to expect.</strong> Every bowler goes for more runs at the death. So each part is compared with what similar bowlers do there, scaled to {possessive(name)} own <Term id="economy">economy rate</Term> and wickets. What is left over is special to {name}.
+            <strong className="text-fg">What to expect.</strong> Every bowler goes for more runs at the death. So each part is compared with what {v.family === "all" ? "all" : "similar"} bowlers do there, scaled to {possessive(name)} own <Term id="economy">economy rate</Term> and wickets. What is left over is special to {name}.
           </p>
           <p>
             <strong className="text-fg">Clear gap or luck.</strong> A gap is called clear only when luck alone would put one like it there less than 1 time in 10; a longer list asks for a wider gap. For runs we also allow for good and bad days: from one innings to the next they swing about twice as much as the balls alone would make them. Parts with fewer than {FACE_BALLS} balls are not judged.

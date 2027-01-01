@@ -38,7 +38,7 @@ const toCard = (steps: readonly PlanStep[], keep: (s: PlanStep) => boolean, max 
     .filter(keep)
     .map((s) => {
       const [here, usual] = [s.figures.find((f) => f.kind === "here"), s.figures.find((f) => f.kind === "overall") ?? s.figures.find((f) => f.kind === "similar")];
-      const word = usual?.kind === "similar" ? "similar players" : usual?.label === "To be expected" ? "expected" : "usually";
+      const word = usual?.kind === "similar" ? (usual.label.startsWith("All bowlers") ? "all bowlers" : "similar players") : usual?.label === "To be expected" ? "expected" : "usually";
       return { id: s.id, text: s.text, here: here?.text ?? "", beside: usual ? `${word} ${usual.text}` : null, measure: s.measure, clear: s.clear, tone: s.tone };
     })
     .sort((a, b) => Number(b.clear) - Number(a.clear))

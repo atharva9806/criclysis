@@ -1,10 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
+import type { BowlerGroup } from "@/lib/contract/db";
 import { int, plural } from "@/lib/format";
 import { possessive } from "@/lib/names";
 import { Label } from "../bits";
-import { COLOR, Diamond, LevelSign, Similar, type Level } from "../getout/marks";
+import { COLOR, Diamond, KIND, LevelSign, Similar, type Level } from "../getout/marks";
 import type { StageView } from "./model";
 
 type Metric = "runs" | "wickets";
@@ -121,7 +122,7 @@ function Table({ s }: { s: StageView }) {
 }
 
 /** Every stage of an innings and a spell, by the runs the bowler goes for or by the wickets, beside what to expect. */
-export function StageBoard({ stages, name, family }: { stages: StageView[]; name: string; family: "pace" | "spin" }) {
+export function StageBoard({ stages, name, family }: { stages: StageView[]; name: string; family: BowlerGroup }) {
   const [m, setM] = useState<Metric>("runs");
   return (
     <>
@@ -136,13 +137,13 @@ export function StageBoard({ stages, name, family }: { stages: StageView[]; name
         <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted">
           <li>Column: {m === "runs" ? "runs an over, tall is good for the batting side" : "wickets per 100 balls, short is good for the batting side"}</li>
           <li className="flex items-center gap-2">
-            <Diamond className="shrink-0" /> <span>What to expect: {possessive(name)} record, spread as for <Similar group={family}>similar bowlers</Similar></span>
+            <Diamond className="shrink-0" /> <span>What to expect: {possessive(name)} record, spread as for <Similar group={family}>{family === "all" ? "all" : "similar"} bowlers</Similar></span>
           </li>
         </ul>
       </div>
       <div className={`grid grid-cols-1 gap-4 ${stages.length > 1 ? "md:grid-cols-2" : "max-w-2xl"}`}>
         {stages.map((s) => (
-          <Chart key={s.id} s={s} m={m} name={name} kind={family === "spin" ? "spinners" : "pace bowlers"} />
+          <Chart key={s.id} s={s} m={m} name={name} kind={KIND[family]} />
         ))}
       </div>
     </>

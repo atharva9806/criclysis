@@ -44,7 +44,7 @@ function Straight({ at, total, similar, unit }: { at: NonNullable<GetOutView["st
   );
 }
 
-function Ways({ rows, name, similar, unit }: { rows: Way[]; name: string; similar: React.ReactNode; unit: Unit }) {
+function Ways({ rows, name, similar, others, unit }: { rows: Way[]; name: string; similar: React.ReactNode; /** The same in plain words, for screen readers. */ others: string; unit: Unit }) {
   const max = Math.max(...rows.map((r) => Math.max(r.share, r.typical ?? 0)));
   const theirs = rows.some((r) => r.typical !== null);
   return (
@@ -60,7 +60,7 @@ function Ways({ rows, name, similar, unit }: { rows: Way[]; name: string; simila
             <span className="flex items-baseline justify-between gap-3">
               <span className="font-semibold">{r.label} <span className="font-normal text-muted">{r.count}</span></span>
               <span className="flex items-baseline gap-2">
-                {r.typical !== null ? <span className="text-xs text-muted"><span className="sr-only">similar {unit === "wicket" ? "bowlers" : "batters"} </span>{share(r.typical)}<span aria-hidden="true"> ◇</span></span> : null}
+                {r.typical !== null ? <span className="text-xs text-muted"><span className="sr-only">{others} </span>{share(r.typical)}<span aria-hidden="true"> ◇</span></span> : null}
                 <span className="score w-12 text-right text-xl">{share(r.share)}</span>
               </span>
             </span>
@@ -114,7 +114,7 @@ export function WicketKinds({ how, straight, name, group, unit, split }: { how: 
   return (
     <div className={`grid grid-cols-1 items-start gap-4 md:grid-cols-2 ${split.rows.length ? "lg:grid-cols-3" : ""}`}>
       {straight ? <Straight at={straight} total={total} similar={similar} unit={unit} /> : null}
-      <Ways rows={how} name={name} similar={similar} unit={unit} />
+      <Ways rows={how} name={name} similar={similar} others={group === "all" ? "all bowlers" : unit === "wicket" ? "similar bowlers" : "similar batters"} unit={unit} />
       {split.rows.length ? <Splits {...split} unit={unit} /> : null}
     </div>
   );

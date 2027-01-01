@@ -200,6 +200,8 @@ export type FacePlanInput = {
   usual: Spell;
   /** "pace bowlers in men's Tests" */
   kind: string;
+  /** Whom the bowler is set beside: every bowler, when we don't know whether this one bowls pace or spin. */
+  others: "Similar bowlers" | "All bowlers";
   /** The same for this bowler and for all similar ones. */
   settling: { own: Settling | null; similar: Settling | null };
   phases: FaceRow[];
@@ -232,11 +234,11 @@ export function facePlan(p: FacePlanInput): FaceStep[] {
       tone: "bad",
       text: "Get through your first 20 balls",
       why: `${kind} take a wicket every ${whole(early)} balls against a batter's first 20, and every ${whole(late)} after that.${mine ? ` ${p.name}: every ${whole(mine.first.balls / mine.first.outs)}, then every ${whole(mine.later.balls / mine.later.outs)}.` : ""}`,
-      aside: `It holds for this kind of bowler in general, not only for ${p.name}.`,
+      aside: `It holds for ${p.others === "All bowlers" ? "bowlers" : "this kind of bowler"} in general, not only for ${p.name}.`,
       clear: tail((first.outs - expected) / Math.sqrt(expected)) < RARE,
       figures: [
         ...(mine ? [{ label: `${p.name}, first 20`, value: mine.first.balls / mine.first.outs, digits: 0, kind: "here" as const }, { label: `${p.name}, after`, value: mine.later.balls / mine.later.outs, digits: 0, kind: "overall" as const }] : []),
-        { label: "Similar bowlers, first 20", value: early, digits: 0, kind: "similar" },
+        { label: `${p.others}, first 20`, value: early, digits: 0, kind: "similar" },
       ],
       measure: "Balls per wicket",
     });
@@ -245,7 +247,7 @@ export function facePlan(p: FacePlanInput): FaceStep[] {
   const rate = (r: FaceRow): FaceStep["figures"] => [
     { label: "Then", value: r.economy, digits: 1, kind: "here" },
     { label: "To be expected", value: r.expected.economy, digits: 1, kind: "overall" },
-    ...(r.typical ? [{ label: "Similar bowlers", value: economy(r.typical)!, digits: 1, kind: "similar" as const }] : []),
+    ...(r.typical ? [{ label: p.others, value: economy(r.typical)!, digits: 1, kind: "similar" as const }] : []),
   ];
   const chance = surest(p.phases.filter((r) => r.scoring === "more"));
   if (chance) steps.push({ id: "score", tone: "good", text: `Score ${p.at(chance)}`, why: `${p.name} goes for ${one(chance.economy)} an over then, against ${one(chance.expected.economy)} to be expected.`, clear: chance.clear, figures: rate(chance), measure: "Runs an over" });
@@ -253,7 +255,7 @@ export function facePlan(p: FacePlanInput): FaceStep[] {
   const averages = (r: AverageRow, here: string): FaceStep["figures"] => [
     ...(r.average === null ? [] : [{ label: here, value: r.average, digits: 1, kind: "here" as const }]),
     { label: `${p.name} overall`, value: bowlingAverage(p.usual) ?? 0, digits: 1, kind: "overall" },
-    ...(r.typical && r.typical.outs ? [{ label: "Similar bowlers", value: r.typical.runs / r.typical.outs, digits: 1, kind: "similar" as const }] : []),
+    ...(r.typical && r.typical.outs ? [{ label: p.others, value: r.typical.runs / r.typical.outs, digits: 1, kind: "similar" as const }] : []),
   ];
   const best = (rows: AverageRow[]) => surest(rows.filter((r) => r.level === "good" && r.average !== null));
   const hand = best(p.hands);
@@ -270,10 +272,10 @@ export function facePlan(p: FacePlanInput): FaceStep[] {
   const more = (s: FacePlanInput["straight"]) => s !== null && s.typical !== null && s.count >= FACE_WICKETS && s.share - s.typical >= 4;
   const shares = (s: { share: number; typical: number | null }): FaceStep["figures"] => [
     { label: p.name, value: s.share, digits: 0, suffix: "%", kind: "here" },
-    { label: "Similar bowlers", value: s.typical!, digits: 0, suffix: "%", kind: "similar" },
+    { label: p.others, value: s.typical!, digits: 0, suffix: "%", kind: "similar" },
   ];
-  if (more(p.straight)) steps.push({ id: "guard", tone: "bad", text: "Guard the stumps", why: `${whole(p.straight!.share)}% of ${p.name}'s wickets were bowled or lbw, against ${whole(p.straight!.typical!)}% for similar bowlers.`, clear: beyondLuck(p.straight!), figures: shares(p.straight!), measure: "Share bowled or lbw" });
-  else if (more(p.caught)) steps.push({ id: "guard", tone: "bad", text: "Beware the catch", why: `${whole(p.caught!.share)}% of ${p.name}'s wickets were caught, against ${whole(p.caught!.typical!)}% for similar bowlers.`, clear: beyondLuck(p.caught!), figures: shares(p.caught!), measure: "Share caught" });
+  if (more(p.straight)) steps.push({ id: "guard", tone: "bad", text: "Guard the stumps", why: `${whole(p.straight!.share)}% of ${p.name}'s wickets were bowled or lbw, against ${whole(p.straight!.typical!)}% for ${p.others.toLowerCase()}.`, clear: beyondLuck(p.straight!), figures: shares(p.straight!), measure: "Share bowled or lbw" });
+  else if (more(p.caught)) steps.push({ id: "guard", tone: "bad", text: "Beware the catch", why: `${whole(p.caught!.share)}% of ${p.name}'s wickets were caught, against ${whole(p.caught!.typical!)}% for ${p.others.toLowerCase()}.`, clear: beyondLuck(p.caught!), figures: shares(p.caught!), measure: "Share caught" });
 
   const own = bowlingAverage(p.usual);
   const [model] = p.masters;

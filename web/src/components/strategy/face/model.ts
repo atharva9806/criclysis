@@ -3,11 +3,12 @@
  * (lib/data/face.ts) with the rules of lib/face.ts. Plain data, so the charts
  * that need the browser get it as props.
  */
-import type { FaceRecord } from "@/lib/contract/db";
+import type { BowlerGroup, FaceRecord } from "@/lib/contract/db";
 import { capitalise, dismissalLabel, formatKeyLabel, splitLabel, type LabelContext } from "@/lib/format";
 import { FACE_BALLS, FACE_WICKETS, averageRows, facePlan, faceRows, settling, type AverageRow, type FaceRow, type SpellPart, type Spell } from "@/lib/face";
 import { caught, howOut, straight, type HowOut } from "@/lib/getout";
 import { shortName } from "@/lib/names";
+import { KIND } from "../getout/marks";
 import type { PlanStep } from "../getout/PlanSteps";
 import type { Split } from "../getout/HowOut";
 
@@ -39,7 +40,7 @@ export type FaceView = {
   straight: ReturnType<typeof straight> | null;
   /** The wickets of left- and right-handers, in the same three groups. */
   byHand: Split[];
-  family: "pace" | "spin";
+  family: BowlerGroup;
   masters: FaceRecord["masters"];
 };
 
@@ -93,7 +94,8 @@ export function faceView(record: Pick<FaceRecord, "formatKey" | "bowling" | "mas
   const steps = facePlan({
     name,
     usual: b.usual,
-    kind: `${b.family === "spin" ? "spinners" : "pace bowlers"} in ${label[0].toLowerCase()}${label.slice(1)}s`,
+    others: b.family === "all" ? "All bowlers" : "Similar bowlers",
+    kind: `${KIND[b.family]} in ${label[0].toLowerCase()}${label.slice(1)}s`,
     settling: { own: settling(b.parts.batterIn), similar: settling(b.typical.splits.batterIn) },
     phases: stages.find((s) => s.id === "phase")?.items ?? [],
     at: (r) => PHASE[r.key] ?? `in the ${r.label.toLowerCase()}`,

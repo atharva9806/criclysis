@@ -68,6 +68,7 @@ describe("facePlan", () => {
   const input: FacePlanInput = {
     name: "Starc", usual, wickets: 200,
     kind: "pace bowlers in men's ODIs",
+    others: "Similar bowlers" as const,
     settling: { own: { first: { balls: 3000, runs: 0, outs: 100 }, later: { balls: 6000, runs: 0, outs: 100 } }, similar: { first: { balls: 40_000, runs: 0, outs: 1000 }, later: { balls: 60_000, runs: 0, outs: 1000 } } },
     phases: faceRows([part("powerplay", 3000, 2300, 110), part("middle", 4000, 2300, 50), part("death", 2000, 3300, 60)], typical), at: (r) => ({ powerplay: "in the powerplay", middle: "in the middle overs", death: "at the death" })[r.key]!,
     hands: averageRows([part("right", 6000, 4000, 150), part("left", 3000, 2700, 50)], undefined),

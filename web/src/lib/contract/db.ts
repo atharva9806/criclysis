@@ -444,6 +444,7 @@ export type GetOutRecord = {
 };
 
 type SpellTally = { balls: number; runs: number; outs: number; dots: number; fours: number; sixes: number };
+export type BowlerGroup = "pace" | "spin" | "all";
 /** One bowler's record in one format, for the plans against that bowler (lib/data/face.ts). `outs` are wickets, `runs` those conceded. */
 export type BowlingRecord = {
   usual: SpellTally;
@@ -452,8 +453,8 @@ export type BowlingRecord = {
   how: Record<string, number>;
   /** "left|caught": how the wickets of left- and right-handers came. */
   handHow: Record<string, number>;
-  /** Whom `typical` adds up: pace bowlers or spinners. */
-  family: "pace" | "spin";
+  /** Whom `typical` adds up: pace bowlers, spinners, or every bowler when we don't know which this one is. */
+  family: BowlerGroup;
   bowlingType: string | null;
   typical: { splits: Record<string, Record<string, { balls: number; runs: number; outs: number }>>; how: Record<string, number> };
 };
@@ -497,7 +498,7 @@ export type SideRecord = {
   to: string;
   matches: number;
   players: SidePlayer[];
-  typical: { batting: Partial<Record<"top" | "lower", NonNullable<GetOutRecord["batting"]>["typical"]>>; bowling: Partial<Record<"pace" | "spin", BowlingRecord["typical"]>> };
+  typical: { batting: Partial<Record<"top" | "lower", NonNullable<GetOutRecord["batting"]>["typical"]>>; bowling: Partial<Record<BowlerGroup, BowlingRecord["typical"]>> };
 };
 /** One side's batters against the other side's bowlers: totals of every meeting, and what each did against everyone. */
 export type SideMeetings = {

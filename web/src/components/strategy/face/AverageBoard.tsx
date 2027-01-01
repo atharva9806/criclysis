@@ -1,5 +1,6 @@
 /** Kinds of batter, grounds and places by the runs each wicket cost there, best for the batting side first. Every row opens for its figures, also without JavaScript. */
 import { Term } from "@/components/Term";
+import type { BowlerGroup } from "@/lib/contract/db";
 import { bowlingAverage, economy } from "@/lib/face";
 import { int, plural } from "@/lib/format";
 import { possessive } from "@/lib/names";
@@ -11,7 +12,7 @@ const LEVEL: Record<Row["level"], Level> = { good: "easy", even: "even", bad: "h
 const WORD: Record<Row["level"], string> = { good: "Good for batting", even: "As expected", bad: "Hard for batting" };
 const show = (v: number | null) => (v === null ? "no wicket" : v.toFixed(1));
 
-function Rung({ r, n, max, name, usual, group }: { r: Row; n: number; max: number; name: string; usual: number; group: "pace" | "spin" }) {
+function Rung({ r, n, max, name, usual, group }: { r: Row; n: number; max: number; name: string; usual: number; group: BowlerGroup }) {
   const at = (v: number) => `${Math.min(100, (100 * v) / max)}%`;
   const eco = economy(r);
   const theirs = r.typical?.outs ? r.typical.runs / r.typical.outs : null;
@@ -64,7 +65,7 @@ function Rung({ r, n, max, name, usual, group }: { r: Row; n: number; max: numbe
   );
 }
 
-function Ladder({ v, name, usual, group, fold }: { v: AverageView; name: string; usual: number; group: "pace" | "spin"; fold?: number }) {
+function Ladder({ v, name, usual, group, fold }: { v: AverageView; name: string; usual: number; group: BowlerGroup; fold?: number }) {
   const rows = v.rows.filter((r) => !r.few);
   const few = v.rows.filter((r) => r.few);
   // One long bar must not squeeze the others: a bar stops at three times the usual.
@@ -102,7 +103,7 @@ function Ladder({ v, name, usual, group, fold }: { v: AverageView; name: string;
 
 export const isRanked = (v: AverageView) => v.rows.filter((r) => !r.few).length > 1;
 
-export function AverageBoard({ views, name, usual, group, fold, columns }: { views: AverageView[]; name: string; usual: Parameters<typeof bowlingAverage>[0]; group: "pace" | "spin"; fold?: number; columns: string }) {
+export function AverageBoard({ views, name, usual, group, fold, columns }: { views: AverageView[]; name: string; usual: Parameters<typeof bowlingAverage>[0]; group: BowlerGroup; fold?: number; columns: string }) {
   const shown = views.filter(isRanked);
   const own = bowlingAverage(usual);
   if (!shown.length || own === null) return <p className="card p-5 text-sm leading-relaxed text-muted">{name} has too few balls or wickets in these to put them in order.</p>;
@@ -113,7 +114,7 @@ export function AverageBoard({ views, name, usual, group, fold, columns }: { vie
           Bar: <Term id="bowlingAverage">runs per wicket</Term>, long is good for the batting side
         </li>
         <li className="flex items-center gap-2">
-          <Diamond className="shrink-0" /> <span>What to expect: {possessive(name)} record, spread as for <Similar group={group}>similar bowlers</Similar></span>
+          <Diamond className="shrink-0" /> <span>What to expect: {possessive(name)} record, spread as for <Similar group={group}>{group === "all" ? "all" : "similar"} bowlers</Similar></span>
         </li>
       </ul>
       <div className={`grid grid-cols-1 gap-4 ${shown.length > 1 ? columns : "max-w-3xl"}`}>

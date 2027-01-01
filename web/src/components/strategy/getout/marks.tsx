@@ -1,5 +1,6 @@
 /** The signs this page uses over and over: hard or easy, clear or luck, and who "similar batters" are. No hooks. */
 import { Explain } from "@/components/Term";
+import type { BowlerGroup } from "@/lib/contract/db";
 import { ICON, PLAIN, TONE } from "../bits";
 
 export type Level = "hard" | "even" | "easy";
@@ -38,13 +39,17 @@ export function Diamond({ className = "", style }: { className?: string; style?:
   return <span aria-hidden="true" className={`block h-2.5 w-2.5 rotate-45 border-2 border-fg bg-surface ${className}`} style={style} />;
 }
 
-export type Group = "top" | "lower" | "pace" | "spin";
+export type Group = "top" | "lower" | BowlerGroup;
 const SIMILAR: Record<Group, { term: string; who: string }> = {
   top: { term: "Similar batters", who: "300 balls or more who mostly bats in the top seven" },
   lower: { term: "Similar batters", who: "300 balls or more who mostly bats below number seven" },
   pace: { term: "Similar bowlers", who: "300 balls or more who bowls pace" },
   spin: { term: "Similar bowlers", who: "300 balls or more who bowls spin" },
+  all: { term: "All bowlers", who: "300 balls or more, of every style" },
 };
+
+/** What to call the bowlers one is compared with. */
+export const KIND: Record<BowlerGroup, string> = { pace: "pace bowlers", spin: "spinners", all: "bowlers" };
 
 export function Similar({ group, children }: { group: Group; children?: React.ReactNode }) {
   const { term, who } = SIMILAR[group];

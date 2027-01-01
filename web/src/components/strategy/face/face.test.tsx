@@ -22,6 +22,16 @@ describe("faceView", () => {
     expect(v.byHand.map((h) => [h.label, h.all])).toEqual([["Right-handers", 150], ["Left-handers", 60]]);
     expect(v.stages.map((x) => [x.id, x.judged])).toEqual([["phase", true], ["batterIn", false]]);
   });
+  it("never calls a bowler of unknown style a pace bowler, and sets them beside all bowlers", () => {
+    const v = view(bowling({ family: "all", bowlingType: null }))!;
+    const said = JSON.stringify(v.steps);
+    expect(v.family).toBe("all");
+    expect(v.steps[0]).toMatchObject({ text: "Get through your first 20 balls", why: expect.stringMatching(/^Bowlers in men's ODIs take a wicket every /), aside: "It holds for bowlers in general, not only for Starc." });
+    expect(said).toContain("All bowlers, first 20");
+    expect(said).toContain("for all bowlers.");
+    expect(said).not.toMatch(/pace|spin|similar bowlers/i);
+    expect(stageHeadline(v.stages[1], "wickets", "Starc", "bowlers")).toMatch(/^When the wickets come is much the same for all bowlers, /);
+  });
   it("never marks when wickets come, because bowlers do not differ there", () => {
     const v = view(bowling({ parts: { ...bowling().parts, batterIn: { "1-10": s(3000, 2000, 200), "11-20": s(2000, 1700, 5), "21-30": s(4000, 3900, 5) } } }))!;
     expect(v.stages[1].items.every((x) => !x.clear && x.scoring === "even")).toBe(true);

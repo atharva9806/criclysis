@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server";
 import { listMatches } from "@/lib/data";
-import { fmtParam, genderParam, intParam } from "@/lib/params";
+import { fmtParam, genderParam, intParam, str } from "@/lib/params";
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const get = (k: string) => sp.get(k) ?? undefined;
+  const get = (k: string) => str(sp.get(k));
   return Response.json(
     await listMatches({
       gender: genderParam(get("gender")),

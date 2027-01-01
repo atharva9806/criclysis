@@ -2,7 +2,7 @@ name: Countries try-out (temporary)
 
 # Temporary, on fix/countries only: the old and the new build of the full
 # data. No secrets, no import, no database, nothing pushed.
-# Run: 1
+# Run: 2
 
 on:
   push:

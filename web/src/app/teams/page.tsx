@@ -10,7 +10,10 @@ import { GenderToggle, NoGenderData, PageHeader, TableWrap, genderHref } from "@
 import { TableSkeleton } from "@/components/Loading";
 import { TeamFlag } from "@/components/broadcast/TeamMark";
 
-export const metadata: Metadata = { title: "Teams · Criclysis" };
+export const metadata: Metadata = {
+  title: "Teams · Criclysis",
+  description: "Every men's and women's international side: matches, wins and win percentage in Tests, ODIs and T20Is, including associate nations.",
+};
 
 const FMTS: Fmt[] = ["test", "odi", "t20i"];
 

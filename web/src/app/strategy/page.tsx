@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getDatasetMeta } from "@/lib/data";
@@ -9,6 +10,11 @@ import { BeatMode } from "@/components/strategy/beat/BeatMode";
 import { FaceMode } from "@/components/strategy/face/FaceMode";
 import { PlayerMode } from "@/components/strategy/PlayerMode";
 import { TeamMode } from "@/components/strategy/TeamMode";
+
+export const metadata: Metadata = {
+  title: "Strategy · Criclysis",
+  description: "Game plans from past matches: how to get a batter out, face a bowler or beat a team, with the balls or matches behind every line.",
+};
 
 export default async function StrategyPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;

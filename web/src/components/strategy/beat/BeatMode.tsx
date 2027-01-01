@@ -42,7 +42,7 @@ export async function BeatMode({ opp, team, fmt, period, meta }: { opp?: string;
       <form method="get" action="/strategy" className="card mt-6 grid grid-cols-2 items-end gap-3 p-4 md:flex md:flex-wrap print:hidden">
         <input type="hidden" name="mode" value="beat" />
         {period === "all" ? <input type="hidden" name="period" value="all" /> : null}
-        <Select name="opp" label="Team to beat" value={o?.id} options={[["", "Choose a team"], ...options]} />
+        <Select name="opp" label="Team to beat" value={o?.id} options={[["", "Choose…"], ...options]} />
         <Select name="team" label="Your team (optional)" value={t?.id} options={[["", "No team"], ...options]} />
         <Select name="f" label="Format" value={f} options={FMTS.map((x) => [x, FORMAT_LABEL[x]])} />
         <button type="submit" className="btn-primary">Make the plan</button>

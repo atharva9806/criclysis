@@ -340,8 +340,18 @@
   .field {
     @apply flex flex-col gap-1.5 text-label text-muted;
   }
+  /* 16px on phones: iOS zooms the page into any smaller field. */
   .input {
-    @apply min-h-10 w-full rounded-control border border-control bg-surface px-3 text-sm font-normal text-fg placeholder:text-muted;
+    @apply min-h-10 w-full rounded-control border border-control bg-surface px-3 text-base font-normal text-fg placeholder:text-muted sm:text-sm;
+  }
+  /* The clear button in the text colour, not the browser's blue. */
+  .input::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    cursor: pointer;
+    background: var(--muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
   }
 
   /* --------------------------------------------------------------- tables */
@@ -349,8 +359,9 @@
   .table-scroll {
     @apply relative overflow-x-auto overscroll-x-contain;
   }
+  /* Separate borders: with collapsed ones, the sticky first column's background covers its own row rules. */
   .data-table {
-    @apply w-full border-collapse text-left text-sm;
+    @apply w-full border-separate border-spacing-0 text-left text-sm;
   }
   .data-table thead th {
     @apply whitespace-nowrap border-b border-fg/70 px-3 py-2.5 text-label text-muted;
@@ -376,10 +387,15 @@
   .data-table .num {
     @apply whitespace-nowrap text-right tabular-nums;
   }
-  .data-table.sticky-first thead th:first-child,
+  .data-table.sticky-first thead tr:first-child > :first-child,
   .data-table.sticky-first tbody > tr > :first-child,
   .data-table.sticky-first tfoot > tr > :first-child {
     @apply sticky left-0 z-[1] min-w-32 max-w-[11rem] bg-surface sm:max-w-[20rem];
+  }
+  /* An edge on the sticky column, only where the table does scroll (ScrollRegion gives it the role). */
+  .table-scroll[role="region"] .data-table.sticky-first thead tr:first-child > :first-child,
+  .table-scroll[role="region"] .data-table.sticky-first tbody > tr > :first-child,
+  .table-scroll[role="region"] .data-table.sticky-first tfoot > tr > :first-child {
     box-shadow: 1px 0 0 var(--line);
   }
   .data-table.sticky-first tbody tr:hover > :first-child {

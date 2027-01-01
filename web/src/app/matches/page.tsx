@@ -7,7 +7,10 @@ import { fmtParam, genderParam, intParam, qs, str, type SearchParams } from "@/l
 import { FilterForm, GenderToggle, MatchGrid, Muted, NoGenderData, PageHeader, Pagination, Select, genderHref } from "@/components/data";
 import { CardGridSkeleton } from "@/components/Loading";
 
-export const metadata: Metadata = { title: "Matches · Criclysis" };
+export const metadata: Metadata = {
+  title: "Matches · Criclysis",
+  description: "International results by format, team and year, with scorecards and ball-by-ball replays.",
+};
 
 const PAGE_SIZE = 30;
 

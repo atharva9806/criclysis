@@ -24,7 +24,11 @@ type Props = { params: Promise<{ teamId: string }>; searchParams: Promise<Search
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const team = await findTeam((await params).teamId);
-  return { title: team ? `${team.label} · Teams · Criclysis` : "Team not found · Criclysis" };
+  if (!team) return { title: "Team not found · Criclysis" };
+  return {
+    title: `${team.label} · Teams · Criclysis`,
+    description: `${team.label} in international cricket: results by format and year, head to head records and scoring by phase.`,
+  };
 }
 
 function PhaseTable({ rows, caption }: { rows: PhaseRow[]; caption: string }) {

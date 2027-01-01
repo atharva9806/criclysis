@@ -497,31 +497,43 @@ def _axis_value(record, attr: str, metric: str, subject: str | None):
 
 
 def percentile_profile(record, cohort: Cohort) -> dict:
-    """Percentile on each radar axis - the shape of a player at a glance."""
+    """Percentile on each radar axis - the shape of a player at a glance.
+
+    An axis about a split (against pace, to left-handers) ranks the sample-adjusted
+    figure, because that is what the cohort's distribution holds: a raw average from
+    60 balls set against adjusted ones would land at either end by luck alone.
+    ``value`` stays the raw figure, as on the rest of the page.
+    """
     out: dict[str, dict] = {}
 
     def build(axes, discipline, gate):
-        overall = record.bat_overall if discipline == "batting" else record.bowl_overall
+        batting = discipline == "batting"
+        overall = record.bat_overall if batting else record.bowl_overall
         if overall.balls < gate:
             return
+        min_split = T.min_balls_split if batting else T.min_balls_bowled_split
         for key, label, attr, metric, higher, subject in axes:
             value, balls = _axis_value(record, attr, metric, subject)
-            if value is None or balls < gate // 4:
+            if value is None:
                 continue
             if subject is None:
+                ranked = value
                 dist = cohort.overall_distribution(discipline, metric)
             else:
                 dim = Dimension(key, label, attr, discipline, metric, label,
-                                higher, None,
-                                T.min_balls_split if discipline == "batting"
-                                else T.min_balls_bowled_split, 0)
+                                higher, None, min_split, 0)
+                baseline = _baseline(record, dim)
+                # The same conditions as for the players it is ranked among.
+                if balls < min_split or baseline is None or baseline <= 0:
+                    continue
+                ranked = shrink(value, baseline, balls, SHRINK_K_BAT if batting else SHRINK_K_BOWL)
                 dist = cohort.distribution(dim, subject)
             if len(dist) < 8:
                 continue
             out[key] = {
                 "label": label,
                 "value": round(value, 2),
-                "percentile": round(percentile_of(dist, value, higher), 1),
+                "percentile": round(percentile_of(dist, ranked, higher), 1),
                 "discipline": discipline,
                 "balls": balls,
             }

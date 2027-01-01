@@ -34,4 +34,11 @@ describe("the percentiles", () => {
     const html = renderToStaticMarkup(<PercentileTable d="batting" axes={[axis("runScoring", "batting", 87)]} format="ODI" />);
     expect([...html.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, c]) => c)).toEqual(["41.26", "87", "1,200"]);
   });
+
+  it("says why a high average can rank low, only beside the averages it is about", () => {
+    const text = (d: "batting" | "bowling", keys: string[]) => renderToStaticMarkup(<PercentileTable d={d} axes={keys.map((k) => axis(k, d))} format="ODI" />).replace(/<[^>]+>/g, " ");
+    expect(text("batting", ["runScoring", "vsSpin"])).toContain("The ranks against pace and spin allow for the number of balls");
+    expect(text("bowling", ["vsLeft"])).toContain("The ranks to right- and left-handers allow for the number of balls");
+    expect(text("batting", ["runScoring", "tempo"])).not.toContain("allow for");
+  });
 });

@@ -6,7 +6,7 @@ import { careerMeasures, dismissalShares, sharedFormats, splitPairs, tally, type
 import type { CareerYearRow, PlayerBreakdown, PlayerHeader, ProfileAxisRow } from "@/lib/contract/db";
 import type { Fmt } from "@/lib/contract/pipeline";
 import { FORMAT_LABEL, capitalise, dismissalLabel, int, num, splitLabel, type LabelContext } from "@/lib/format";
-import { axisTerm } from "@/lib/terms";
+import { adjustedNote, axisTerm } from "@/lib/terms";
 import { BioCredit } from "@/components/BioCredit";
 import { ChartFrame, PercentileRadar } from "@/components/charts/Charts";
 import { ordinal } from "@/components/numbers";
@@ -203,6 +203,11 @@ export function DisciplineSection({ d, a, b, names, fmt, ctx }: { d: Discipline;
 
 const DISCIPLINES: Discipline[] = ["batting", "bowling"];
 
+function Adjusted({ d, axes }: { d: Discipline; axes: ProfileAxisRow[] }) {
+  const note = adjustedNote(d, axes);
+  return note ? <p className="mt-3 text-sm text-muted">{note}</p> : null;
+}
+
 /** Percentiles against comparable players, batting and bowling apart. */
 export function PercentileSection({ a, b, names, fmt, sameCohort }: { a: ProfileAxisRow[]; b: ProfileAxisRow[]; names: Names; fmt: Fmt; sameCohort: boolean }) {
   const groups = DISCIPLINES.map((d) => ({
@@ -245,6 +250,7 @@ export function PercentileSection({ a, b, names, fmt, sameCohort }: { a: Profile
                   }))}
                 />
               </div>
+              <Adjusted d={d} axes={axes.map(({ x }) => x)} />
             </div>
           ))}
         </div>

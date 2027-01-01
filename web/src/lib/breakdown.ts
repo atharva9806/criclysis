@@ -68,7 +68,7 @@ export function rankRows(rows: PlanRow[], m: PlanMetric, gate: number): { ranked
 }
 
 /** Balls at which a split and the overall figure weigh the same: SHRINK_K_BAT and SHRINK_K_BOWL in pipeline/analyze.py. */
-const SHRINK_K = { batting: 200, bowling: 300 };
+export const SHRINK_K = { batting: 200, bowling: 300 };
 
 /** A split's figure pulled towards the overall one: with few balls it says little (stats.shrink in the pipeline). */
 export function shrink(value: number, overall: number, balls: number, k: number): number {

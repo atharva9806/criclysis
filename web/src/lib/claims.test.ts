@@ -94,6 +94,8 @@ describe("plain-language claims", () => {
     expect(s("chase", "Batting first", "setting")).toBe("When batting first");
     expect(s("country", "Australia", "Australia")).toBe("In Australia");
     expect(s("country", "West Indies", "West Indies")).toBe("In the West Indies");
+    expect(s("country", "Czech Republic", "Czech Republic")).toBe("In the Czech Republic");
+    expect(s("country", "Rwanda", "Rwanda")).toBe("In Rwanda");
     expect(s("opposition", "England", "England")).toBe("Against England");
     expect(s("ground_assist", "Spin-friendly grounds", "spin")).toBe("At spin-friendly grounds");
     expect(s("ground_assist", "Grounds that favour neither", "even")).toBe("At grounds that favour neither pace nor spin");

@@ -161,6 +161,34 @@ export const duels = pgTable(
   (t) => [primaryKey({ columns: [t.playerId, t.formatKey] })],
 );
 
+/**
+ * Catches, stumpings and run-outs (§1.4 Fielding). A table of its own, so the
+ * ranks, which move with every new match, rewrite nothing else. The rank_*
+ * columns are null together below the sample gate.
+ */
+export const fielding = pgTable(
+  "fielding",
+  {
+    playerId: integer("player_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    formatKey: formatKeyEnum("format_key").notNull(),
+    matches: integer("matches").notNull(),
+    innings: integer("innings").notNull(),
+    catches: integer("catches").notNull(),
+    caughtBowled: integer("caught_bowled").notNull(),
+    stumpings: integer("stumpings").notNull(),
+    runOuts: integer("run_outs").notNull(),
+    most: smallint("most").notNull(),
+    keeper: boolean("keeper").notNull(),
+    rankPercentile: real("rank_percentile"),
+    rankMedian: real("rank_median"),
+    rankPlayers: integer("rank_players"),
+    contentHash: text("content_hash").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.formatKey] })],
+);
+
 /** Batting and bowling innings; replaced per (player_id, format_key). */
 export const innings = pgTable(
   "innings",

@@ -10,7 +10,7 @@ const ONE_DAY = 86400;
  * hosted cache outlives a deployment, so without it the new site would read
  * what the old one stored, for up to a day.
  */
-const SHAPE = 6;
+const SHAPE = 7;
 
 /**
  * Wrap a data function in Next's data cache (docs/ARCHITECTURE.md §3.5).

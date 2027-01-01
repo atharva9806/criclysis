@@ -28,6 +28,7 @@ import { allowed, nearness, wordsOf } from "@/lib/fuzzy";
 import { byAxis } from "@/lib/terms";
 import { cached } from "./cache";
 import { getDatasetMeta } from "./meta";
+import { hasFielding } from "./ready";
 import { fmtOfKey, formatKeysFor, toTraitRow } from "./rows";
 
 type PlayerDbRow = typeof players.$inferSelect;
@@ -461,9 +462,15 @@ const photoOf = (r: Record<string, unknown>) =>
 
 // ---------------------------------------------------------------- listing
 
+/** The sorts that need the fielding table. */
+const FIELDING_SORTS: PlayerSort[] = ["catches", "stumpings", "dismissals"];
+const LISTED_KEEPER = sql`p.role ILIKE 'wicketkeeper%'`;
+/** A player with no listed role who has made a stumping is a keeper too (pipeline/fielding.py). */
+const KEEPER = sql`(${LISTED_KEEPER} OR EXISTS (SELECT 1 FROM fielding k WHERE k.player_id = p.id AND k.keeper))`;
+
 const ROLE_SQL: Record<RoleFilter, SQL> = {
   batter: sql`(p.role ILIKE '%batter' AND p.role NOT ILIKE 'wicketkeeper%')`,
-  wicketkeeper: sql`p.role ILIKE 'wicketkeeper%'`,
+  wicketkeeper: LISTED_KEEPER,
   allrounder: sql`p.role ILIKE '%all%rounder%'`,
   bowler: sql`p.role = 'Bowler'`,
 };
@@ -486,6 +493,10 @@ type ListResult = {
   pageSize: number;
   /** For rate sorts: the minimum balls (faced or bowled) a player needs to be listed. */
   minBalls: number | null;
+  /** The order used: runs instead of a fielding order while there is no fielding data. */
+  sort: PlayerSort;
+  /** Whether a refresh has stored catches and stumpings. */
+  fielding: boolean;
   /** The search found no player of that name, and these have a similar one. */
   loose: boolean;
 };
@@ -497,8 +508,12 @@ type ListResult = {
  * figures their profiles show. bat_innings, balls and own_runs cover only the
  * matches we have ball by ball; own_runs is the runs from those balls. A
  * format we keep no record of is added when Wikipedia has one.
+ *
+ * With `fielding`, also catches and stumpings. A scorecard does not always name
+ * the catcher, so where the fuller record is shown the higher count is taken.
+ * field_innings and own_held cover only the matches we have ball by ball.
  */
-function fullCareers(fks: readonly FormatKey[]): SQL {
+function fullCareers(fks: readonly FormatKey[], fielding: boolean): SQL {
   const w = (key: string) => sql`(w->>${sql.raw(`'${key}'`)})::float8`;
   // Where the article agrees with ours (`same`), it only fills a discipline we keep no record of.
   const bat = sql`(w->>'runs' IS NOT NULL AND NOT (same AND (cs.bat_innings IS NOT NULL OR cs.runs IS NOT NULL OR cs.balls IS NOT NULL)))`;
@@ -516,9 +531,17 @@ function fullCareers(fks: readonly FormatKey[]): SQL {
       CASE WHEN ${bowl} THEN ${w("wickets")}::int ELSE cs.wickets END AS wickets,
       CASE WHEN ${bowl} THEN ${w("balls")}::int ELSE cs.bowl_balls END AS bowl_balls,
       CASE WHEN NOT (${bowl}) OR w IS NULL THEN cs.runs_conceded WHEN ${w("balls")} = 0 THEN 0 ELSE ${w("bowlAvg")} * ${w("wickets")} END AS conceded
+      ${
+        fielding
+          ? sql`, CASE WHEN w IS NULL OR same THEN fl.catches ELSE greatest(fl.catches, ${w("catches")}::int) END AS catches,
+      CASE WHEN w IS NULL OR same THEN fl.stumpings ELSE greatest(fl.stumpings, ${w("stumpings")}::int) END AS stumpings,
+      fl.innings AS field_innings, fl.catches + fl.stumpings AS own_held, fl.keeper`
+          : sql`, NULL::int AS catches, NULL::int AS stumpings, NULL::int AS field_innings, NULL::int AS own_held, NULL::boolean AS keeper`
+      }
     FROM players p
     CROSS JOIN (VALUES ${sql.join(fks.map((fk) => sql`(${fk}::text)`), sql`, `)}) AS k(fk)
     LEFT JOIN career_stats cs ON cs.player_id = p.id AND cs.format_key::text = k.fk
+    ${fielding ? sql`LEFT JOIN fielding fl ON fl.player_id = p.id AND fl.format_key::text = k.fk` : sql``}
     LEFT JOIN LATERAL (
       SELECT f AS w, f->>'status' = 'agrees' AS same
       FROM (SELECT p.record->'formats'->split_part(k.fk, '-', 1) AS f) x
@@ -544,7 +567,8 @@ async function loadPlayers(q: ListQuery = {}): Promise<ListResult> {
 async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<ListResult, "loose">> {
   const pageSize = Math.min(Math.max(q.pageSize ?? 50, 1), 100);
   const page = Math.max(q.page ?? 1, 1);
-  const sort = q.sort ?? "runs";
+  const fielding = await hasFielding();
+  const sort = !q.sort || (FIELDING_SORTS.includes(q.sort) && !fielding) ? "runs" : q.sort;
   const fks = formatKeysFor(q.gender, q.format) ?? FORMAT_KEYS;
   const t = (await getDatasetMeta())?.thresholds;
   const batMin = t?.minBallsCohort ?? 600;
@@ -554,7 +578,7 @@ async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<Li
   if (q.gender) where.push(sql`p.gender = ${q.gender}`);
   if (search) where.push(sql`(${search})`);
   if (q.teamId) where.push(sql`${q.teamId} = ANY(p.team_ids)`);
-  if (q.role) where.push(ROLE_SQL[q.role]);
+  if (q.role) where.push(q.role === "wicketkeeper" && fielding ? KEEPER : ROLE_SQL[q.role]);
   let minBalls: number | null = null;
   if (sort === "batAvg" || sort === "batSr") {
     where.push(sql`r.balls >= ${batMin}`);
@@ -571,6 +595,9 @@ async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<Li
     batSr: sql`r.bat_sr DESC NULLS LAST`,
     bowlAvg: sql`r.bowl_avg ASC NULLS LAST`,
     econ: sql`r.econ ASC NULLS LAST`,
+    catches: sql`r.catches DESC NULLS LAST`,
+    stumpings: sql`r.stumpings DESC NULLS LAST`,
+    dismissals: sql`r.dismissals DESC NULLS LAST`,
     name: sql`p.name ASC`,
   };
 
@@ -578,7 +605,7 @@ async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<Li
   // separate query (as in listMatches): count(*) OVER () next to LIMIT/OFFSET
   // returns no row, and so no total, for a page past the end.
   const filtered = sql`
-    WITH full_careers AS (${fullCareers(fks)}), cs AS (
+    WITH full_careers AS (${fullCareers(fks, fielding)}), cs AS (
       SELECT player_id,
         array_agg(format_key ORDER BY format_key) AS fks,
         CASE WHEN bool_and(matches IS NOT NULL) THEN sum(matches)::int END AS matches,
@@ -587,6 +614,7 @@ async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<Li
         max(highest) AS highest, sum(hundreds)::int AS hundreds, sum(fifties)::int AS fifties,
         sum(wickets)::int AS wickets, sum(bowl_balls)::int AS bowl_balls,
         CASE WHEN bool_and(conceded IS NOT NULL OR wickets IS NULL) THEN sum(conceded)::float8 END AS conceded,
+        sum(catches)::int AS catches, sum(stumpings)::int AS stumpings, sum(field_innings)::int AS field_innings, sum(own_held)::int AS own_held,
         bool_or(full_record) AS full_record
       FROM full_careers GROUP BY player_id
     ), r AS (
@@ -594,7 +622,9 @@ async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<Li
         CASE WHEN outs > 0 THEN runs::float8 / outs END AS bat_avg,
         CASE WHEN balls > 0 THEN own_runs * 100::float8 / balls END AS bat_sr,
         CASE WHEN wickets > 0 THEN conceded / wickets END AS bowl_avg,
-        CASE WHEN bowl_balls > 0 THEN conceded * 6::float8 / bowl_balls END AS econ
+        CASE WHEN bowl_balls > 0 THEN conceded * 6::float8 / bowl_balls END AS econ,
+        catches + coalesce(stumpings, 0) AS dismissals,
+        CASE WHEN field_innings > 0 THEN own_held::float8 / field_innings END AS held_per_innings
       FROM cs
     )`;
   const from = sql`FROM r JOIN players p ON p.id = r.player_id ${where.length ? sql`WHERE ${sql.join(where, sql` AND `)}` : sql``}`;
@@ -635,24 +665,40 @@ async function loadPlayerPage(q: ListQuery, search: SQL | null): Promise<Omit<Li
     bowlBalls: r.bowl_balls as number | null,
     bowlAvg: r.bowl_avg as number | null,
     econ: r.econ as number | null,
+    catches: r.catches as number | null,
+    stumpings: r.stumpings as number | null,
+    dismissals: r.dismissals as number | null,
+    fieldInnings: r.field_innings as number | null,
+    dismissalsPerInnings: r.held_per_innings as number | null,
     fullRecord: r.full_record as boolean,
   }));
-  return { rows, total: countRes.rows[0]?.total ?? 0, page, pageSize, minBalls };
+  return { rows, total: countRes.rows[0]?.total ?? 0, page, pageSize, minBalls, sort, fielding };
 }
 
 /** A leader with what a player card needs: teams (the main one in this format first), role and photo. Presentational; not part of the contract. */
 export type LeaderCard = LeaderRow & { teams: string[]; role: string | null; photo: PlayerPhoto | null };
 
-/** Run or wicket leaders for one formatKey, by the career figures their profiles show, with each player's teams, role and photo. */
-async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit: number): Promise<LeaderCard[]> {
+type LeaderMetric = "runs" | "wickets" | "catches" | "dismissals";
+
+/**
+ * The leaders for one formatKey, by the career figures their profiles show,
+ * with each player's teams, role and photo. Wicketkeepers are left out of
+ * `catches` and are the only ones in `dismissals` (catches and stumpings);
+ * both are empty until a refresh has stored fielding.
+ */
+async function loadLeaderCards(fk: FormatKey, metric: LeaderMetric, limit: number): Promise<LeaderCard[]> {
   const bat = metric === "runs";
-  const col = bat ? sql`c.runs` : sql`c.wickets`;
+  const field = metric === "catches" || metric === "dismissals";
+  const fielding = field && (await hasFielding());
+  if (field && !fielding) return [];
+  const keeper = sql`(coalesce(p.role, '') ILIKE 'wicketkeeper%' OR coalesce(c.keeper, false))`;
+  const col = { runs: sql`c.runs`, wickets: sql`c.wickets`, catches: sql`c.catches`, dismissals: sql`(c.catches + coalesce(c.stumpings, 0))` }[metric];
   const res = await db.execute<Record<string, unknown>>(sql`
     SELECT p.id, p.slug, p.name, p.country, p.teams, p.role, p.photo_thumb_url, p.photo_page_url, p.photo_author, p.photo_license, p.photo_license_url, p.photo_ratio,
       ${col} AS value, c.matches, c.full_record,
-      ${bat ? sql`c.bat_innings` : sql`c.bowl_innings`} AS innings, ${bat ? sql`c.balls` : sql`c.bowl_balls`} AS balls
-    FROM (${fullCareers([fk])}) c JOIN players p ON p.id = c.player_id
-    WHERE ${col} IS NOT NULL
+      ${field ? sql`c.field_innings` : bat ? sql`c.bat_innings` : sql`c.bowl_innings`} AS innings, ${field ? sql`NULL::int` : bat ? sql`c.balls` : sql`c.bowl_balls`} AS balls
+    FROM (${fullCareers([fk], fielding)}) c JOIN players p ON p.id = c.player_id
+    WHERE ${col} IS NOT NULL ${field ? sql`AND ${col} > 0 AND ${metric === "dismissals" ? keeper : sql`NOT ${keeper}`}` : sql``}
     ORDER BY ${col} DESC, p.name ASC
     LIMIT ${Math.min(Math.max(limit, 1), 50)}`);
   const ordered = await withMainTeamFirst(res.rows.map((r) => ({ id: r.id as number, teams: (r.teams as string[]) ?? [] })), [fk]);
@@ -672,7 +718,7 @@ async function loadLeaderCards(fk: FormatKey, metric: "runs" | "wickets", limit:
 }
 
 /** As loadLeaderCards, without the presentational fields. */
-async function loadLeaders(fk: FormatKey, metric: "runs" | "wickets", limit: number): Promise<LeaderRow[]> {
+async function loadLeaders(fk: FormatKey, metric: LeaderMetric, limit: number): Promise<LeaderRow[]> {
   const cards = await loadLeaderCards(fk, metric, limit);
   return cards.map(({ slug, name, country, value, matches, innings, balls }) => ({ slug, name, country, value, matches, innings, balls }));
 }

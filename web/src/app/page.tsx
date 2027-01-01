@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
 import { getDatasetMeta, getLastChecked, getLatestResults, getLeaderCards, listReplayable, type LeaderCard } from "@/lib/data";
 import { FORMAT_LABEL, date, dateTimeUtc, formatKeyLabel, int } from "@/lib/format";
-import { fmtParam, genderParam, type SearchParams } from "@/lib/params";
+import { fmtParam, genderParam, qs, type SearchParams } from "@/lib/params";
 import { teamMark } from "@/lib/teams/flags";
 import { FormatTabs, GenderToggle, MatchGrid, NoGenderData, ReplayGrid, Section, genderHref } from "@/components/data";
 import { CardGridSkeleton, SectionSkeleton } from "@/components/Loading";
@@ -82,11 +82,23 @@ async function LatestResults({ gender }: { gender: Gender }) {
 }
 
 async function LeaderBoards({ fk, fmt }: { fk: FormatKey; fmt: Fmt }) {
-  const [runs, wickets] = await Promise.all([getLeaderCards(fk, "runs", 8), getLeaderCards(fk, "wickets", 8)]);
+  const [runs, wickets, catches, dismissals] = await Promise.all([getLeaderCards(fk, "runs", 8), getLeaderCards(fk, "wickets", 8), getLeaderCards(fk, "catches", 8), getLeaderCards(fk, "dismissals", 8)]);
   return (
     <div className="grid grid-cols-1 gap-x-12 gap-y-10 md:grid-cols-2">
       <Leaders title={`Most runs, ${FORMAT_LABEL[fmt]}`} rows={runs} unit="runs" sampleUnit="inns" fmt={fmt} />
       <Leaders title={`Most wickets, ${FORMAT_LABEL[fmt]}`} rows={wickets} unit="wkts" sampleUnit="inns bowled" fmt={fmt} />
+      {/* Neither is there until a refresh has stored fielding. */}
+      {catches.length ? <Leaders title={`Most catches in the field, ${FORMAT_LABEL[fmt]}`} rows={catches} unit="catches" sampleUnit="inns" fmt={fmt} /> : null}
+      {dismissals.length ? (
+        <div>
+          <Leaders title={`Wicketkeepers: most dismissals, ${FORMAT_LABEL[fmt]}`} rows={dismissals} unit="ct and st" sampleUnit="inns" fmt={fmt} />
+          <p className="mt-3 text-sm">
+            <Link href={`/players${qs({ gender: fk.endsWith("-w") ? "women" : undefined, format: fmt, role: "wicketkeeper" })}`} className="link">
+              All wicketkeepers
+            </Link>
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

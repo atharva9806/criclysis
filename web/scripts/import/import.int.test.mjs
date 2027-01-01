@@ -22,7 +22,7 @@ const V1 = join(WEB, "../fixtures/data-out-v1");
 const IMPORTER = join(WEB, "scripts/import/index.mjs");
 const CHECK = join(WEB, "scripts/import/check-fingerprint.mjs");
 const TABLES = [
-  "players", "career_stats", "innings", "yearly_stats", "splits", "traits", "profile_dimensions", "dismissal_counts", "duels",
+  "players", "career_stats", "innings", "yearly_stats", "splits", "traits", "profile_dimensions", "dismissal_counts", "duels", "fielding",
   "teams", "team_summaries", "venues", "matches", "match_replays", "win_models",
 ];
 
@@ -218,6 +218,39 @@ describe.skipIf(!DB_URL)("importer, check-fingerprint and data layer against Pos
     // A build from before the match-ups keeps the stored ones; a player no longer in it loses theirs.
     expect(importBuild(a).code).toBe(0);
     expect(await stored()).toMatchObject([{ name: "V Kohli", scorecard_name: "V Kohli", bio: null }]);
+  });
+
+  it("stores fielding, rewrites only that when a rank moves, and lists keepers by it", async () => {
+    const a = join(tmp, "a");
+    const d = makeBuild(join(tmp, "fielding"), { buildId: "build-f", fingerprint: "sha256:ffff" });
+    const [kohliPath, zampaPath] = ["v-kohli-ba607b88", "a-zampa-14f96089"].map((s) => join(d, "players", `${s}.json`));
+    const [kohli, zampa] = [readJson(kohliPath), readJson(zampaPath)];
+    const FIELDING = { innings: 60, catches: 30, caughtBowled: 1, stumpings: 0, runOuts: 4, most: 3, keeper: false, rank: { percentile: 80, median: 0.3, players: 40 } };
+    Object.assign(kohli.formats.odi, { matches: 62, fielding: FIELDING });
+    // A made-up keeper: no listed role, and a stumping.
+    zampa.meta.role = "";
+    Object.assign(zampa.formats.odi, { matches: 62, fielding: { ...FIELDING, catches: 20, stumpings: 5, keeper: true, rank: null } });
+
+    expect(await data.getFielding("v-kohli-ba607b88")).toBeNull();
+    expect(await data.getLeaderCards("odi-m", "catches", 5)).toEqual([]);
+    expect(await data.listPlayers({ format: "odi", sort: "catches" })).toMatchObject({ sort: "runs", fielding: false });
+
+    writeJson(kohliPath, kohli);
+    writeJson(zampaPath, zampa);
+    expect(importBuild(d).code).toBe(0);
+    expect(await data.getFielding("v-kohli-ba607b88")).toMatchObject([{ format: "odi", innings: 60, catches: 30, runOuts: 4, keeper: false, rank: { players: 40 } }]);
+    expect((await data.getLeaderCards("odi-m", "catches", 5)).map((r) => [r.slug, r.value, r.innings])).toEqual([["v-kohli-ba607b88", 30, 60]]);
+    expect((await data.getLeaderCards("odi-m", "dismissals", 5)).map((r) => [r.slug, r.value])).toEqual([["a-zampa-14f96089", 25]]);
+    const keepers = await data.listPlayers({ gender: "male", format: "odi", role: "wicketkeeper", sort: "dismissals" });
+    expect(keepers.rows.map((r) => [r.slug, r.catches, r.stumpings, r.dismissals, r.fieldInnings])).toEqual([["a-zampa-14f96089", 20, 5, 25, 60]]);
+
+    kohli.formats.odi.fielding = { ...FIELDING, rank: { ...FIELDING.rank, percentile: 79 } };
+    writeJson(kohliPath, kohli);
+    expect(importBuild(d).code).toBe(0);
+    expect((await latestRun()).changes).toEqual({ fielding: { inserted: 0, updated: 1, deleted: 0 } });
+    expect(importBuild(d).out).toMatch(/changes: none/);
+    await client.query("DELETE FROM fielding");
+    expect(importBuild(a).code).toBe(0); // restore
   });
 
   it("takes a face to face from the bowler's totals when the batter has none of their own", async () => {

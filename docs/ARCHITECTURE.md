@@ -176,6 +176,7 @@ type FormatPayload = {
   strengths: Claim[]; weaknesses: Claim[];            // at most 12 each, ranked (unchanged)
   profile: Record<string, { label: string; value: number; percentile: number; discipline: "batting" | "bowling"; balls: number }>;
   duels: Duels;                                       // everyone the player faced or bowled to in this format (§1.10)
+  fielding?: Fielding;                                // what the scorecards credit in the field (§1.10); missing in older builds
   batting?: {
     overall: BatSplit;
     milestones: { fifties: number; hundreds: number; oneFifties: number; doubleHundreds: number;
@@ -218,6 +219,9 @@ type FormatPayload = {
     innings: Array<{ m: MatchId; d: string; vs: string; g: string; c: string; b: number; r: number; w: number; md: number }>;
   };
 };
+type Fielding = { innings: number;                    // innings their side bowled in while they were in the XI
+                  catches: number; caughtBowled: number; stumpings: number; runOuts: number; most: number; keeper: boolean;
+                  rank: { percentile: number; median: number; players: number } | null };
 // Not gated and not capped. By the opponent's person id, most balls first; a batter's meetings are oldest first.
 type Duels = {
   faced: Record<PersonId, Array<[matchId: MatchId, inningsNo: number, runs: number, balls: number, dots: number,
@@ -481,6 +485,11 @@ Examples (indexes illustrative):
   - `duels` is part of a format's payload, and a player has one only in a format where they faced 60 balls, bowled 240 or took 5 wickets. The site reads a pair from the batter's side. In a format where the batter has none, it takes the totals from the bowler's `bowledTo` (without the innings); where neither has one, the meetings are not shown.
   - **Expected dismissals.** For each format, the runs scored divided by `batter average × bowler average ÷ format average`. The batter's average is against every bowler and the bowler's against every batter, both from `duels`. Each is steadied with 10 wickets at the format's average, which is batting runs over bowlers' wickets, summed over `career_stats` for the formatKey. The formats are then added up.
   - **Who is on top.** Nobody below 60 balls. A side is on top when the tail of a Poisson count with the expected mean, at the actual number, is below 0.1. Otherwise it has a slight edge when `(expected + 0.5) / (actual + 0.5)` is 1.25 or more (batter) or 0.8 or less (bowler), and the rest is even. The rate of scoring plays no part. It describes the past only: in 4,774 pairs of the 27 Dec 2026 preview, whoever was ahead in the first half of the meetings did hardly any better in the second.
+- **Fielding** (`pipeline/fielding.py`, shown by `web/src/lib/fielding.ts`).
+  - Catches, stumpings and run-outs are the names in `wickets[].fielders[]`, without substitutes and super overs. Caught and bowled is a catch of the bowler's. Everyone named in a run-out is credited. A dismissal without a name is credited to nobody, so a count can be short.
+  - **Keepers** are players whose listed role starts with "Wicketkeeper", or who have no listed role and a stumping. Someone listed as anything else with a stumping has done both jobs: `keeper` is false and `rank` null. Cricsheet does not record who kept in a match.
+  - **Rank.** Per innings in the field, from 50 innings, among at least 20 players of the same job and formatKey: catches for fielders, catches and stumpings for keepers.
+  - Lists and leaders take the higher of our count and Wikipedia's where the fuller record is shown (§4.3). Drops, runs saved and fielding positions are not in the data, so there is no map of where a player fields.
 - **Bowling-type rows.**
   - Only balls from bowlers whose type is known, and wickets credited to the bowler.
   - Batting (`battingVsType`): balls faced and the batter's runs. Bowling (`bowlingByType`): legal balls and the runs charged to the bowler.
@@ -552,6 +561,7 @@ career_stats   -- one row per player x formatKey     PK (player_id, format_key)
   strengths smallint | weaknesses smallint
   stats_hash text NOT NULL | analysis_hash text NOT NULL     -- drive incremental import (§3)
 
+fielding       -- catches, stumpings, run-outs and rank (§1.4); migration 0004     PK (player_id, format_key)
 duels          -- who faced whom (§1.4 Duels); migration 0003     PK (player_id, format_key)
   player_id int FK players ON DELETE CASCADE | format_key format_key
   faced json NOT NULL | bowled_to json NOT NULL          -- json, not jsonb: keeps the order, only read whole
@@ -635,6 +645,7 @@ dataset_meta   -- one row per import run; the "active" dataset is the latest sta
 | `players.json` and `players/<slug>.json` `.meta` (including `photo`), `.record` and `.bio` | players | source_id | row when `content_hash` differs |
 | `formats.<fmt>` without duels, strengths, weaknesses and profile | career_stats, innings, yearly_stats, splits, dismissal_counts | (player_id, format_key) | all five when `stats_hash` differs |
 | `formats.<fmt>` strengths, weaknesses and profile | traits, profile_dimensions | (player_id, format_key) | both when `analysis_hash` differs |
+| `formats.<fmt>.fielding` | fielding | (player_id, format_key) | row when `content_hash` differs |
 | `formats.<fmt>.duels` | duels | (player_id, format_key) | row when `content_hash` differs |
 | `teams/index.json` and `teams/*.json` (including `bio`) | teams, team_summaries | id; (team_id, format_key) | row hash |
 | `venues.json` | venues | key | row hash |
@@ -710,6 +721,7 @@ If any step fails, the import never starts or stops at a batch boundary, and the
    - For each player-format whose `stats_hash` differs: delete and re-insert innings, yearly_stats, splits and dismissal_counts.
    - For each whose `analysis_hash` differs: delete and re-insert traits and profile_dimensions.
    - Then upsert `career_stats`.
+   - Upsert the `fielding` row the same way as the `duels` row below.
    - Upsert the `duels` row where its own `content_hash` differs (also preloaded), so a change in the match-ups rewrites nothing else.
    - Inserts are multi-row, at most 1,000 rows per statement, which keeps well under Postgres's 65,535 bind-parameter limit.
    - After every 1,000 changed player-formats, run `VACUUM (ANALYZE)` on the churned tables outside a transaction, so freed space is reused and peak bloat stays near 1.2x.
@@ -753,9 +765,9 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 
 | Route | Owner (phase 1) | Shows | Queries (all indexed) |
 |---|---|---|---|
-| `/` | B | Coverage per formatKey, latest 8 results, featured replays, run and wicket leaders with a Men/Women toggle | `getDatasetMeta`, `getLatestResults({limit:8})`, `listReplayable({featured:true})`, `getLeaders(fk, metric, 8)`: `career_stats JOIN players WHERE format_key=$1 ORDER BY runs DESC LIMIT 8` |
-| `/players?q&gender&format&team&role&sort&page` | B | Paginated table (50 rows); a search accepts either name, then near ones (§4.3) | `listPlayers`: `players JOIN career_stats` filtered, `ORDER BY <sort> LIMIT 50 OFFSET n`, `count(*) OVER()`. "All formats" uses `SUM … GROUP BY p.id`. Innings are never loaded. |
-| `/players/[slug]?f=odi` | B | Header (gender, teams, debut and last match, "since <first date>" coverage note); overall career (batting and bowling totals over every format from summed counts, `lib/career.ts`, with a row per format and runs or wickets per year); in every format: the latest matches, biodata and awards, and the opponents met most, each opening the face to face; strengths and weaknesses with value, baseline, cohort median, percentile and balls; over by over, a heat map of when the player bats, scores and gets out, or bowls, concedes and takes wickets (`lib/overs.ts`; when, not where: there is no ball tracking); percentiles, batting and bowling apart; matchups by type, family, phase, type×phase and stage of innings; opposition, venue, country, home, chase and position tables; head-to-heads; career by year; recent innings, each linking its match, and form; dismissals | `getPlayerProfile`: 1 + 7 parallel queries `WHERE player_id=$1 [AND format_key=$2]`; innings `JOIN matches` for venue. `getCareerYears`: `yearly_stats` for all formats, only when a chart needs it. `getLatestMatches`, `getPlayerBreakdown`, `getRivals` |
+| `/` | B | Coverage per formatKey, latest 8 results, featured replays, run, wicket, catch and wicketkeeping leaders with a Men/Women toggle | `getDatasetMeta`, `getLatestResults({limit:8})`, `listReplayable({featured:true})`, `getLeaders(fk, metric, 8)`: `career_stats JOIN players WHERE format_key=$1 ORDER BY runs DESC LIMIT 8` |
+| `/players?q&gender&format&team&role&sort&page` | B | Paginated table (50 rows); a search accepts either name, then near ones (§4.3); `role=wicketkeeper` shows catches, stumpings and both per innings in place of bowling | `listPlayers`: `players JOIN career_stats` filtered, `ORDER BY <sort> LIMIT 50 OFFSET n`, `count(*) OVER()`. "All formats" uses `SUM … GROUP BY p.id`. Innings are never loaded. |
+| `/players/[slug]?f=odi` | B | Header (gender, teams, debut and last match, "since <first date>" coverage note); overall career (batting and bowling totals over every format from summed counts, `lib/career.ts`, with a row per format and runs or wickets per year); in every format: the latest matches, biodata and awards, fielding or wicketkeeping (catches per match, rank, by format), and the opponents met most, each opening the face to face; strengths and weaknesses with value, baseline, cohort median, percentile and balls; over by over, a heat map of when the player bats, scores and gets out, or bowls, concedes and takes wickets (`lib/overs.ts`; when, not where: there is no ball tracking); percentiles, batting and bowling apart; matchups by type, family, phase, type×phase and stage of innings; opposition, venue, country, home, chase and position tables; head-to-heads; career by year; recent innings, each linking its match, and form; dismissals | `getPlayerProfile`: 1 + 7 parallel queries `WHERE player_id=$1 [AND format_key=$2]`; innings `JOIN matches` for venue. `getCareerYears`: `yearly_stats` for all formats, only when a chart needs it. `getLatestMatches`, `getPlayerBreakdown`, `getFielding`, `getRivals` |
 | `/compare?a&b&f` | B | Two players side by side, over every format or one (`f`): face to face with every meeting; batting and bowling, each with career figures, by format, by year and in the same situations; how they got out; percentiles in one format, batting and bowling apart, with a note when the genders differ (different cohorts); biodata. `a` and `b` are slugs or typed names; the form also sends `aid` and `bid`, the slugs behind the names it showed | `getPlayerSummary` ×2 (career_stats and profile_dimensions; twice more for the percentiles' format), `getFaceToFace`, `getPlayerBreakdown` ×2, `getCareerYears` ×2; `searchPlayers` for a typed name |
 | `/strategy?mode=player\|team&…` | B | Dossiers built only from traits, splits and team summaries; every line carries its number and sample size | `buildPlayerDossier(slug, fk)`, `buildMatchupPlan(teamId, oppId, fmt)` |
 | `/strategy?mode=out&p&f` | B | "Get a player out": what has got one batter out in one format. A plan in at most six steps, then grounds, bowling, moments of the innings, ways out, bowlers, countries and opponents, each beside similar batters. The rules are in `lib/getout.ts`: what counts as hard, and when a gap is called clear. `p` is a slug or a typed name. Not streamed, so it reads without JavaScript | `getGetOut(slug, fmt)`, `searchPlayers` for a typed name |
@@ -769,7 +781,7 @@ If the measured database ends up under about 150 MB, and Neon history turns out 
 | `/live` | C | Latest 12 results (filter chips); "Replay a match" (featured plus recent limited-overs); an explanation of what "live" means here and the date the data runs to | `getLatestResults`, `listReplayable`, `getDatasetMeta` |
 | `/live/[matchId]` | C | Replay player: scoreboard, ball ticker, controls (play, pause, 1×/5×/20×, step ball or over, scrubber), win probability and curve so far, projected score with 80% band, par (venue par with match count, otherwise format par), required rate, matchup card, both XIs with their top strength and weakness | `getMatch`, `getReplay`, `getReplayContext` |
 | `/search?q` | B | Everything a search finds, grouped: two teams together, teams, players, matches and pages of the site. The box in the header (and on the home page) suggests the same from `/api/search` and leads here on Enter or without JavaScript. How the words are read is in `lib/search.ts`; near spellings ("kholi") in `lib/fuzzy.ts` | `searchSite(q)` |
-| `/method` | E (copy from F) | Sources, Cricsheet credit, names, biodata and photos, thresholds, cohorts, percentiles, face to face, win-prob validation per formatKey, coverage | `getDatasetMeta`, `getWinModel` |
+| `/method` | E (copy from F) | Sources, Cricsheet credit, names, biodata and photos, thresholds, cohorts, percentiles, fielding, face to face, win-prob validation per formatKey, coverage | `getDatasetMeta`, `getWinModel` |
 
 Every route segment has `loading.tsx`, `error.tsx` and, where it applies, `not-found.tsx`. `/strategy` has no `loading.tsx`: it streams its two older tabs itself, and sends the other three whole.
 
@@ -850,6 +862,8 @@ type ReplayContext = {
 
 **Searching for a player** (`searchSteps`) tries three things and stops at the first that finds anyone: every word typed appears in the shown name, the scorecard name, the full name or the title of the Wikipedia article; the surname with the same first letter before it ("Joy Root" finds Joe Root); the surname alone. `loose` says that one of the last two was needed.
 
+**Before the first import with fielding**, `hasFielding` (`lib/data/ready.ts`) is false, whether the table is missing or empty: `getFielding` returns null, the fielding leaders are empty, and lists leave the columns out and sort by runs.
+
 **Before the first import with match-ups**, `getFaceToFace` returns `ready: false` and `getRivals` null when the `duels` table does not exist yet, and the pages say that the meetings come with the next refresh. The other new columns have no such guard: the migration must run before the new site serves pages.
 
 The `MatchRow`, `PlayerProfile` and other row types live in `web/src/lib/contract/db.ts`, created in Phase 0. The JSON types from §1 live in `web/src/lib/contract/pipeline.ts`.
@@ -915,7 +929,7 @@ The `MatchRow`, `PlayerProfile` and other row types live in `web/src/lib/contrac
 6. **A6: win probability per gender and formatKey.** `trace_match(gender)`, `model_from_json`, golden computed from the reloaded model, and VenueKey-based venue pars.
 7. **A7: `replays --all` (gzip, v2 fields) and the featured rule.**
 8. **A8: the `fingerprint` command** and `manifest.buildId`/`fingerprint`.
-9. **Optional:** catches and stumpings from `wickets[].fielders[]`, excluding `substitute: true` (fields verified).
+9. Catches, stumpings and run-outs from `wickets[].fielders[]`, excluding `substitute: true` (`pipeline/fielding.py`, §1.10).
 
 **Done when:**
 - `python -m unittest discover -s tests -p "test_*.py"` is green.

@@ -5,20 +5,10 @@ import { FORMAT_KEYS, type BowledTo, type Fmt, type FormatKey, type Gender, type
 import { add, tallyOf, EMPTY, type Duel, type DuelMeeting, type Tally, type Usual } from "@/lib/duel";
 import { cached } from "./cache";
 import { toPlayerPhoto, withMainTeamFirst } from "./players";
+import { orNotReady } from "./ready";
 import { fmtOfKey } from "./rows";
 
 const ORDER: Record<Fmt, number> = { test: 0, odi: 1, t20i: 2 };
-
-/** Null when the database has no duels table yet: the site can be newer than the last refresh. */
-async function orNotReady<T>(run: Promise<T>): Promise<T | null> {
-  try {
-    return await run;
-  } catch (e) {
-    const code = (e as { cause?: { code?: string }; code?: string }).cause?.code ?? (e as { code?: string }).code;
-    if (code === "42P01") return null;
-    throw e;
-  }
-}
 
 const usual = (u: Partial<Record<keyof Usual, number | null>> | null): Usual => ({ runs: Number(u?.runs ?? 0), balls: Number(u?.balls ?? 0), outs: Number(u?.outs ?? 0) });
 

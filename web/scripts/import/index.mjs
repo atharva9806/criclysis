@@ -32,9 +32,9 @@ const VACUUM_EVERY = 1000;
 const KEEP_META_ROWS = 30;
 const STATS_TABLES = ["innings", "yearly_stats", "splits", "dismissal_counts"];
 const ANALYSIS_TABLES = ["traits", "profile_dimensions"];
-const PF_TABLES = [...STATS_TABLES, ...ANALYSIS_TABLES, "duels", "career_stats"];
+const PF_TABLES = [...STATS_TABLES, ...ANALYSIS_TABLES, "duels", "fielding", "career_stats"];
 const ALL_TABLES = [
-  "players", "career_stats", "innings", "yearly_stats", "splits", "traits", "profile_dimensions", "dismissal_counts", "duels",
+  "players", "career_stats", "innings", "yearly_stats", "splits", "traits", "profile_dimensions", "dismissal_counts", "duels", "fielding",
   "teams", "team_summaries", "venues", "matches", "match_replays", "win_models", "dataset_meta",
 ];
 
@@ -222,6 +222,7 @@ async function main() {
       ]),
     );
     const hDuels = await hashMap(`SELECT player_id || '|' || format_key AS k, content_hash AS h FROM duels`);
+    const hFielding = await hashMap(`SELECT player_id || '|' || format_key AS k, content_hash AS h FROM fielding`);
     const presentPF = new Set(); // "<playerId>|<fk>" seen in this build
     const keepPlayersOf = new Set(); // players whose file was missing: keep everything they have
     let changedPF = 0;
@@ -253,13 +254,19 @@ async function main() {
           .filter((pf) => inScope(pf.formatKey))
           .map((pf) => {
             const prev = known ? knownPF.get(`${known.id}|${pf.formatKey}`) : undefined;
-            const duelsChanged = pf.duels !== null && (!known || changed(hDuels, `${known.id}|${pf.formatKey}`, pf.duels));
-            return { ...pf, statsChanged: prev?.stats !== pf.statsHash, analysisChanged: prev?.analysis !== pf.analysisHash, duelsChanged };
+            const rowChanged = (map, row) => row !== null && (!known || changed(map, `${known.id}|${pf.formatKey}`, row));
+            return {
+              ...pf,
+              statsChanged: prev?.stats !== pf.statsHash,
+              analysisChanged: prev?.analysis !== pf.analysisHash,
+              duelsChanged: rowChanged(hDuels, pf.duels),
+              fieldingChanged: rowChanged(hFielding, pf.fielding),
+            };
           });
         work.push({ row, known, playerChanged: known?.hash !== row.content_hash, pfs });
       }
 
-      const dirty = work.filter((w) => w.playerChanged || w.pfs.some((pf) => pf.statsChanged || pf.analysisChanged || pf.duelsChanged));
+      const dirty = work.filter((w) => w.playerChanged || w.pfs.some((pf) => pf.statsChanged || pf.analysisChanged || pf.duelsChanged || pf.fieldingChanged));
       if (dirty.length) {
         const done = await tx(client, changes, async (local) => {
           const ret = await upsertRows(client, "players", dirty.filter((w) => w.playerChanged).map((w) => w.row), { returning: ["id", "source_id"] });
@@ -270,6 +277,7 @@ async function main() {
           const rows = { innings: [], yearly_stats: [], splits: [], dismissal_counts: [], traits: [], profile_dimensions: [] };
           const career = [];
           const duels = [];
+          const fielding = [];
           for (const w of dirty) {
             const pid = w.known?.id ?? ids.get(w.row.source_id);
             if (pid === undefined) throw new Error(`No id for player ${w.row.source_id}`);
@@ -288,6 +296,7 @@ async function main() {
                 rows.profile_dimensions.push(...pf.profile.map(tag));
               }
               if (pf.duelsChanged) duels.push(tag(pf.duels));
+              if (pf.fieldingChanged) fielding.push(tag(pf.fielding));
               if (pf.statsChanged || pf.analysisChanged) {
                 career.push(tag({ ...pf.career, stats_hash: pf.statsHash, analysis_hash: pf.analysisHash }));
               }
@@ -305,6 +314,7 @@ async function main() {
             );
           }
           if (duels.length) local.upserted("duels", await upsertRows(client, "duels", duels));
+          if (fielding.length) local.upserted("fielding", await upsertRows(client, "fielding", fielding));
           return { ids, changedPF: career.length, replaced: new Set([...statsDel, ...analysisDel].map(([p, f]) => `${p}|${f}`)).size };
         });
         // Committed: the in-memory view now matches the database.

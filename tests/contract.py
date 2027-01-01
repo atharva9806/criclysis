@@ -314,11 +314,16 @@ DUELS = Obj({
     # innings, runs, balls, dots, fours, sixes, wickets
     "bowledTo": Map(Tup(Int(1), Int(), Int(), Int(), Int(), Int(), Int()), keys=PERSON_ID),
 })
+FIELDING = Obj({
+    "innings": Int(), "catches": Int(), "caughtBowled": Int(), "stumpings": Int(), "runOuts": Int(),
+    "most": Int(), "keeper": Bool(),
+    "rank": Null(Obj({"percentile": Num(0, 100), "median": Num(0), "players": Int(20)})),
+})
 FORMAT_PAYLOAD = Obj({
     "format": FMT, "formatLabel": Str(), "formatKey": FK, "gender": GENDER, "matches": Int(),
     "strengths": Arr(CLAIM, max_len=12), "weaknesses": Arr(CLAIM, max_len=12),
     "profile": Map(PROFILE_AXIS),
-    "duels": DUELS, "batting?": BATTING, "bowling?": BOWLING,
+    "duels": DUELS, "fielding?": FIELDING, "batting?": BATTING, "bowling?": BOWLING,
 })
 # Optional: a freely licensed image from Wikimedia Commons (pipeline/photos.py).
 PHOTO = Obj({

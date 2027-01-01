@@ -73,6 +73,9 @@ class Aggregator:
         self.last_date = ""
         self.venues: set[str] = set()
         self.unknown_styles: set[str] = set()
+        # Catches and stumpings, and those among them with no fielder named.
+        self.held = 0
+        self.held_unnamed = 0
 
     # ------------------------------------------------------------------
     def player(self, person_id: str, name: str = "") -> PlayerFormat:
@@ -132,6 +135,7 @@ class Aggregator:
         self._add_meetings(deliveries)
         self._add_moments(deliveries)
         self._add_bowler_moments(deliveries)
+        self._add_fielding(match, deliveries)
 
         # --- close out innings -------------------------------------------
         maidens: dict[tuple[int, str], int] = defaultdict(int)
@@ -231,6 +235,45 @@ class Aggregator:
             hand = self.hands.get(wicket.player_out_id, "") if wicket is not None else ""
             if hand:
                 bowler.wickets_how[f"{hand}|{wicket.kind}"] += 1
+
+    def _add_fielding(self, match, deliveries: list) -> None:
+        """Catches, stumpings and run-outs, credited to whoever Cricsheet names.
+
+        A substitute's are credited to nobody, and a catch has one catcher.
+        Cricsheet does not say who kept wicket, or where anyone stood."""
+        bowled_in: dict[int, str] = {}                       # innings -> the side in the field
+        held: dict[tuple[int, str], int] = defaultdict(int)  # (innings, person) -> catches and stumpings
+        for d in deliveries:
+            bowled_in[d.innings] = d.bowling_team
+            for w in d.wickets:
+                if w.kind == "run out":
+                    for pid, name in {f.person_id: f.name for f in w.fielders if not f.substitute}.items():
+                        self.player(pid, name).fielding.run_outs += 1
+                    continue
+                if w.kind == "caught and bowled":
+                    pid, name = d.bowler_id, d.bowler
+                elif w.kind in ("caught", "stumped"):
+                    self.held_unnamed += not w.fielders
+                    if not w.fielders or w.fielders[0].substitute:
+                        self.held += 1
+                        continue
+                    pid, name = w.fielders[0].person_id, w.fielders[0].name
+                else:
+                    continue
+                self.held += 1
+                record = self.player(pid, name).fielding
+                if w.kind == "stumped":
+                    record.stumpings += 1
+                else:
+                    record.catches += 1
+                    record.caught_bowled += w.kind == "caught and bowled"
+                held[d.innings, pid] += 1
+        for side in bowled_in.values():
+            for name in match.players.get(side, ()):
+                self.player(match.registry.get(name) or f"~{name}", name).fielding.innings += 1
+        for (_innings, pid), count in held.items():
+            record = self.player(pid).fielding
+            record.most = max(record.most, count)
 
     # ------------------------------------------------------------------
     def _batting_innings(self, d, person_id: str, name: str, order, next_position,
@@ -374,6 +417,8 @@ class Aggregator:
             "players": len(self.players),
             "venues": len(self.venues),
             "bowlersMissingStyle": len(self.unknown_styles),
+            "catchesAndStumpings": self.held,
+            "withNoFielderNamed": self.held_unnamed,
             "firstDate": self.first_date,
             "lastDate": self.last_date,
         }

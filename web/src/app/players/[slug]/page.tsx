@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import type { CareerRow, DismissalRow, InningsRow, PlayerHeader, SplitRow, TraitRow } from "@/lib/contract/db";
 import { formatKey, type Fmt, type FormatKey, type Gender } from "@/lib/contract/pipeline";
-import { getDatasetMeta, getLatestMatches, getPlayerBreakdown, getPlayerHeader, getPlayerProfile, getRivals } from "@/lib/data";
+import { getDatasetMeta, getFielding, getLatestMatches, getPlayerBreakdown, getPlayerHeader, getPlayerProfile, getRivals } from "@/lib/data";
 import { fmtOfKey } from "@/lib/data/rows";
 import { fullName } from "@/lib/bio";
 import { leadDiscipline, withFullRecord, type Discipline, type FullCareerRow } from "@/lib/career";
@@ -27,6 +27,7 @@ import { SectionSkeleton, TableSkeleton } from "@/components/Loading";
 import { OverHeat } from "@/components/player/OverHeat";
 import { PlayerBioSection } from "@/components/PlayerBioSection";
 import { PlayerPhoto } from "@/components/PlayerPhoto";
+import { FieldingSection } from "@/components/player/Fielding";
 import { LatestMatches } from "@/components/player/LatestMatches";
 import { PercentileCard, PercentileTable, byDiscipline } from "@/components/player/Percentiles";
 import { RivalTable, RivalsSection } from "@/components/player/Rivals";
@@ -236,13 +237,16 @@ function ScorecardLink({ i }: { i: InningsRow }) {
   );
 }
 
-/** What does not depend on a format: the latest matches, who the player is, and the opponents met most. */
+/** What does not depend on a format: the latest matches, who the player is, what they do in the field, and the opponents met most. */
 async function Story({ player, side, lead }: { player: PlayerHeader; side: string | null; lead: Discipline | null }) {
-  const [latest, breakdown, rivals, meta] = await Promise.all([getLatestMatches(player.slug, 6), getPlayerBreakdown(player.slug), getRivals(player.slug), getDatasetMeta()]);
+  const [latest, breakdown, rivals, fielding, meta] = await Promise.all([
+    getLatestMatches(player.slug, 6), getPlayerBreakdown(player.slug), getRivals(player.slug), getFielding(player.slug), getDatasetMeta(),
+  ]);
   return (
     <div className="mb-14">
       <LatestMatches rows={latest} gender={player.gender} />
       <PlayerBioSection player={player} styles={playerStyles(player, meta?.bowlingTypes ?? {})} playerOfMatch={breakdown?.playerOfMatch ?? {}} today={new Date().toISOString().slice(0, 10)} />
+      <FieldingSection rows={fielding} role={player.role} record={player.record} gender={player.gender} who={shortName(player.scorecardName)} />
       {rivals ? <RivalsSection slug={player.slug} who={shortName(player.scorecardName)} rivals={rivals} lead={lead} /> : null}
     </div>
   );
@@ -716,6 +720,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                   { key: "overall", href: "#overall", label: "Overall", active: false },
                   { key: "latest", href: "#latest", label: "Latest", active: false },
                   { key: "biodata", href: "#biodata", label: "Biodata", active: false },
+                  { key: "fielding", href: "#fielding", label: /^wicketkeeper/i.test(player.role ?? "") ? "Wicketkeeping" : "Fielding", active: false },
                   { key: "rivals", href: "#rivals", label: "Face to face", active: false },
                   ...(several ? careers : []).map((c) => ({ key: c.format, href: `/players/${slug}${qs({ f: c.format })}#format`, label: FORMAT_LABEL[c.format], active: false })),
                 ]}

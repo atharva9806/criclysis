@@ -140,6 +140,10 @@ class Thresholds:
     # team win percentages and venue averages are hidden below these samples
     team_min_matches: int = 5
     venue_min_innings: int = 3
+    # catches are ranked from this many innings in the field, among at least
+    # this many players (web/src/lib/fielding.ts repeats the first)
+    min_innings_fielded: int = 50
+    min_fielding_cohort: int = 20
 
 THRESHOLDS = Thresholds()
 

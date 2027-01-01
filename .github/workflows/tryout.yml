@@ -1,9 +1,9 @@
 name: Styles try-out (temporary)
 
-# Temporary, on feat/open-styles only: what each open source knows about
-# every player's batting and bowling style. Runs only when this file
-# changes. No secrets, no import, no database, nothing pushed.
-# Run: 3
+# Temporary, on feat/open-styles only. This run compares two builds for
+# fix/countries, from the archives saved here on 28 December: no request to
+# Cricsheet. No secrets, no import, no database, nothing pushed.
+# Run: 4
 
 on:
   push:
@@ -19,7 +19,7 @@ permissions:
 jobs:
   try:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     env:
       PYTHONUNBUFFERED: "1"
     defaults:
@@ -27,13 +27,28 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: fix/countries
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Cached archives
+      - name: Saved archives
         uses: actions/cache/restore@v6
         with:
           path: .cache/raw
           key: tryout-archives-1
-      - name: Lists
-        run: python .github/tryout/lists.py 2>&1
+          fail-on-cache-miss: true
+      - name: Build both
+        run: |
+          ls -la .cache/raw/cricsheet
+          git worktree add -q ../old origin/main
+          ln -s "$PWD/.cache" ../old/.cache
+          (cd ../old && python -m pipeline build --out "$GITHUB_WORKSPACE/out/old" > "$GITHUB_WORKSPACE/old.log" 2>&1) &
+          a=$!
+          python -m pipeline build --out out/new > new.log 2>&1 &
+          b=$!
+          wait $a || { tail -30 old.log; exit 1; }
+          wait $b || { tail -30 new.log; exit 1; }
+      - name: Compare
+        run: python .github/tryout/compare.py out/old out/new

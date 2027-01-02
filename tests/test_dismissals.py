@@ -97,6 +97,12 @@ class RetirementTests(unittest.TestCase):
         self.assertEqual(agg.players[PEOPLE["A"]].bat_overall.outs, 1)
         self.assertEqual(agg.players[PEOPLE["X"]].bowl_overall.wickets, 0)
 
+    def test_dismissals_the_laws_give_to_nobody_are_not_the_bowlers(self):
+        for kind in ("run out", "obstructing the field", "handled the ball", "hit the ball twice", "timed out"):
+            agg = aggregate(match([ball("A", "B", 0, (kind, "A"))]))
+            self.assertTrue(innings_of(agg, "A").out, kind)
+            self.assertEqual(agg.players[PEOPLE["X"]].bowl_overall.wickets, 0, kind)
+
     def test_non_striker_retiring_hurt(self):
         agg = aggregate(match([ball("A", "B", 1), ball("B", "A", 0, ("retired hurt", "A"))]))
         inn = innings_of(agg, "A")

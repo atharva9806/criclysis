@@ -71,7 +71,7 @@ def mirror_urls(fmt: str) -> list[tuple[str, str]]:
 # Dismissals that are not credited to the bowler.
 NON_BOWLER_DISMISSALS = {
     "run out", "retired hurt", "retired out", "retired not out",
-    "obstructing the field", "handled the ball", "timed out",
+    "obstructing the field", "handled the ball", "hit the ball twice", "timed out",
 }
 
 # Cricsheet records these in ``wickets`` too, but the batter is not out:

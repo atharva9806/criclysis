@@ -1,3 +1,4 @@
+import { KEPT_BRIEFLY } from "@/lib/cdn";
 import { FORMAT_KEYS, type FormatKey } from "@/lib/contract/pipeline";
 import { getWinModel } from "@/lib/data";
 
@@ -10,5 +11,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ formatK
   }
   const model = await getWinModel(fk as FormatKey);
   if (!model) return Response.json({ error: `no model for ${fk}` }, { status: 404 });
-  return Response.json(model, { headers: { "cache-control": "public, s-maxage=86400, stale-while-revalidate=604800" } });
+  return Response.json(model, { headers: { "cache-control": KEPT_BRIEFLY } });
 }

@@ -26,14 +26,19 @@ real ball-by-ball data.
 ## Non-negotiables
 
 - **Never fabricate data.**
-  - Every number shown must trace back to Cricsheet data.
+  - Every number shown must trace back to Cricsheet data. The one exception,
+    agreed with the owner: career records, biodata, known names and honours
+    come from Wikipedia and Wikidata, labelled and credited where they are
+    shown.
   - No random generators, hand-typed ratings or "simulated" matches presented
     as real.
   - If something can't be measured (fielding, fitness), leave it out rather
     than invent it.
 - Show the sample size behind statistical claims, and hide findings below the
   sample threshold.
-- Credit Cricsheet (ODC-By 1.0) wherever its data is shown.
+- Credit Cricsheet (ODC-By 1.0) wherever its data is shown, Wikipedia
+  (CC BY-SA 4.0) beside what comes from it, and the author and licence of every
+  player photo.
 - Secrets live only in GitHub and Vercel secrets. Never commit `.env`.
 
 ## Layout
